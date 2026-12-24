@@ -39,22 +39,21 @@ jobs:
       - name: Run JVM unit tests
         run: ./gradlew testDebugUnitTest
 
-      - name: Build Debug & Minified Release APKs
+      - name: Build Minified Release APK
         env:
           SPINE_KEYSTORE_PASSWORD: ${{ secrets.SPINE_KEYSTORE_PASSWORD }}
           SPINE_KEY_ALIAS: ${{ secrets.SPINE_KEY_ALIAS }}
           SPINE_KEY_PASSWORD: ${{ secrets.SPINE_KEY_PASSWORD }}
         run: |
-          ./gradlew assembleDebug assembleRelease
+          ./gradlew assembleRelease
           TAG_NAME="${GITHUB_REF_NAME:-dev}"
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk "dist/Spine-${TAG_NAME}-release.apk"
-          cp app/build/outputs/apk/debug/app-debug.apk "dist/Spine-${TAG_NAME}-debug.apk"
+          cp app/build/outputs/apk/release/app-release.apk "dist/Spine-${TAG_NAME}.apk"
 
-      - name: Upload APK build artifacts
+      - name: Upload Release APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: spine-launcher-apks
+          name: spine-launcher-apk
           path: dist/*.apk
 
       - name: Publish GitHub Release on version tag
@@ -63,6 +62,4 @@ jobs:
         with:
           name: "Spine Launcher ${{ github.ref_name }}"
           generate_release_notes: true
-          files: |
-            dist/Spine-*-release.apk
-            dist/Spine-*-debug.apk
+          files: dist/Spine-*.apk

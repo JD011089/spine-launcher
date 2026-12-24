@@ -39,13 +39,13 @@ Spine clears away cluttered 5×6 icon grids and floats your 7 daily apps along y
 
 ---
 
-## Install (Beta Testers)
+## Install
 
-1. Download the latest `Spine-vX.Y.Z-release.apk` from **GitHub Releases**.
+1. Download the latest `Spine-vX.Y.Z.apk` (~2.6 MB) from **[GitHub Releases](https://github.com/JD011089/spine-launcher/releases/latest)**.
 2. Open the APK on your Android 12+ device and allow installs from your browser/files app if prompted.
 3. Follow the 3-step interactive Welcome Tour (15 seconds) and optionally set **Spine** as your Default Home Launcher.
 
-> **Tip:** You can also track updates automatically using [Obtainium](https://github.com/ImranR98/Obtainium) pointed at this repository's GitHub Releases page.
+> **Tip:** You can also track updates automatically using [Obtainium](https://github.com/ImranR98/Obtainium) pointed straight at this repository.
 
 ---
 
