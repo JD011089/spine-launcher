@@ -151,7 +151,8 @@ object OrbitDialGeometry {
         var hubDiameter = (minSide * 0.37f).coerceIn(124f, 144f)
 
         val horizCos = if (count == 6) 0.8660254f else 1f
-        val maxRadiusH = (availableHeightDp - iconSize - labelHeight - 10f) / 2f
+        // Reserve full labelHeight on bottom satellite (icon is centered at +r, label hangs below +r + iconSize/2)
+        val maxRadiusH = (availableHeightDp - iconSize - (2f * labelHeight) - 12f) / 2f
         val maxRadiusW = ((availableWidthDp - labelWidth - 6f) / 2f) / horizCos
         val maxFitRadius = minOf(maxRadiusH, maxRadiusW).coerceAtLeast(88f)
         val minRadiusForHub = (hubDiameter / 2f) + 5f + (iconSize / 2f) + labelHeight + 6f
@@ -160,7 +161,7 @@ object OrbitDialGeometry {
             minOf(152f, maxFitRadius)
         } else {
             // Shrink hub slightly on very tight viewports so top satellite label never touches the halo ring
-            hubDiameter = (2f * (maxFitRadius - iconSize / 2f - labelHeight - 10f)).coerceIn(110f, hubDiameter)
+            hubDiameter = (2f * (maxFitRadius - iconSize / 2f - labelHeight - 10f)).coerceIn(106f, hubDiameter)
             maxFitRadius
         }
 
@@ -797,7 +798,7 @@ fun OrbitDialHomeScreen(
                                     OrbitHubFace.WEATHER -> onRefreshWeatherOrSettings()
                                 }
                             }
-                            .padding(14.dp)
+                            .padding(10.dp)
                     ) {
                         AnimatedContent(
                             targetState = hubFace,
@@ -806,7 +807,7 @@ fun OrbitDialHomeScreen(
                                     (fadeOut(tween(130)) + scaleOut(targetScale = 0.94f))
                             },
                             label = "livingHubFace",
-                            modifier = Modifier.padding(bottom = 10.dp)
+                            modifier = Modifier.padding(bottom = 14.dp)
                         ) { face ->
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -814,7 +815,8 @@ fun OrbitDialHomeScreen(
                             ) {
                                 when (face) {
                                     OrbitHubFace.CLOCK -> {
-                                        val clockSp = (prefs.clockSizeSp * 0.62f).coerceIn(30f, 44f)
+                                        val clockSp = minOf(prefs.clockSizeSp * 0.62f, metrics.hubDiameterDp * 0.29f)
+                                            .coerceIn(26f, 42f)
                                         Text(
                                             text = state.clockBattery.timeText,
                                             color = palette.ink,
@@ -1057,31 +1059,40 @@ fun OrbitDialHomeScreen(
                 }
             }
 
-            // 5. Long-Press Satellite Sub-Tray & Notification Peek Card
+            // 5. Long-Press Satellite Sub-Tray & Notification Peek Card (with outside-tap dismissal scrim)
             val focusedApp = state.activeDeckApps.firstOrNull { it.id == state.expandedSubTrayAppId }
             val activeNotif = focusedApp?.let { state.notificationsByPackage[it.packageName] }
             AnimatedVisibility(
                 visible = focusedApp != null,
                 enter = fadeIn(tween(180)) + scaleIn(initialScale = 0.94f),
                 exit = fadeOut(tween(140)) + scaleOut(targetScale = 0.95f),
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(horizontal = 20.dp, vertical = 72.dp)
+                modifier = Modifier.fillMaxSize()
             ) {
                 if (focusedApp != null) {
-                    OrbitSubTrayCard(
-                        primaryApp = focusedApp,
-                        subApps = state.subTrayApps,
-                        shortcuts = state.subTrayShortcuts,
-                        notification = activeNotif,
-                        state = state,
-                        iconCache = iconCache,
-                        onLaunchApp = onLaunchApp,
-                        onLaunchShortcut = onLaunchShortcut,
-                        onCustomizeSubTray = { onCustomizeSubTray(focusedApp.id) },
-                        onDismissNotification = onDismissNotification,
-                        onClose = onCloseSubTray
-                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color.Black.copy(alpha = if (state.isLightMode) 0.14f else 0.34f))
+                            .clickable(onClick = onCloseSubTray)
+                            .padding(horizontal = 20.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(modifier = Modifier.clickable(enabled = false) {}) {
+                            OrbitSubTrayCard(
+                                primaryApp = focusedApp,
+                                subApps = state.subTrayApps,
+                                shortcuts = state.subTrayShortcuts,
+                                notification = activeNotif,
+                                state = state,
+                                iconCache = iconCache,
+                                onLaunchApp = onLaunchApp,
+                                onLaunchShortcut = onLaunchShortcut,
+                                onCustomizeSubTray = { onCustomizeSubTray(focusedApp.id) },
+                                onDismissNotification = onDismissNotification,
+                                onClose = onCloseSubTray
+                            )
+                        }
+                    }
                 }
             }
 
@@ -1089,9 +1100,9 @@ fun OrbitDialHomeScreen(
             if (animatedFeedPull > 0.03f) {
                 val ready = animatedFeedPull >= 0.85f
                 val pillShape = RoundedCornerShape(999.dp)
-                val pillBg = if (ready) palette.scrubberActiveBg else palette.glassCard
-                val pillFg = if (ready) palette.scrubberActiveInk else palette.ink
-                val pillSub = if (ready) palette.scrubberActiveInk.copy(alpha = 0.78f) else palette.inkMuted
+                val pillBg = if (ready) palette.accentContainer else palette.glassCard
+                val pillFg = if (ready) palette.onAccentContainer else palette.ink
+                val pillSub = if (ready) palette.onAccentContainer.copy(alpha = 0.80f) else palette.inkMuted
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -1101,7 +1112,7 @@ fun OrbitDialHomeScreen(
                         .shadow(12.dp, pillShape, ambientColor = palette.glassDropHalo, spotColor = palette.glassDropHalo)
                         .clip(pillShape)
                         .background(pillBg)
-                        .border(1.dp, if (ready) palette.scrubberActiveBg else palette.glassBorder, pillShape)
+                        .border(1.dp, if (ready) palette.accent else palette.glassBorder, pillShape)
                         .padding(start = 10.dp, end = 16.dp, top = 9.dp, bottom = 9.dp)
                 ) {
                     Box(

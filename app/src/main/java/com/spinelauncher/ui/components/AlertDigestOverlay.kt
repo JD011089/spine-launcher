@@ -178,15 +178,16 @@ fun AlertDigestOverlay(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(14.dp))
-                                .background(palette.scrubberActiveBg)
+                                .background(palette.accentContainer)
+                                .border(0.9.dp, palette.accent.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
                                 .clickable(onClick = onOpenNotificationSettings)
                                 .padding(horizontal = 16.dp, vertical = 10.dp)
                         ) {
                             Text(
                                 text = "Enable Notification Access",
-                                color = palette.scrubberActiveInk,
+                                color = palette.onAccentContainer,
                                 fontSize = 12.5.sp,
-                                fontWeight = FontWeight.Medium
+                                fontWeight = FontWeight.SemiBold
                             )
                         }
                     }
@@ -345,7 +346,7 @@ fun AlertDigestOverlay(
                                             modifier = Modifier
                                                 .size(34.dp)
                                                 .clip(RoundedCornerShape(12.dp))
-                                                .background(if (draft.isNotBlank()) palette.scrubberActiveBg else palette.glassCard)
+                                                .background(if (draft.isNotBlank()) palette.accentContainer else palette.glassCard)
                                                 .clickable(enabled = draft.isNotBlank()) {
                                                     val msg = draft.trim()
                                                     if (msg.isNotEmpty() && onSendReply(item.key, msg)) {
@@ -359,7 +360,7 @@ fun AlertDigestOverlay(
                                             Icon(
                                                 imageVector = Icons.AutoMirrored.Outlined.Send,
                                                 contentDescription = "Send Reply",
-                                                tint = if (draft.isNotBlank()) palette.scrubberActiveInk else palette.inkMuted,
+                                                tint = if (draft.isNotBlank()) palette.onAccentContainer else palette.inkMuted,
                                                 modifier = Modifier.size(15.dp)
                                             )
                                         }

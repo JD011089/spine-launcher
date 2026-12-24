@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -1055,6 +1056,7 @@ fun InlineTextPromptOverlay(
             .fillMaxSize()
             .background(palette.drawerScrim)
             .clickable(onClick = onDismiss)
+            .imePadding()
             .padding(horizontal = 24.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -1103,11 +1105,12 @@ fun InlineTextPromptOverlay(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(12.dp))
-                        .background(palette.scrubberActiveBg)
+                        .background(palette.accentContainer)
+                        .border(0.9.dp, palette.accent.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
                         .clickable { onSave(text) }
                         .padding(horizontal = 16.dp, vertical = 8.dp)
                 ) {
-                    Text("Save", color = palette.scrubberActiveInk, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Save", color = palette.onAccentContainer, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }

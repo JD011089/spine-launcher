@@ -138,14 +138,15 @@ fun AccessibilityDisclosureOverlay(
                     modifier = Modifier
                         .weight(1f)
                         .clip(agreeShape)
-                        .background(palette.scrubberActiveBg)
+                        .background(palette.accentContainer)
+                        .border(1.dp, palette.accent.copy(alpha = 0.55f), agreeShape)
                         .clickable(onClick = onAgreeAndContinue)
                         .padding(vertical = 12.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = "Agree & Open Settings",
-                        color = palette.scrubberActiveInk,
+                        color = palette.onAccentContainer,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold
                     )

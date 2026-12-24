@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
@@ -97,6 +99,7 @@ fun DockShortcutCustomizerOverlay(
             .clickable(onClick = onDismiss)
             .statusBarsPadding()
             .navigationBarsPadding()
+            .imePadding()
             .padding(18.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -141,14 +144,22 @@ fun DockShortcutCustomizerOverlay(
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                 }
-                Icon(
-                    imageVector = Icons.Outlined.Close,
-                    contentDescription = "Close",
-                    tint = palette.ink,
+                Box(
                     modifier = Modifier
-                        .size(22.dp)
-                        .clickable(onClick = onDismiss)
-                )
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(palette.glassSurface)
+                        .border(0.75.dp, palette.glassBorder, CircleShape)
+                        .clickable(onClick = onDismiss),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Close,
+                        contentDescription = "Close",
+                        tint = palette.ink,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
             }
 
             if (state.isTimerRunning || state.timerSecondsRemaining != 15 * 60) {
@@ -177,7 +188,7 @@ fun DockShortcutCustomizerOverlay(
             Spacer(modifier = Modifier.height(14.dp))
             Text(
                 text = "QUICK TOOLS",
-                color = palette.inkMuted,
+                color = palette.accent,
                 fontSize = 10.5.sp,
                 letterSpacing = 1.5.sp,
                 fontWeight = FontWeight.SemiBold
@@ -196,10 +207,10 @@ fun DockShortcutCustomizerOverlay(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .clip(chipShape)
-                            .background(if (selected) palette.scrubberActiveBg else palette.glassSurface)
+                            .background(if (selected) palette.accentContainer else palette.glassSurface)
                             .border(
                                 width = 1.dp,
-                                color = if (selected) palette.scrubberActiveBg else palette.glassBorder,
+                                color = if (selected) palette.accent.copy(alpha = 0.55f) else palette.glassBorder,
                                 shape = chipShape
                             )
                             .clickable { onSelectTarget(DockSlotTarget.Action(action)) }
@@ -208,13 +219,13 @@ fun DockShortcutCustomizerOverlay(
                         Icon(
                             imageVector = quickActionVector(action),
                             contentDescription = null,
-                            tint = if (selected) palette.scrubberActiveInk else palette.ink,
+                            tint = if (selected) palette.onAccentContainer else palette.ink,
                             modifier = Modifier.size(14.dp)
                         )
                         Spacer(modifier = Modifier.width(5.dp))
                         Text(
                             text = action.label,
-                            color = if (selected) palette.scrubberActiveInk else palette.ink,
+                            color = if (selected) palette.onAccentContainer else palette.ink,
                             fontSize = 12.sp,
                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
                         )
@@ -228,7 +239,7 @@ fun DockShortcutCustomizerOverlay(
 
             Text(
                 text = "OR CHOOSE ANY APP",
-                color = palette.inkMuted,
+                color = palette.accent,
                 fontSize = 10.5.sp,
                 letterSpacing = 1.5.sp,
                 fontWeight = FontWeight.SemiBold

@@ -23,8 +23,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Search
@@ -44,6 +46,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.spinelauncher.data.HomeLayout
@@ -52,8 +55,8 @@ import com.spinelauncher.data.ThemeMode
 import com.spinelauncher.ui.theme.LocalSpinePalette
 
 /**
- * 3-step interactive first-run welcome tour for Spine Launcher v2.3.
- * Matches the flagship Thumb Arc + T9 Quick-Dial experience and reflects live permission state.
+ * 3-step interactive first-run welcome tour for Spine Launcher.
+ * Matches the Material 3 Expressive experience and reflects live permission state.
  */
 @Composable
 fun WelcomeOnboardingOverlay(
@@ -75,7 +78,7 @@ fun WelcomeOnboardingOverlay(
             .background(palette.drawerScrim)
             .statusBarsPadding()
             .navigationBarsPadding()
-            .padding(horizontal = 20.dp, vertical = 24.dp),
+            .padding(horizontal = 20.dp, vertical = 20.dp),
         contentAlignment = Alignment.Center
     ) {
         val cardShape = RoundedCornerShape(28.dp)
@@ -86,6 +89,7 @@ fun WelcomeOnboardingOverlay(
                 .clip(cardShape)
                 .background(palette.glassCard)
                 .border(1.dp, palette.glassBorder, cardShape)
+                .verticalScroll(rememberScrollState())
                 .padding(22.dp)
         ) {
             // Top bar: Step dots + Skip
@@ -101,7 +105,7 @@ fun WelcomeOnboardingOverlay(
                                 .height(4.dp)
                                 .width(if (i == step) 20.dp else 7.dp)
                                 .clip(CircleShape)
-                                .background(if (i == step) palette.ink else palette.inkFaint)
+                                .background(if (i == step) palette.accent else palette.inkFaint)
                         )
                     }
                 }
@@ -132,10 +136,10 @@ fun WelcomeOnboardingOverlay(
                         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                             Text(
                                 text = "WELCOME TO SPINE",
-                                color = palette.inkMuted,
+                                color = palette.accent,
                                 fontSize = 11.sp,
-                                letterSpacing = 2.sp,
-                                fontWeight = FontWeight.Medium
+                                letterSpacing = 1.8.sp,
+                                fontWeight = FontWeight.SemiBold
                             )
                             Text(
                                 text = "Built for one-handed reach & intentional focus.",
@@ -155,10 +159,10 @@ fun WelcomeOnboardingOverlay(
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text(
                                     text = "HOME LAYOUT",
-                                    color = palette.inkMuted,
+                                    color = palette.accent,
                                     fontSize = 10.5.sp,
                                     letterSpacing = 1.5.sp,
-                                    fontWeight = FontWeight.Medium
+                                    fontWeight = FontWeight.SemiBold
                                 )
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -175,10 +179,10 @@ fun WelcomeOnboardingOverlay(
                                             modifier = Modifier
                                                 .weight(1f)
                                                 .clip(shape)
-                                                .background(if (selected) palette.scrubberActiveBg else palette.glassSurface)
+                                                .background(if (selected) palette.accentContainer else palette.glassSurface)
                                                 .border(
                                                     1.dp,
-                                                    if (selected) palette.scrubberActiveBg else palette.glassBorder,
+                                                    if (selected) palette.accent.copy(alpha = 0.55f) else palette.glassBorder,
                                                     shape
                                                 )
                                                 .clickable { onSetHomeLayout(layout) }
@@ -187,10 +191,11 @@ fun WelcomeOnboardingOverlay(
                                         ) {
                                             Text(
                                                 text = label,
-                                                color = if (selected) palette.scrubberActiveInk else palette.ink,
+                                                color = if (selected) palette.onAccentContainer else palette.ink,
                                                 fontSize = 12.sp,
                                                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                                                maxLines = 1
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
                                             )
                                         }
                                     }
@@ -201,10 +206,10 @@ fun WelcomeOnboardingOverlay(
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text(
                                     text = "THEME",
-                                    color = palette.inkMuted,
+                                    color = palette.accent,
                                     fontSize = 10.5.sp,
                                     letterSpacing = 1.5.sp,
-                                    fontWeight = FontWeight.Medium
+                                    fontWeight = FontWeight.SemiBold
                                 )
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -221,10 +226,10 @@ fun WelcomeOnboardingOverlay(
                                             modifier = Modifier
                                                 .weight(1f)
                                                 .clip(shape)
-                                                .background(if (selected) palette.scrubberActiveBg else palette.glassSurface)
+                                                .background(if (selected) palette.accentContainer else palette.glassSurface)
                                                 .border(
                                                     1.dp,
-                                                    if (selected) palette.scrubberActiveBg else palette.glassBorder,
+                                                    if (selected) palette.accent.copy(alpha = 0.55f) else palette.glassBorder,
                                                     shape
                                                 )
                                                 .clickable { onSetThemeMode(mode) }
@@ -233,7 +238,7 @@ fun WelcomeOnboardingOverlay(
                                         ) {
                                             Text(
                                                 text = label,
-                                                color = if (selected) palette.scrubberActiveInk else palette.ink,
+                                                color = if (selected) palette.onAccentContainer else palette.ink,
                                                 fontSize = 12.sp,
                                                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
                                             )
@@ -248,10 +253,10 @@ fun WelcomeOnboardingOverlay(
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text(
                                 text = "4 EFFORTLESS GESTURES",
-                                color = palette.inkMuted,
+                                color = palette.accent,
                                 fontSize = 11.sp,
-                                letterSpacing = 2.sp,
-                                fontWeight = FontWeight.Medium
+                                letterSpacing = 1.8.sp,
+                                fontWeight = FontWeight.SemiBold
                             )
                             Text(
                                 text = "Everything lives under your thumb.",
@@ -288,10 +293,10 @@ fun WelcomeOnboardingOverlay(
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text(
                                 text = "PRIVATE BY DESIGN",
-                                color = palette.inkMuted,
+                                color = palette.accent,
                                 fontSize = 11.sp,
-                                letterSpacing = 2.sp,
-                                fontWeight = FontWeight.Medium
+                                letterSpacing = 1.8.sp,
+                                fontWeight = FontWeight.SemiBold
                             )
                             Text(
                                 text = "100% on-device. Zero tracking.",
@@ -314,7 +319,7 @@ fun WelcomeOnboardingOverlay(
                                 Icon(
                                     imageVector = Icons.Outlined.Lock,
                                     contentDescription = null,
-                                    tint = palette.ink,
+                                    tint = palette.accent,
                                     modifier = Modifier
                                         .padding(top = 2.dp)
                                         .size(16.dp)
@@ -415,7 +420,8 @@ fun WelcomeOnboardingOverlay(
                     modifier = Modifier
                         .weight(1f)
                         .clip(nextShape)
-                        .background(palette.scrubberActiveBg)
+                        .background(palette.accentContainer)
+                        .border(1.dp, palette.accent.copy(alpha = 0.55f), nextShape)
                         .clickable {
                             if (step < 2) step++ else onFinish()
                         }
@@ -424,7 +430,7 @@ fun WelcomeOnboardingOverlay(
                 ) {
                     Text(
                         text = if (step < 2) "Continue" else "Start Using Spine",
-                        color = palette.scrubberActiveInk,
+                        color = palette.onAccentContainer,
                         fontSize = 13.5.sp,
                         fontWeight = FontWeight.SemiBold
                     )

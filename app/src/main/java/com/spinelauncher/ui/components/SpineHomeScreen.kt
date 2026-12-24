@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -90,6 +91,70 @@ import com.spinelauncher.ui.theme.LocalSpinePalette
 import com.spinelauncher.ui.theme.WallpaperLegibilityVignette
 import com.spinelauncher.ui.theme.adaptiveTextShadow
 import kotlinx.coroutines.delay
+
+/**
+ * Pure, unit-tested geometry solver for the Spine Rail layout.
+ * Guarantees the vertical edge rail and bottom left canvas NEVER climb into TopDeckHeader
+ * and never collide with the bottom gesture handle across compact and tall displays.
+ */
+object SpineRailGeometry {
+    data class Metrics(
+        val topSafeReserveDp: Float,
+        val maxLowerBandDp: Float,
+        val effectiveBottomOffsetDp: Float,
+        val effectiveIconSizeDp: Float,
+        val effectiveSpacingDp: Float,
+        val railColumnWidthDp: Float,
+        val canvasRailClearanceDp: Float,
+        val totalRailHeightDp: Float
+    )
+
+    fun computeMetrics(
+        availableHeightDp: Float,
+        clockSizeSp: Float,
+        requestedIconSizeDp: Float,
+        requestedBottomOffsetDp: Float,
+        totalRailSlots: Int,
+        hasPinnedAnchors: Boolean,
+        showLabels: Boolean
+    ): Metrics {
+        val slots = totalRailSlots.coerceIn(1, 7)
+        val dividerExtraDp = if (hasPinnedAnchors) 22f else 0f
+        val labelExtraDp = if (showLabels) 17f else 0f
+        val topSafeReserveDp = maxOf(availableHeightDp * 0.28f, clockSizeSp + 108f)
+            .coerceIn(162f, (availableHeightDp * 0.36f).coerceAtLeast(188f))
+        val maxLowerBandDp = (availableHeightDp - topSafeReserveDp).coerceAtLeast(240f)
+        val minBottomDp = 26f
+        val minNeededRailDp = slots * (28f + labelExtraDp) + (slots - 1) * 3f + dividerExtraDp
+        val effectiveBottomOffsetDp = requestedBottomOffsetDp
+            .coerceAtMost((maxLowerBandDp - minNeededRailDp).coerceAtLeast(minBottomDp))
+            .coerceAtLeast(minBottomDp)
+        val availableRailHeightDp = (maxLowerBandDp - effectiveBottomOffsetDp - dividerExtraDp).coerceAtLeast(160f)
+        val baseSpacingDp = if (showLabels) 6f else 9f
+        val rawMaxSlotIconDp = ((availableRailHeightDp - baseSpacingDp * (slots - 1)) / slots) - labelExtraDp
+        val effectiveSpacingDp = if (rawMaxSlotIconDp < requestedIconSizeDp) {
+            (baseSpacingDp - 3f).coerceAtLeast(3f)
+        } else {
+            baseSpacingDp
+        }
+        val maxSlotIconDp = ((availableRailHeightDp - effectiveSpacingDp * (slots - 1)) / slots) - labelExtraDp
+        val effectiveIconSizeDp = requestedIconSizeDp.coerceAtMost(maxSlotIconDp).coerceIn(28f, 54f)
+        val totalRailHeightDp = slots * (effectiveIconSizeDp + labelExtraDp) + (slots - 1) * effectiveSpacingDp + dividerExtraDp
+        val railColumnWidthDp = effectiveIconSizeDp + 16f
+        val canvasRailClearanceDp = railColumnWidthDp + 38f
+
+        return Metrics(
+            topSafeReserveDp = topSafeReserveDp,
+            maxLowerBandDp = maxLowerBandDp,
+            effectiveBottomOffsetDp = effectiveBottomOffsetDp,
+            effectiveIconSizeDp = effectiveIconSizeDp,
+            effectiveSpacingDp = effectiveSpacingDp,
+            railColumnWidthDp = railColumnWidthDp,
+            canvasRailClearanceDp = canvasRailClearanceDp,
+            totalRailHeightDp = totalRailHeightDp
+        )
+    }
+}
 
 @Composable
 fun SpineHomeScreen(
@@ -264,30 +329,39 @@ fun SpineHomeScreen(
         ) {
             // Strict top safe zone guarantees rail & bottom canvas NEVER climb into TopDeckHeader
             val totalRailSlots = (state.activeDeckUpperApps.size + state.pinnedAnchorApps.size).coerceAtLeast(1)
-            val dividerExtraDp = if (state.pinnedAnchorApps.isNotEmpty()) 22f else 0f
-            val labelExtraDp = if (prefs.showAppLabels) 17f else 0f
-            val topSafeReserveDp = maxOf(maxHeight.value * 0.35f, prefs.clockSizeSp + 186f).coerceIn(224f, 300f)
-            val maxLowerBandDp = (maxHeight.value - topSafeReserveDp).coerceAtLeast(240f)
-            // Keep bottom offset reasonable so lifting the rail never shoves icons into the top header
-            val minNeededRailDp = totalRailSlots * (38f + labelExtraDp) + (totalRailSlots - 1) * 4f + dividerExtraDp
-            val effectiveBottomOffsetDp = prefs.railBottomOffsetDp
-                .coerceAtMost((maxLowerBandDp - minNeededRailDp).coerceAtLeast(22f))
-                .coerceAtLeast(22f)
-            val availableRailHeightDp = (maxLowerBandDp - effectiveBottomOffsetDp - dividerExtraDp).coerceAtLeast(180f)
-            val baseSpacingDp = if (prefs.showAppLabels) 6f else 9f
-            val maxSlotIconDp = ((availableRailHeightDp - baseSpacingDp * (totalRailSlots - 1)) / totalRailSlots) - labelExtraDp
-            val effectiveIconSizeDp = prefs.iconSizeDp.coerceAtMost(maxSlotIconDp).coerceIn(36f, 54f)
-            val effectiveSpacingDp = if (maxSlotIconDp < prefs.iconSizeDp) {
-                (baseSpacingDp - 2f).coerceAtLeast(4f)
-            } else {
-                baseSpacingDp
+            val railMetrics = remember(
+                maxHeight,
+                prefs.clockSizeSp,
+                prefs.iconSizeDp,
+                prefs.railBottomOffsetDp,
+                totalRailSlots,
+                state.pinnedAnchorApps.isNotEmpty(),
+                prefs.showAppLabels
+            ) {
+                SpineRailGeometry.computeMetrics(
+                    availableHeightDp = maxHeight.value,
+                    clockSizeSp = prefs.clockSizeSp,
+                    requestedIconSizeDp = prefs.iconSizeDp,
+                    requestedBottomOffsetDp = prefs.railBottomOffsetDp,
+                    totalRailSlots = totalRailSlots,
+                    hasPinnedAnchors = state.pinnedAnchorApps.isNotEmpty(),
+                    showLabels = prefs.showAppLabels
+                )
             }
+            val topSafeReserveDp = railMetrics.topSafeReserveDp
+            val maxLowerBandDp = railMetrics.maxLowerBandDp
+            val effectiveBottomOffsetDp = railMetrics.effectiveBottomOffsetDp
+            val effectiveIconSizeDp = railMetrics.effectiveIconSizeDp
+            val effectiveSpacingDp = railMetrics.effectiveSpacingDp
+            val railColumnWidthDp = railMetrics.railColumnWidthDp
+            val canvasRailClearance = railMetrics.canvasRailClearanceDp.dp
+
+            // Exact horizontal clearance for opposite-corner utility controls (G / Alerts / Settings)
+            val showGButton = prefs.swipeRightForGoogleFeed && state.isGoogleAppInstalled
+            val showAlertsPill = state.activeAlerts.isNotEmpty()
+            val utilityReserveDp = (30 + (if (showGButton) 37 else 0) + (if (showAlertsPill) 54 else 0) + 12).dp
 
             // 1. Clean Editorial Top Header: Clock + Title-Case Metadata + Single-Row Deck Pills
-            val railColumnWidthDp = effectiveIconSizeDp + 16f
-            val canvasRailClearance = (railColumnWidthDp + 38f).dp
-            val headerRailClearance = (railColumnWidthDp + 44f).dp
-
             TopDeckHeader(
                 clockBattery = state.clockBattery,
                 clockSizeSp = prefs.clockSizeSp,
@@ -297,14 +371,10 @@ fun SpineHomeScreen(
                 railSide = railSide,
                 onSelectDeck = onSelectDeck,
                 onEditDeckDirect = onEditDeckDirect,
+                clockEndReserveDp = utilityReserveDp,
                 modifier = Modifier
                     .align(if (railSide == RailSide.RIGHT) Alignment.TopStart else Alignment.TopEnd)
-                    .padding(
-                        start = if (railSide == RailSide.RIGHT) 20.dp else headerRailClearance,
-                        end = if (railSide == RailSide.RIGHT) headerRailClearance else 20.dp,
-                        top = 14.dp,
-                        bottom = 12.dp
-                    )
+                    .padding(horizontal = 20.dp, vertical = 14.dp)
             )
 
             // 1b. Discreet Opposite-Corner Utility Controls (G / Alerts / Settings — matches Thumb Arc & Orbit Dial)
@@ -316,7 +386,7 @@ fun SpineHomeScreen(
                     .padding(horizontal = 18.dp, vertical = 14.dp)
             ) {
                 val pillShape = RoundedCornerShape(999.dp)
-                if (prefs.swipeRightForGoogleFeed && state.isGoogleAppInstalled) {
+                if (showGButton) {
                     Box(
                         modifier = Modifier
                             .size(30.dp)
@@ -333,7 +403,7 @@ fun SpineHomeScreen(
                     }
                 }
 
-                if (state.activeAlerts.isNotEmpty()) {
+                if (showAlertsPill) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
@@ -417,22 +487,30 @@ fun SpineHomeScreen(
                     )
             )
 
-            // 3. Whisper Deck Switch Toast
+            // 3. Whisper Deck Switch Toast (tucked cleanly in open wallpaper breathing space below TopDeckHeader)
             AnimatedVisibility(
                 visible = showDeckToast,
                 enter = fadeIn(tween(160)),
                 exit = fadeOut(tween(240)),
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .padding(top = 6.dp)
+                    .padding(top = (topSafeReserveDp - 34f).coerceAtLeast(164f).dp)
             ) {
-                Text(
-                    text = "${activeDeckName.uppercase()} DECK",
-                    color = palette.inkMuted,
-                    fontSize = 10.sp,
-                    letterSpacing = 2.sp,
-                    fontWeight = FontWeight.Medium
-                )
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(palette.glassCard.copy(alpha = if (state.isLightMode) 0.86f else 0.72f))
+                        .border(0.75.dp, palette.glassBorder, RoundedCornerShape(999.dp))
+                        .padding(horizontal = 12.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        text = "${activeDeckName.uppercase()} DECK",
+                        color = palette.accent,
+                        fontSize = 10.sp,
+                        letterSpacing = 1.8.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
             }
 
             // 4. Right/Left Icon Spine: Morphing Upper Deck + Stationary Pinned Anchor Slots at Bottom!
@@ -602,7 +680,7 @@ fun SpineHomeScreen(
                 }
             }
 
-            // 5. Swipe-Out Sub-Tray, App Shortcuts & Live Notification Peek Card
+            // 5. Swipe-Out Sub-Tray, App Shortcuts & Live Notification Peek Card (with outside-tap scrim)
             val focusedApp = state.activeDeckApps.firstOrNull { it.id == state.expandedSubTrayAppId }
             val activeNotif = focusedApp?.let { state.notificationsByPackage[it.packageName] }
             val trayEdgePad = (railColumnWidthDp + 34f).dp
@@ -615,33 +693,42 @@ fun SpineHomeScreen(
                 exit = fadeOut(tween(140)) +
                     scaleOut(targetScale = 0.95f) +
                     slideOutHorizontally { if (railSide == RailSide.RIGHT) 36 else -36 },
-                modifier = Modifier
-                    .align(if (railSide == RailSide.RIGHT) Alignment.CenterEnd else Alignment.CenterStart)
-                    .padding(
-                        start = if (railSide == RailSide.LEFT) trayEdgePad else 18.dp,
-                        end = if (railSide == RailSide.RIGHT) trayEdgePad else 18.dp,
-                        top = 72.dp
-                    )
+                modifier = Modifier.fillMaxSize()
             ) {
                 if (focusedApp != null) {
-                    SubTrayPeekCard(
-                        primaryApp = focusedApp,
-                        subApps = state.subTrayApps,
-                        shortcuts = state.subTrayShortcuts,
-                        notification = activeNotif,
-                        iconCache = iconCache,
-                        shapeStyle = prefs.iconShapeStyle,
-                        colorStyle = prefs.iconColorStyle,
-                        renderStyle = prefs.iconRenderStyle,
-                        iconPackPackage = prefs.iconPackPackage,
-                        useBespokeVectors = prefs.useBespokeVectors,
-                        railSide = railSide,
-                        onLaunchApp = onLaunchApp,
-                        onLaunchShortcut = onLaunchShortcut,
-                        onCustomizeSubTray = { onCustomizeSubTray(focusedApp.id) },
-                        onDismissNotification = onDismissNotification,
-                        onClose = onCloseSubTray
-                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color.Black.copy(alpha = if (state.isLightMode) 0.14f else 0.34f))
+                            .clickable(onClick = onCloseSubTray)
+                            .padding(
+                                start = if (railSide == RailSide.LEFT) trayEdgePad else 18.dp,
+                                end = if (railSide == RailSide.RIGHT) trayEdgePad else 18.dp,
+                                top = 72.dp
+                            ),
+                        contentAlignment = if (railSide == RailSide.RIGHT) Alignment.CenterEnd else Alignment.CenterStart
+                    ) {
+                        Box(modifier = Modifier.clickable(enabled = false) {}) {
+                            SubTrayPeekCard(
+                                primaryApp = focusedApp,
+                                subApps = state.subTrayApps,
+                                shortcuts = state.subTrayShortcuts,
+                                notification = activeNotif,
+                                iconCache = iconCache,
+                                shapeStyle = prefs.iconShapeStyle,
+                                colorStyle = prefs.iconColorStyle,
+                                renderStyle = prefs.iconRenderStyle,
+                                iconPackPackage = prefs.iconPackPackage,
+                                useBespokeVectors = prefs.useBespokeVectors,
+                                railSide = railSide,
+                                onLaunchApp = onLaunchApp,
+                                onLaunchShortcut = onLaunchShortcut,
+                                onCustomizeSubTray = { onCustomizeSubTray(focusedApp.id) },
+                                onDismissNotification = onDismissNotification,
+                                onClose = onCloseSubTray
+                            )
+                        }
+                    }
                 }
             }
 
@@ -649,9 +736,9 @@ fun SpineHomeScreen(
             if (animatedFeedPull > 0.03f) {
                 val ready = animatedFeedPull >= 0.85f
                 val pillShape = RoundedCornerShape(999.dp)
-                val pillBg = if (ready) palette.scrubberActiveBg else palette.glassCard
-                val pillFg = if (ready) palette.scrubberActiveInk else palette.ink
-                val pillSub = if (ready) palette.scrubberActiveInk.copy(alpha = 0.78f) else palette.inkMuted
+                val pillBg = if (ready) palette.accentContainer else palette.glassCard
+                val pillFg = if (ready) palette.onAccentContainer else palette.ink
+                val pillSub = if (ready) palette.onAccentContainer.copy(alpha = 0.80f) else palette.inkMuted
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -661,7 +748,7 @@ fun SpineHomeScreen(
                         .shadow(12.dp, pillShape, ambientColor = palette.glassDropHalo, spotColor = palette.glassDropHalo)
                         .clip(pillShape)
                         .background(pillBg)
-                        .border(1.dp, if (ready) palette.scrubberActiveBg else palette.glassBorder, pillShape)
+                        .border(1.dp, if (ready) palette.accent else palette.glassBorder, pillShape)
                         .padding(start = 10.dp, end = 16.dp, top = 9.dp, bottom = 9.dp)
                 ) {
                     Box(
@@ -695,19 +782,19 @@ fun SpineHomeScreen(
                 }
             }
 
-            // 6. Spotless Bottom Edge: Whisper-Thin Gesture Handle
+            // 6. Spotless Bottom Edge: Whisper-Thin Gesture Handle (strictly below SpineLeftCanvas!)
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .fillMaxWidth(0.55f)
-                    .height(34.dp)
+                    .fillMaxWidth(0.45f)
+                    .height(20.dp)
                     .clickable(onClick = onOpenDrawer),
                 contentAlignment = Alignment.BottomCenter
             ) {
                 Box(
                     modifier = Modifier
-                        .padding(bottom = 10.dp)
-                        .width(72.dp)
+                        .padding(bottom = 8.dp)
+                        .width(68.dp)
                         .height(3.5.dp)
                         .clip(CircleShape)
                         .background(palette.inkFaint)
@@ -877,7 +964,8 @@ private fun SubTrayPeekCard(
 
     Column(
         modifier = Modifier
-            .width(244.dp)
+            .widthIn(max = 260.dp)
+            .fillMaxWidth()
             .shadow(12.dp, shape, ambientColor = palette.glassDropHalo, spotColor = palette.glassDropHalo)
             .clip(shape)
             .background(palette.glassCard)

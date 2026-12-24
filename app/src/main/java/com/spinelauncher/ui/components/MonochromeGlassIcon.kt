@@ -10,7 +10,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -416,10 +418,12 @@ fun MonochromeGlassIcon(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .offset(x = 3.dp, y = (-3).dp)
-                        .size(width = if (effectiveCount > 9) 21.dp else 18.dp, height = 18.dp)
+                        .defaultMinSize(minWidth = 19.dp)
+                        .height(19.dp)
                         .clip(CircleShape)
                         .background(badgeRed)
-                        .border(1.5.dp, cutoutColor, CircleShape),
+                        .border(1.5.dp, cutoutColor, CircleShape)
+                        .padding(horizontal = 4.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(

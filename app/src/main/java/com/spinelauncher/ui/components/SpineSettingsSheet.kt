@@ -26,6 +26,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
@@ -257,12 +258,12 @@ fun SpineSettingsSheet(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
-                Icon(
-                    imageVector = Icons.Outlined.Close,
-                    contentDescription = "Close",
-                    tint = palette.ink,
+                Box(
                     modifier = Modifier
-                        .size(22.dp)
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(palette.glassSurface)
+                        .border(0.75.dp, palette.glassBorder, CircleShape)
                         .clickable {
                             when {
                                 editingSubTrayId != null -> onEditSubTray(null)
@@ -272,8 +273,16 @@ fun SpineSettingsSheet(
                                 state.managingHiddenApps -> onManageHiddenApps(false)
                                 else -> onClose()
                             }
-                        }
-                )
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Close,
+                        contentDescription = "Close",
+                        tint = palette.ink,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
             }
 
             if (!isInSubPicker) {
@@ -877,7 +886,7 @@ fun SpineSettingsSheet(
                                                 } else {
                                                     "SPINE STUDIO WALLPAPERS"
                                                 },
-                                                color = palette.inkFaint,
+                                                color = palette.inkMuted,
                                                 fontSize = 10.sp,
                                                 letterSpacing = 1.1.sp,
                                                 fontWeight = FontWeight.SemiBold
@@ -958,7 +967,7 @@ fun SpineSettingsSheet(
                                             Spacer(modifier = Modifier.height(10.dp))
                                             Text(
                                                 text = "APPLY WALLPAPER TO",
-                                                color = palette.inkFaint,
+                                                color = palette.inkMuted,
                                                 fontSize = 10.sp,
                                                 letterSpacing = 1.1.sp,
                                                 fontWeight = FontWeight.SemiBold
@@ -1076,10 +1085,10 @@ fun SpineSettingsSheet(
                                                                 modifier = Modifier
                                                                     .weight(1f)
                                                                     .clip(chipShape)
-                                                                    .background(if (isActive) palette.scrubberActiveBg else palette.glassSurface)
+                                                                    .background(if (isActive) palette.accentContainer else palette.glassSurface)
                                                                     .border(
                                                                         width = 1.dp,
-                                                                        color = if (isActive) palette.scrubberActiveBg else palette.glassBorder,
+                                                                        color = if (isActive) palette.accent.copy(alpha = 0.55f) else palette.glassBorder,
                                                                         shape = chipShape
                                                                     )
                                                                     .clickable { onApplyMoodPreset(preset) }
@@ -1087,7 +1096,7 @@ fun SpineSettingsSheet(
                                                             ) {
                                                                 Text(
                                                                     text = preset.title,
-                                                                    color = if (isActive) palette.scrubberActiveInk else palette.ink,
+                                                                    color = if (isActive) palette.onAccentContainer else palette.ink,
                                                                     fontSize = 12.sp,
                                                                     fontWeight = FontWeight.SemiBold,
                                                                     maxLines = 1,
@@ -1096,7 +1105,7 @@ fun SpineSettingsSheet(
                                                                 Spacer(modifier = Modifier.height(2.dp))
                                                                 Text(
                                                                     text = preset.subtitle,
-                                                                    color = if (isActive) palette.scrubberActiveInk.copy(alpha = 0.78f) else palette.inkMuted,
+                                                                    color = if (isActive) palette.onAccentContainer.copy(alpha = 0.80f) else palette.inkMuted,
                                                                     fontSize = 10.sp,
                                                                     maxLines = 1,
                                                                     overflow = TextOverflow.Ellipsis
@@ -1427,10 +1436,10 @@ fun SpineSettingsSheet(
                                                             modifier = Modifier
                                                                 .weight(1f)
                                                                 .clip(chipShape)
-                                                                .background(if (enabled) palette.scrubberActiveBg else palette.glassSurface)
+                                                                .background(if (enabled) palette.accentContainer else palette.glassSurface)
                                                                 .border(
                                                                     width = 1.dp,
-                                                                    color = if (enabled) palette.scrubberActiveBg else palette.glassBorder,
+                                                                    color = if (enabled) palette.accent.copy(alpha = 0.55f) else palette.glassBorder,
                                                                     shape = chipShape
                                                                 )
                                                                 .clickable { onToggleQuickAction(action) }
@@ -1439,10 +1448,11 @@ fun SpineSettingsSheet(
                                                         ) {
                                                             Text(
                                                                 text = action.label,
-                                                                color = if (enabled) palette.scrubberActiveInk else palette.ink,
+                                                                color = if (enabled) palette.onAccentContainer else palette.ink,
                                                                 fontSize = 11.sp,
                                                                 fontWeight = if (enabled) FontWeight.SemiBold else FontWeight.Normal,
-                                                                maxLines = 1
+                                                                maxLines = 1,
+                                                                overflow = TextOverflow.Ellipsis
                                                             )
                                                         }
                                                     }
@@ -1607,7 +1617,7 @@ fun SpineSettingsSheet(
                                             Spacer(modifier = Modifier.height(6.dp))
                                             if (prefs.homeLayout == HomeLayout.THUMB_ARC) {
                                                 Text(
-                                                    text = "Leave empty for clean wallpaper space, or pin 1 Android widget between the clock and deck tabs.",
+                                                    text = "Leave empty for clean wallpaper space, or pin 1 Android widget between the deck bar and the thumb arc.",
                                                     color = palette.inkMuted,
                                                     fontSize = 11.sp
                                                 )
@@ -2048,10 +2058,10 @@ private fun SectionLabel(text: String) {
     val palette = LocalSpinePalette.current
     Text(
         text = text,
-        color = palette.inkMuted,
+        color = palette.accent,
         fontSize = 11.sp,
-        letterSpacing = 1.6.sp,
-        fontWeight = FontWeight.Medium
+        letterSpacing = 1.5.sp,
+        fontWeight = FontWeight.SemiBold
     )
 }
 
@@ -2078,8 +2088,8 @@ private fun ToggleRow(
             checked = checked,
             onCheckedChange = onCheckedChange,
             colors = SwitchDefaults.colors(
-                checkedThumbColor = palette.scrubberActiveInk,
-                checkedTrackColor = palette.scrubberActiveBg,
+                checkedThumbColor = palette.onAccent,
+                checkedTrackColor = palette.accent,
                 uncheckedThumbColor = palette.inkMuted,
                 uncheckedTrackColor = palette.glassSurface
             )
@@ -2163,9 +2173,10 @@ private fun <T> SegmentedRow(
     onSelect: (T) -> Unit
 ) {
     val palette = LocalSpinePalette.current
+    val isDense = options.size >= 5
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
+        horizontalArrangement = Arrangement.spacedBy(if (isDense) 4.dp else 6.dp)
     ) {
         options.forEach { (value, label) ->
             val isSelected = value == selected
@@ -2174,10 +2185,10 @@ private fun <T> SegmentedRow(
                 modifier = Modifier
                     .weight(1f)
                     .clip(shape)
-                    .background(if (isSelected) palette.scrubberActiveBg else palette.glassSurface)
+                    .background(if (isSelected) palette.accentContainer else palette.glassSurface)
                     .border(
                         width = 1.dp,
-                        color = if (isSelected) palette.scrubberActiveBg else palette.glassBorder,
+                        color = if (isSelected) palette.accent.copy(alpha = 0.55f) else palette.glassBorder,
                         shape = shape
                     )
                     .clickable { onSelect(value) }
@@ -2186,8 +2197,8 @@ private fun <T> SegmentedRow(
             ) {
                 Text(
                     text = label,
-                    color = if (isSelected) palette.scrubberActiveInk else palette.ink,
-                    fontSize = 11.5.sp,
+                    color = if (isSelected) palette.onAccentContainer else palette.ink,
+                    fontSize = if (isDense) 10.5.sp else 11.5.sp,
                     fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis

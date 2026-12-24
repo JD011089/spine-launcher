@@ -449,4 +449,104 @@ class SearchEngineTest {
         assertEquals(mapOf("daily" to "Home", "chill" to "Gym"), restored?.customDeckNames)
         assertEquals(true, restored?.smartAutoDecksUseBluetooth)
     }
+
+    @Test
+    fun orbitDialGeometry_bottomSatelliteLabelNeverClipsBottomDock() {
+        val widths = listOf(320f, 353f, 372f, 400f)
+        val heights = listOf(360f, 386f, 440f, 520f)
+        val iconSizes = listOf(46f, 50f, 64f)
+
+        for (aw in widths) {
+            for (ah in heights) {
+                for (reqIcon in iconSizes) {
+                    val m = com.spinelauncher.ui.components.OrbitDialGeometry.computeMetrics(
+                        availableWidthDp = aw,
+                        availableHeightDp = ah,
+                        requestedIconSizeDp = reqIcon,
+                        itemCount = 6,
+                        showLabels = true
+                    )
+                    // Bottom satellite sits at y = +orbitRadius; its label hangs below +orbitRadius + iconSize/2 + 16dp
+                    val bottomEdge = m.orbitRadiusDp + (m.iconSizeDp / 2f) + 16f
+                    assertTrue(
+                        "Orbit bottom satellite label clipped at ${aw}x$ah req=$reqIcon (bottom=$bottomEdge > halfH=${ah / 2f})",
+                        bottomEdge <= (ah / 2f) + 0.5f
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    fun thumbArcGeometry_flankingToolColumnsClearDomeWithNavBarInsets() {
+        val widths = listOf(360f, 390f, 412f, 440f)
+        val navInsets = listOf(0f, 24f, 48f)
+
+        for (w in widths) {
+            for (nav in navInsets) {
+                val m = com.spinelauncher.ui.components.ThumbArcGeometry.computeMetrics(
+                    screenWidthDp = w,
+                    requestedIconSizeDp = 52f,
+                    itemCount = 6,
+                    showLabels = true,
+                    navBottomPadDp = nav
+                )
+                val cx = w / 2f
+                val toolColW = m.toolButtonSizeDp + 4f
+                val leftToolsRightEdge = m.toolSidePaddingDp + (2f * toolColW) + m.toolGapDp
+                val domeLeftEdge = cx - (m.domeDiameterDp / 2f)
+                assertTrue(
+                    "Tool columns collided with dome at w=$w nav=$nav (gap=${domeLeftEdge - leftToolsRightEdge})",
+                    domeLeftEdge - leftToolsRightEdge >= 16f
+                )
+                assertTrue(
+                    "Dome bottom pad must sit cleanly above nav bar (pad=${m.domeBottomPadDp}, nav=$nav)",
+                    m.domeBottomPadDp >= nav + 16f
+                )
+            }
+        }
+    }
+
+    @Test
+    fun spineRailGeometry_neverClimbsIntoHeaderOrCollidesWithBottomGestureHandle() {
+        val heights = listOf(580f, 680f, 780f, 900f)
+        val clockSizes = listOf(46f, 60f, 80f)
+        val iconSizes = listOf(44f, 50f, 64f)
+        val bottomOffsets = listOf(12f, 38f, 150f)
+
+        for (h in heights) {
+            for (clk in clockSizes) {
+                for (icon in iconSizes) {
+                    for (offset in bottomOffsets) {
+                        for (slots in listOf(4, 6, 7)) {
+                            for (anchors in listOf(false, true)) {
+                                val m = com.spinelauncher.ui.components.SpineRailGeometry.computeMetrics(
+                                    availableHeightDp = h,
+                                    clockSizeSp = clk,
+                                    requestedIconSizeDp = icon,
+                                    requestedBottomOffsetDp = offset,
+                                    totalRailSlots = slots,
+                                    hasPinnedAnchors = anchors,
+                                    showLabels = true
+                                )
+                                // 1. Rail stays strictly above the 20dp bottom gesture handle
+                                assertTrue(
+                                    "Rail bottom offset dipped into 20dp gesture handle at h=$h offset=$offset: ${m.effectiveBottomOffsetDp}",
+                                    m.effectiveBottomOffsetDp >= 26f
+                                )
+                                // 2. Rail top edge never climbs above topSafeReserveDp into TopDeckHeader
+                                val railTopFromBottom = m.effectiveBottomOffsetDp + m.totalRailHeightDp
+                                assertTrue(
+                                    "Rail climbed into header at h=$h clk=$clk icon=$icon off=$offset slots=$slots anc=$anchors " +
+                                        "(railTop=$railTopFromBottom > maxLower=${m.maxLowerBandDp})",
+                                    railTopFromBottom <= m.maxLowerBandDp + 2f
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
+

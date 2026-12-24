@@ -35,12 +35,14 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -173,16 +175,17 @@ object ThumbArcGeometry {
         screenWidthDp: Float,
         requestedIconSizeDp: Float,
         itemCount: Int = 6,
-        showLabels: Boolean = true
+        showLabels: Boolean = true,
+        navBottomPadDp: Float = 0f
     ): Metrics {
         val count = itemCount.coerceIn(1, 6)
         val sideMargin = 10f
-        val domeDiameter = (screenWidthDp * 0.28f).coerceIn(100f, 118f)
-        val domeBottomPad = 18f
+        val domeDiameter = (screenWidthDp * 0.275f).coerceIn(98f, 118f)
+        val domeBottomPad = 16f + navBottomPadDp.coerceAtLeast(0f)
         val toolSize = if (screenWidthDp >= 385f) 40f else 36f
         val toolLabelH = 16f
-        val toolSidePad = if (screenWidthDp >= 385f) 16f else 12f
-        val toolGap = if (screenWidthDp >= 385f) 10f else 8f
+        val toolSidePad = if (screenWidthDp >= 385f) 14f else 10f
+        val toolGap = if (screenWidthDp >= 385f) 10f else 7f
 
         // Guarantee equal horizontal columns with >= 4dp gap between adjacent label pills
         val maxIconForWidth = if (count >= 2) {
@@ -392,8 +395,9 @@ fun ThumbArcHomeScreen(
         }
     }
 
-    val sageAccentBg = if (state.isLightMode) Color(0xFF296945) else Color(0xFFA7D8B5)
-    val sageAccentFg = if (state.isLightMode) Color.White else Color(0xFF0E2317)
+    val accentBg = palette.accentContainer
+    val accentFg = palette.onAccentContainer
+    val navBottomDp = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     Box(modifier = modifier.fillMaxSize()) {
         // Subtle top + bottom protective wash (keeps editorial clock & thumb arc sharp over any photo)
@@ -414,7 +418,6 @@ fun ThumbArcHomeScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .then(topInsetModifier)
-                .navigationBarsPadding()
                 .pointerInput(prefs.doubleTapToSleep) {
                     detectTapGestures(
                         onTap = { onCloseSubTray() },
@@ -797,19 +800,18 @@ fun ThumbArcHomeScreen(
                 BoxWithConstraints(
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    val metrics = remember(maxWidth, prefs.iconSizeDp, arcApps.size, prefs.showAppLabels) {
+                    val metrics = remember(maxWidth, prefs.iconSizeDp, arcApps.size, prefs.showAppLabels, navBottomDp) {
                         ThumbArcGeometry.computeMetrics(
                             screenWidthDp = maxWidth.value,
                             requestedIconSizeDp = prefs.iconSizeDp,
                             itemCount = arcApps.size,
-                            showLabels = prefs.showAppLabels
+                            showLabels = prefs.showAppLabels,
+                            navBottomPadDp = navBottomDp.value
                         )
                     }
                     val containerW = maxWidth
                     val containerH = metrics.containerHeightDp.dp
                     val domeDiameter = metrics.domeDiameterDp.dp
-                    val arcRadiusX = metrics.arcRadiusXDp.dp
-                    val arcRadiusY = metrics.arcRadiusYDp.dp
                     val iconSize = metrics.iconSizeDp.dp
                     val colWidth = metrics.labelWidthDp.dp
 
@@ -868,7 +870,9 @@ fun ThumbArcHomeScreen(
                                 .coerceAtLeast(cyPx - cradleR + 24.dp.toPx())
                             val cradleTopY = (cyPx - cradleR).coerceAtLeast(4.dp.toPx())
                             val cornerR = 24.dp.toPx()
-                            val archSpanX = (cradleR + 26.dp.toPx()).coerceAtMost(w * 0.42f)
+                            val toolBlockRightPx = (metrics.toolSidePaddingDp + 2f * (metrics.toolButtonSizeDp + 4f) + metrics.toolGapDp + 6f).dp.toPx()
+                            val maxClearArchSpan = (cxPx - toolBlockRightPx).coerceAtLeast(cradleR + 6.dp.toPx())
+                            val archSpanX = (cradleR + 22.dp.toPx()).coerceAtMost(minOf(w * 0.40f, maxClearArchSpan))
 
                             val haloAccent = if (domeFace == ThumbDomeFace.T9_DIAL && !state.isTimerRunning && state.nowPlaying?.isPlaying != true) {
                                 palette.accent
@@ -1000,12 +1004,13 @@ fun ThumbArcHomeScreen(
                             } else {
                                 Color(0xFF0A120E).copy(alpha = 0.62f)
                             }
-                            val slotOffsets = remember(containerW, prefs.iconSizeDp, apps.size, prefs.showAppLabels) {
+                            val slotOffsets = remember(containerW, prefs.iconSizeDp, apps.size, prefs.showAppLabels, navBottomDp) {
                                 ThumbArcGeometry.computeMetrics(
                                     screenWidthDp = containerW.value,
                                     requestedIconSizeDp = prefs.iconSizeDp,
                                     itemCount = apps.size,
-                                    showLabels = prefs.showAppLabels
+                                    showLabels = prefs.showAppLabels,
+                                    navBottomPadDp = navBottomDp.value
                                 ).slotOffsets
                             }
                             Box(modifier = Modifier.fillMaxSize()) {
@@ -1264,7 +1269,7 @@ fun ThumbArcHomeScreen(
                                                     modifier = Modifier
                                                         .size(28.dp)
                                                         .clip(CircleShape)
-                                                        .background(palette.scrubberActiveBg)
+                                                        .background(palette.accentContainer)
                                                         .clickable {
                                                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                             onMediaPlayPause()
@@ -1274,7 +1279,7 @@ fun ThumbArcHomeScreen(
                                                     Icon(
                                                         imageVector = if (np?.isPlaying == true) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
                                                         contentDescription = "Play Pause",
-                                                        tint = palette.scrubberActiveInk,
+                                                        tint = palette.onAccentContainer,
                                                         modifier = Modifier.size(15.dp)
                                                     )
                                                 }
@@ -1451,8 +1456,8 @@ fun ThumbArcHomeScreen(
                                             state = state,
                                             size = toolSize,
                                             glassBrush = glassPillBrush,
-                                            accentBg = sageAccentBg,
-                                            accentFg = sageAccentFg,
+                                            accentBg = accentBg,
+                                            accentFg = accentFg,
                                             onExecute = { onExecuteDockSlot(target) },
                                             onCustomize = { onCustomizeDockSlot(slotKey) }
                                         )
@@ -1475,8 +1480,8 @@ fun ThumbArcHomeScreen(
                                             state = state,
                                             size = toolSize,
                                             glassBrush = glassPillBrush,
-                                            accentBg = sageAccentBg,
-                                            accentFg = sageAccentFg,
+                                            accentBg = accentBg,
+                                            accentFg = accentFg,
                                             onExecute = { onExecuteDockSlot(target) },
                                             onCustomize = { onCustomizeDockSlot(slotKey) }
                                         )
@@ -1488,31 +1493,40 @@ fun ThumbArcHomeScreen(
                 }
             }
 
-            // 4. Long-Press Sub-Tray & Notification Peek Card
+            // 4. Long-Press Sub-Tray & Notification Peek Card (with clean outside-tap dismissal scrim)
             val focusedApp = state.activeDeckApps.firstOrNull { it.id == state.expandedSubTrayAppId }
             val activeNotif = focusedApp?.let { state.notificationsByPackage[it.packageName] }
             AnimatedVisibility(
                 visible = focusedApp != null,
                 enter = fadeIn(tween(180)) + scaleIn(initialScale = 0.94f),
                 exit = fadeOut(tween(140)) + scaleOut(targetScale = 0.95f),
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .padding(horizontal = 20.dp)
+                modifier = Modifier.fillMaxSize()
             ) {
                 if (focusedApp != null) {
-                    ThumbSubTrayCard(
-                        primaryApp = focusedApp,
-                        subApps = state.subTrayApps,
-                        shortcuts = state.subTrayShortcuts,
-                        notification = activeNotif,
-                        state = state,
-                        iconCache = iconCache,
-                        onLaunchApp = onLaunchApp,
-                        onLaunchShortcut = onLaunchShortcut,
-                        onCustomizeSubTray = { onCustomizeSubTray(focusedApp.id) },
-                        onDismissNotification = onDismissNotification,
-                        onClose = onCloseSubTray
-                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color.Black.copy(alpha = if (state.isLightMode) 0.14f else 0.34f))
+                            .clickable(onClick = onCloseSubTray)
+                            .padding(horizontal = 20.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(modifier = Modifier.clickable(enabled = false) {}) {
+                            ThumbSubTrayCard(
+                                primaryApp = focusedApp,
+                                subApps = state.subTrayApps,
+                                shortcuts = state.subTrayShortcuts,
+                                notification = activeNotif,
+                                state = state,
+                                iconCache = iconCache,
+                                onLaunchApp = onLaunchApp,
+                                onLaunchShortcut = onLaunchShortcut,
+                                onCustomizeSubTray = { onCustomizeSubTray(focusedApp.id) },
+                                onDismissNotification = onDismissNotification,
+                                onClose = onCloseSubTray
+                            )
+                        }
+                    }
                 }
             }
 
@@ -1520,9 +1534,9 @@ fun ThumbArcHomeScreen(
             if (animatedFeedPull > 0.03f) {
                 val ready = animatedFeedPull >= 0.85f
                 val pillShape = RoundedCornerShape(999.dp)
-                val pillBg = if (ready) palette.scrubberActiveBg else palette.glassCard
-                val pillFg = if (ready) palette.scrubberActiveInk else palette.ink
-                val pillSub = if (ready) palette.scrubberActiveInk.copy(alpha = 0.78f) else palette.inkMuted
+                val pillBg = if (ready) palette.accentContainer else palette.glassCard
+                val pillFg = if (ready) palette.onAccentContainer else palette.ink
+                val pillSub = if (ready) palette.onAccentContainer.copy(alpha = 0.80f) else palette.inkMuted
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -1532,7 +1546,7 @@ fun ThumbArcHomeScreen(
                         .shadow(12.dp, pillShape, ambientColor = palette.glassDropHalo, spotColor = palette.glassDropHalo)
                         .clip(pillShape)
                         .background(pillBg)
-                        .border(1.dp, if (ready) palette.scrubberActiveBg else palette.glassBorder, pillShape)
+                        .border(1.dp, if (ready) palette.accent else palette.glassBorder, pillShape)
                         .padding(start = 10.dp, end = 16.dp, top = 9.dp, bottom = 9.dp)
                 ) {
                     Box(
@@ -1578,44 +1592,6 @@ private fun ThumbArcVignette(
                 startY = size.height * 0.52f,
                 endY = size.height
             )
-        )
-    }
-}
-
-@Composable
-private fun ThumbGlancePill(
-    icon: ImageVector,
-    text: String,
-    iconTint: Color,
-    brush: Brush,
-    onClick: () -> Unit
-) {
-    val palette = LocalSpinePalette.current
-    val pillShape = RoundedCornerShape(999.dp)
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .height(32.dp)
-            .clip(pillShape)
-            .background(brush)
-            .border(1.dp, palette.glassBorder, pillShape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp)
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = iconTint,
-            modifier = Modifier.size(14.dp)
-        )
-        Spacer(modifier = Modifier.width(6.dp))
-        Text(
-            text = text,
-            color = palette.ink,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Medium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
         )
     }
 }
@@ -1872,7 +1848,7 @@ private fun ThumbQuickToolCircle(
     val palette = LocalSpinePalette.current
     val haptic = LocalHapticFeedback.current
     val prefs = state.prefs
-    val colWidth = size + 6.dp
+    val colWidth = size + 4.dp
 
     if (target is DockSlotTarget.App && resolvedApp != null) {
         Column(
@@ -1945,13 +1921,11 @@ private fun ThumbQuickToolCircle(
 
     val bgColor = when {
         action == QuickActionType.TIMER && isTimerRunning -> Color(0xFFFB923C)
-        action == QuickActionType.TORCH && isTorchOn -> palette.scrubberActiveBg
         isLiveActive -> accentBg
         else -> palette.glassSurface
     }
     val fgColor = when {
         action == QuickActionType.TIMER && isTimerRunning -> Color(0xFF1A0F05)
-        action == QuickActionType.TORCH && isTorchOn -> palette.scrubberActiveInk
         isLiveActive -> accentFg
         else -> palette.ink
     }

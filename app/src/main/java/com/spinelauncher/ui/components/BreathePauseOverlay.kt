@@ -108,10 +108,10 @@ fun BreathePauseOverlay(
         ) {
             Text(
                 text = "MINDFUL PAUSE",
-                color = palette.inkMuted,
+                color = palette.accent,
                 fontSize = 11.sp,
-                letterSpacing = 2.sp,
-                fontWeight = FontWeight.Medium
+                letterSpacing = 1.8.sp,
+                fontWeight = FontWeight.SemiBold
             )
 
             // Animated Breathing Ring
@@ -124,8 +124,8 @@ fun BreathePauseOverlay(
                         .size(108.dp)
                         .scale(ringScale)
                         .clip(CircleShape)
-                        .background(palette.glassSurface.copy(alpha = ringAlpha))
-                        .border(1.5.dp, palette.ink.copy(alpha = ringAlpha), CircleShape)
+                        .background(palette.accentContainer.copy(alpha = ringAlpha * 0.65f))
+                        .border(1.5.dp, palette.accent.copy(alpha = ringAlpha), CircleShape)
                 )
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
@@ -195,14 +195,15 @@ fun BreathePauseOverlay(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
-                    .background(palette.scrubberActiveBg)
+                    .background(palette.accentContainer)
+                    .border(1.dp, palette.accent.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
                     .clickable(onClick = onStayHome)
                     .padding(vertical = 13.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = "Back to Home",
-                    color = palette.scrubberActiveInk,
+                    color = palette.onAccentContainer,
                     fontSize = 13.5.sp,
                     fontWeight = FontWeight.SemiBold
                 )

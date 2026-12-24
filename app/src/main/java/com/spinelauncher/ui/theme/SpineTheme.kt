@@ -236,6 +236,7 @@ fun SpineTheme(
     val scrubberActiveBg by animateColorAsState(target.scrubberActiveBg, animSpec, label = "scrubberActiveBg")
     val scrubberActiveInk by animateColorAsState(target.scrubberActiveInk, animSpec, label = "scrubberActiveInk")
     val accent by animateColorAsState(target.accent, animSpec, label = "accent")
+    val onAccent by animateColorAsState(target.onAccent, animSpec, label = "onAccent")
     val accentContainer by animateColorAsState(target.accentContainer, animSpec, label = "accentContainer")
     val onAccentContainer by animateColorAsState(target.onAccentContainer, animSpec, label = "onAccentContainer")
 
@@ -251,6 +252,7 @@ fun SpineTheme(
         scrubberActiveBg = scrubberActiveBg,
         scrubberActiveInk = scrubberActiveInk,
         accent = accent,
+        onAccent = onAccent,
         accentContainer = accentContainer,
         onAccentContainer = onAccentContainer
     )

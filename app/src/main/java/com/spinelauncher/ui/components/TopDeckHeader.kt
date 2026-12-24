@@ -50,7 +50,8 @@ fun TopDeckHeader(
     railSide: RailSide,
     onSelectDeck: (Int) -> Unit,
     onEditDeckDirect: (Int) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    clockEndReserveDp: androidx.compose.ui.unit.Dp = 0.dp
 ) {
     val palette = LocalSpinePalette.current
     val haptic = LocalHapticFeedback.current
@@ -73,7 +74,7 @@ fun TopDeckHeader(
         modifier = modifier,
         horizontalAlignment = horizontalAlign
     ) {
-        // Editorial Clock
+        // Editorial Clock (reserves space for opposite-corner utility controls so they never collide)
         Text(
             text = clockBattery.timeText,
             color = palette.ink,
@@ -83,7 +84,11 @@ fun TopDeckHeader(
             lineHeight = (clockSizeSp * 1.02f).sp,
             maxLines = 1,
             softWrap = false,
-            style = TextStyle(shadow = clockShadow)
+            style = TextStyle(shadow = clockShadow),
+            modifier = Modifier.padding(
+                start = if (railSide == RailSide.LEFT) clockEndReserveDp else 0.dp,
+                end = if (railSide == RailSide.RIGHT) clockEndReserveDp else 0.dp
+            )
         )
 
         Spacer(modifier = Modifier.height(6.dp))

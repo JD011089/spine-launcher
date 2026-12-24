@@ -257,20 +257,24 @@ private fun T9QuickDialDrawerContent(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Column {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "QUICK-DIAL SPINE",
-                    color = palette.inkMuted,
+                    color = palette.accent,
                     fontSize = 11.sp,
-                    letterSpacing = 1.8.sp,
-                    fontWeight = FontWeight.Medium
+                    letterSpacing = 1.6.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1
                 )
                 Text(
                     text = if (t9Digits.isEmpty()) "Intentional launch · Apps & Contacts" else "Long-press any app to pin, rename, or uninstall",
-                    color = palette.inkFaint,
-                    fontSize = 11.sp
+                    color = palette.inkMuted,
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
+            Spacer(modifier = Modifier.width(8.dp))
 
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -398,7 +402,8 @@ private fun T9QuickDialDrawerContent(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(999.dp))
-                            .background(palette.scrubberActiveBg)
+                            .background(palette.accentContainer)
+                            .border(0.9.dp, palette.accent.copy(alpha = 0.5f), RoundedCornerShape(999.dp))
                             .clickable {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 onSwitchToAZ(true)
@@ -407,7 +412,7 @@ private fun T9QuickDialDrawerContent(
                     ) {
                         Text(
                             text = "Switch to QWERTY Search →",
-                            color = palette.scrubberActiveInk,
+                            color = palette.onAccentContainer,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -420,9 +425,9 @@ private fun T9QuickDialDrawerContent(
                         val showActions = actionMenuAppId == app.id
                         val isInActiveDeck = app.id in activeDeckAppIds
                         val rowShape = RoundedCornerShape(18.dp)
-                        val rowBg = if (isTopMatch) palette.scrubberActiveBg else palette.glassSurface
-                        val rowInk = if (isTopMatch) palette.scrubberActiveInk else palette.ink
-                        val rowSub = if (isTopMatch) palette.scrubberActiveInk.copy(alpha = 0.72f) else palette.inkMuted
+                        val rowBg = if (isTopMatch) palette.accentContainer else palette.glassSurface
+                        val rowInk = if (isTopMatch) palette.onAccentContainer else palette.ink
+                        val rowSub = if (isTopMatch) palette.onAccentContainer.copy(alpha = 0.78f) else palette.inkMuted
 
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -432,7 +437,7 @@ private fun T9QuickDialDrawerContent(
                                 .background(rowBg)
                                 .border(
                                     width = if (isTopMatch) 1.dp else 0.75.dp,
-                                    color = if (isTopMatch) palette.scrubberActiveBg else palette.glassBorder,
+                                    color = if (isTopMatch) palette.accent.copy(alpha = 0.55f) else palette.glassBorder,
                                     shape = rowShape
                                 )
                                 .combinedClickable(
@@ -567,6 +572,7 @@ private fun T9QuickDialDrawerContent(
             val readoutShape = RoundedCornerShape(999.dp)
             Box(
                 modifier = Modifier
+                    .weight(1f, fill = false)
                     .clip(readoutShape)
                     .background(palette.glassSurface)
                     .border(0.75.dp, palette.glassBorder, readoutShape)
@@ -577,9 +583,13 @@ private fun T9QuickDialDrawerContent(
                     color = if (t9Digits.isNotEmpty()) palette.ink else palette.inkMuted,
                     fontSize = 12.sp,
                     fontWeight = if (t9Digits.isNotEmpty()) FontWeight.SemiBold else FontWeight.Normal,
-                    letterSpacing = if (t9Digits.isNotEmpty()) 1.5.sp else 0.sp
+                    letterSpacing = if (t9Digits.isNotEmpty()) 1.5.sp else 0.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
+
+            Spacer(modifier = Modifier.width(8.dp))
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -1346,16 +1356,18 @@ private fun AlphabetScrubberPill(
             val isActive = ch == activeLetter
             Box(
                 modifier = Modifier
-                    .size(20.dp)
+                    .weight(1f)
+                    .width(22.dp)
                     .clip(CircleShape)
-                    .background(if (isActive) palette.scrubberActiveBg else Color.Transparent)
+                    .background(if (isActive) palette.accentContainer else Color.Transparent)
                     .clickable { onScrubLetter(ch) },
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = ch.toString(),
-                    color = if (isActive) palette.scrubberActiveInk else palette.inkMuted,
-                    fontSize = if (isActive) 11.sp else 9.5.sp,
+                    color = if (isActive) palette.onAccentContainer else palette.inkMuted,
+                    fontSize = if (isActive) 10.5.sp else 9.sp,
+                    lineHeight = 11.sp,
                     fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium
                 )
             }
