@@ -48,9 +48,11 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.spinelauncher.data.HomeLayout
 import com.spinelauncher.ui.components.AlertDigestOverlay
 import com.spinelauncher.ui.components.BreathePauseOverlay
 import com.spinelauncher.ui.components.InlineTextPromptOverlay
+import com.spinelauncher.ui.components.OrbitDialHomeScreen
 import com.spinelauncher.ui.components.SpineDrawerScreen
 import com.spinelauncher.ui.components.SpineHomeScreen
 import com.spinelauncher.ui.components.SpineSettingsSheet
@@ -283,48 +285,82 @@ private fun SpineLauncherRoot(
                 )
             }
 
-            // Home Canvas
+            // Home Canvas (Orbit Dial Spatial Hub or Classic Spine Rail)
             AnimatedVisibility(
                 visible = !state.isDrawerOpen,
                 enter = fadeIn(tween(240)),
                 exit = fadeOut(tween(180))
             ) {
-                SpineHomeScreen(
-                    state = state,
-                    iconCache = viewModel.iconCache,
-                    widgetHostManager = viewModel.widgetHostManager,
-                    onLaunchApp = { app -> viewModel.launchApp(app) },
-                    onLaunchPackage = viewModel::launchByPackage,
-                    onLaunchShortcut = viewModel::launchShortcut,
-                    onOpenMusicFallback = viewModel::openMusicFallback,
-                    onOpenCalendarEvent = viewModel::openCalendarEvent,
-                    onRefreshWeatherOrSettings = viewModel::refreshWeatherOrOpenSettings,
-                    onOpenAlertDigest = { viewModel.setAlertDigestOpen(true) },
-                    onMediaPlayPause = viewModel::toggleMediaPlayPause,
-                    onMediaSkipNext = viewModel::skipMediaNext,
-                    onMediaSkipPrev = viewModel::skipMediaPrevious,
-                    onCycleCanvasMode = viewModel::cycleCanvasMode,
-                    onPickWidget = ::launchWidgetPicker,
-                    onClearWidget = viewModel::clearCanvasWidget,
-                    onOpenQuickNoteEditor = { viewModel.setEditingQuickNote(true) },
-                    onExecuteQuickAction = viewModel::executeQuickAction,
-                    onResetTimer = viewModel::resetTimer,
-                    onToggleTask = viewModel::toggleFocusTask,
-                    onDeleteTask = viewModel::deleteFocusTask,
-                    onOpenAddTaskDialog = { viewModel.setAddingFocusTask(true) },
-                    onToggleSubTray = viewModel::toggleSubTray,
-                    onCloseSubTray = viewModel::closeSubTray,
-                    onCustomizeSubTray = viewModel::openSubTrayCustomizer,
-                    onDismissNotification = viewModel::dismissNotification,
-                    onSelectDeck = viewModel::selectDeck,
-                    onCycleDeck = viewModel::cycleDeck,
-                    onOpenDrawer = { viewModel.setDrawerOpen(true) },
-                    onExpandShade = viewModel::expandNotificationShade,
-                    onDoubleTapSleep = viewModel::triggerDoubleTapSleep,
-                    onOpenGoogleFeed = viewModel::openGoogleDiscoverFeed,
-                    onOpenSettings = { viewModel.setSettingsOpen(true) },
-                    modifier = Modifier.blur(blurRadius)
-                )
+                when (state.prefs.homeLayout) {
+                    HomeLayout.ORBIT_DIAL -> {
+                        OrbitDialHomeScreen(
+                            state = state,
+                            iconCache = viewModel.iconCache,
+                            onLaunchApp = { app -> viewModel.launchApp(app) },
+                            onLaunchShortcut = viewModel::launchShortcut,
+                            onOpenCalendarEvent = viewModel::openCalendarEvent,
+                            onOpenAlertDigest = { viewModel.setAlertDigestOpen(true) },
+                            onMediaPlayPause = viewModel::toggleMediaPlayPause,
+                            onExecuteQuickAction = viewModel::executeQuickAction,
+                            onResetTimer = viewModel::resetTimer,
+                            onToggleSubTray = viewModel::toggleSubTray,
+                            onCloseSubTray = viewModel::closeSubTray,
+                            onCustomizeSubTray = viewModel::openSubTrayCustomizer,
+                            onDismissNotification = viewModel::dismissNotification,
+                            onSelectDeck = viewModel::selectDeck,
+                            onEditDeckDirect = { idx ->
+                                viewModel.setSettingsOpen(true)
+                                viewModel.setEditingDeck(idx)
+                            },
+                            onCycleDeck = viewModel::cycleDeck,
+                            onOpenDrawer = { viewModel.setDrawerOpen(true) },
+                            onExpandShade = viewModel::expandNotificationShade,
+                            onDoubleTapSleep = viewModel::triggerDoubleTapSleep,
+                            onOpenGoogleFeed = viewModel::openGoogleDiscoverFeed,
+                            onOpenSettings = { viewModel.setSettingsOpen(true) },
+                            modifier = Modifier.blur(blurRadius)
+                        )
+                    }
+
+                    HomeLayout.SPINE_RAIL -> {
+                        SpineHomeScreen(
+                            state = state,
+                            iconCache = viewModel.iconCache,
+                            widgetHostManager = viewModel.widgetHostManager,
+                            onLaunchApp = { app -> viewModel.launchApp(app) },
+                            onLaunchPackage = viewModel::launchByPackage,
+                            onLaunchShortcut = viewModel::launchShortcut,
+                            onOpenMusicFallback = viewModel::openMusicFallback,
+                            onOpenCalendarEvent = viewModel::openCalendarEvent,
+                            onRefreshWeatherOrSettings = viewModel::refreshWeatherOrOpenSettings,
+                            onOpenAlertDigest = { viewModel.setAlertDigestOpen(true) },
+                            onMediaPlayPause = viewModel::toggleMediaPlayPause,
+                            onMediaSkipNext = viewModel::skipMediaNext,
+                            onMediaSkipPrev = viewModel::skipMediaPrevious,
+                            onCycleCanvasMode = viewModel::cycleCanvasMode,
+                            onPickWidget = ::launchWidgetPicker,
+                            onClearWidget = viewModel::clearCanvasWidget,
+                            onOpenQuickNoteEditor = { viewModel.setEditingQuickNote(true) },
+                            onExecuteQuickAction = viewModel::executeQuickAction,
+                            onResetTimer = viewModel::resetTimer,
+                            onToggleTask = viewModel::toggleFocusTask,
+                            onDeleteTask = viewModel::deleteFocusTask,
+                            onOpenAddTaskDialog = { viewModel.setAddingFocusTask(true) },
+                            onToggleSubTray = viewModel::toggleSubTray,
+                            onCloseSubTray = viewModel::closeSubTray,
+                            onCustomizeSubTray = viewModel::openSubTrayCustomizer,
+                            onDismissNotification = viewModel::dismissNotification,
+                            onSelectDeck = viewModel::selectDeck,
+                            onCycleDeck = viewModel::cycleDeck,
+                            onOpenDrawer = { viewModel.setDrawerOpen(true) },
+                            onExpandShade = viewModel::expandNotificationShade,
+                            onDoubleTapSleep = viewModel::triggerDoubleTapSleep,
+                            onOpenGoogleFeed = viewModel::openGoogleDiscoverFeed,
+                            onOpenSettings = { viewModel.setSettingsOpen(true) },
+                            modifier = Modifier.blur(blurRadius)
+                        )
+                    }
+                }
             }
 
             // Morphed A-Z Drawer & Universal Search
@@ -431,6 +467,8 @@ private fun SpineLauncherRoot(
                     iconCache = viewModel.iconCache,
                     onLivePreviewChange = { isLivePreviewingSlider = it },
                     onApplyMoodPreset = viewModel::applyMoodPreset,
+                    onSetHomeLayout = viewModel::setHomeLayout,
+                    onSetNotificationBadgeStyle = viewModel::setNotificationBadgeStyle,
                     onSetThemeMode = viewModel::setThemeMode,
                     onSetRailSide = viewModel::setRailSide,
                     onSetDrawerMode = viewModel::setDrawerMode,

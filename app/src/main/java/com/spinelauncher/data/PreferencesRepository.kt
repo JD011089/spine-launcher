@@ -16,6 +16,8 @@ class PreferencesRepository(private val context: Context) {
 
     private object Keys {
         val THEME_MODE = stringPreferencesKey("theme_mode")
+        val HOME_LAYOUT = stringPreferencesKey("home_layout")
+        val NOTIFICATION_BADGE_STYLE = stringPreferencesKey("notification_badge_style")
         val RAIL_SIDE = stringPreferencesKey("rail_side")
         val DRAWER_MODE = stringPreferencesKey("drawer_mode")
         val USE_SYSTEM_WALLPAPER = booleanPreferencesKey("use_system_wallpaper")
@@ -63,6 +65,11 @@ class PreferencesRepository(private val context: Context) {
     val prefs: Flow<LauncherPrefs> = context.spineDataStore.data.map { p ->
         val theme = runCatching { ThemeMode.valueOf(p[Keys.THEME_MODE] ?: ThemeMode.AUTO_WALLPAPER.name) }
             .getOrDefault(ThemeMode.AUTO_WALLPAPER)
+        val homeLayout = runCatching { HomeLayout.valueOf(p[Keys.HOME_LAYOUT] ?: HomeLayout.ORBIT_DIAL.name) }
+            .getOrDefault(HomeLayout.ORBIT_DIAL)
+        val badgeStyle = runCatching {
+            NotificationBadgeStyle.valueOf(p[Keys.NOTIFICATION_BADGE_STYLE] ?: NotificationBadgeStyle.COUNT.name)
+        }.getOrDefault(NotificationBadgeStyle.COUNT)
         val rail = runCatching { RailSide.valueOf(p[Keys.RAIL_SIDE] ?: RailSide.RIGHT.name) }
             .getOrDefault(RailSide.RIGHT)
         val drawerMode = runCatching { DrawerMode.valueOf(p[Keys.DRAWER_MODE] ?: DrawerMode.T9_DIAL.name) }
@@ -101,6 +108,8 @@ class PreferencesRepository(private val context: Context) {
 
         LauncherPrefs(
             themeMode = theme,
+            homeLayout = homeLayout,
+            notificationBadgeStyle = badgeStyle,
             railSide = rail,
             drawerMode = drawerMode,
             useSystemWallpaper = p[Keys.USE_SYSTEM_WALLPAPER] ?: true,
@@ -142,6 +151,14 @@ class PreferencesRepository(private val context: Context) {
 
     suspend fun setThemeMode(mode: ThemeMode) {
         context.spineDataStore.edit { it[Keys.THEME_MODE] = mode.name }
+    }
+
+    suspend fun setHomeLayout(layout: HomeLayout) {
+        context.spineDataStore.edit { it[Keys.HOME_LAYOUT] = layout.name }
+    }
+
+    suspend fun setNotificationBadgeStyle(style: NotificationBadgeStyle) {
+        context.spineDataStore.edit { it[Keys.NOTIFICATION_BADGE_STYLE] = style.name }
     }
 
     suspend fun setRailSide(side: RailSide) {
@@ -296,6 +313,8 @@ class PreferencesRepository(private val context: Context) {
     suspend fun restoreFromBackup(restored: LauncherPrefs) {
         context.spineDataStore.edit { p ->
             p[Keys.THEME_MODE] = restored.themeMode.name
+            p[Keys.HOME_LAYOUT] = restored.homeLayout.name
+            p[Keys.NOTIFICATION_BADGE_STYLE] = restored.notificationBadgeStyle.name
             p[Keys.RAIL_SIDE] = restored.railSide.name
             p[Keys.DRAWER_MODE] = restored.drawerMode.name
             p[Keys.USE_SYSTEM_WALLPAPER] = restored.useSystemWallpaper

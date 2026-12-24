@@ -615,7 +615,8 @@ private fun SpineRailAppItem(
 ) {
     val palette = LocalSpinePalette.current
     val prefs = state.prefs
-    val hasUnread = state.notificationsByPackage.containsKey(app.packageName)
+    val unreadCount = state.unreadCountsByPackage[app.packageName] ?: 0
+    val hasUnread = unreadCount > 0 || state.notificationsByPackage.containsKey(app.packageName)
     val isFocused = state.expandedSubTrayAppId == app.id
     val isDimmed = state.expandedSubTrayAppId != null && !isFocused
 
@@ -634,6 +635,8 @@ private fun SpineRailAppItem(
             iconPackPackage = prefs.iconPackPackage,
             useBespokeVectors = prefs.useBespokeVectors,
             hasUnreadDot = hasUnread,
+            unreadCount = unreadCount,
+            badgeStyle = prefs.notificationBadgeStyle,
             isFocused = isFocused,
             isDimmed = isDimmed,
             railSide = prefs.railSide,

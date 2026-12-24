@@ -340,6 +340,7 @@ private fun T9QuickDialDrawerContent(
                                 )
                                 .padding(horizontal = 12.dp, vertical = if (isTopMatch) 10.dp else 8.dp)
                         ) {
+                            val unreadCount = state.unreadCountsByPackage[app.packageName] ?: 0
                             MonochromeGlassIcon(
                                 app = app,
                                 iconCache = iconCache,
@@ -350,7 +351,9 @@ private fun T9QuickDialDrawerContent(
                                 renderStyle = prefs.iconRenderStyle,
                                 iconPackPackage = prefs.iconPackPackage,
                                 useBespokeVectors = prefs.useBespokeVectors,
-                                hasUnreadDot = state.notificationsByPackage.containsKey(app.packageName),
+                                hasUnreadDot = unreadCount > 0 || state.notificationsByPackage.containsKey(app.packageName),
+                                unreadCount = unreadCount,
+                                badgeStyle = prefs.notificationBadgeStyle,
                                 railSide = railSide,
                                 onClick = { onLaunchApp(app) },
                                 onLongClick = { actionMenuAppId = if (showActions) null else app.id }
@@ -698,6 +701,7 @@ private fun AZBrowseDrawerContent(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             modifier = Modifier.weight(1f)
                         ) {
+                            val unreadCount = state.unreadCountsByPackage[app.packageName] ?: 0
                             MonochromeGlassIcon(
                                 app = app,
                                 iconCache = iconCache,
@@ -708,6 +712,9 @@ private fun AZBrowseDrawerContent(
                                 renderStyle = prefs.iconRenderStyle,
                                 iconPackPackage = prefs.iconPackPackage,
                                 useBespokeVectors = prefs.useBespokeVectors,
+                                hasUnreadDot = unreadCount > 0 || state.notificationsByPackage.containsKey(app.packageName),
+                                unreadCount = unreadCount,
+                                badgeStyle = prefs.notificationBadgeStyle,
                                 railSide = railSide,
                                 onClick = { onLaunchApp(app) },
                                 onLongClick = { onOpenAppInfo(app.packageName) }
@@ -927,6 +934,7 @@ private fun AZBrowseDrawerContent(
                                     )
                                     .padding(vertical = 3.dp)
                             ) {
+                                val unreadCount = state.unreadCountsByPackage[item.app.packageName] ?: 0
                                 MonochromeGlassIcon(
                                     app = item.app,
                                     iconCache = iconCache,
@@ -937,7 +945,9 @@ private fun AZBrowseDrawerContent(
                                     renderStyle = prefs.iconRenderStyle,
                                     iconPackPackage = prefs.iconPackPackage,
                                     useBespokeVectors = prefs.useBespokeVectors,
-                                    hasUnreadDot = state.notificationsByPackage.containsKey(item.app.packageName),
+                                    hasUnreadDot = unreadCount > 0 || state.notificationsByPackage.containsKey(item.app.packageName),
+                                    unreadCount = unreadCount,
+                                    badgeStyle = prefs.notificationBadgeStyle,
                                     railSide = railSide,
                                     onClick = { onLaunchApp(item.app) },
                                     onLongClick = { actionMenuAppId = if (showActions) null else item.app.id }

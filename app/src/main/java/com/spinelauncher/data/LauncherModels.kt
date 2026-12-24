@@ -21,6 +21,17 @@ enum class DrawerMode {
     AZ_LIST
 }
 
+enum class HomeLayout {
+    ORBIT_DIAL,
+    SPINE_RAIL
+}
+
+enum class NotificationBadgeStyle {
+    COUNT,
+    DOT,
+    OFF
+}
+
 enum class IconRenderStyle {
     PURE_SILHOUETTE,
     SOFT_MONOCHROME
@@ -106,6 +117,8 @@ data class DeckConfig(
 
 data class LauncherPrefs(
     val themeMode: ThemeMode = ThemeMode.AUTO_WALLPAPER,
+    val homeLayout: HomeLayout = HomeLayout.ORBIT_DIAL,
+    val notificationBadgeStyle: NotificationBadgeStyle = NotificationBadgeStyle.COUNT,
     val railSide: RailSide = RailSide.RIGHT,
     val drawerMode: DrawerMode = DrawerMode.T9_DIAL,
     val useSystemWallpaper: Boolean = true,

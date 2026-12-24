@@ -73,6 +73,8 @@ fun MonochromeGlassIcon(
     iconPackPackage: String? = null,
     useBespokeVectors: Boolean = true,
     hasUnreadDot: Boolean = false,
+    unreadCount: Int = 0,
+    badgeStyle: com.spinelauncher.data.NotificationBadgeStyle = com.spinelauncher.data.NotificationBadgeStyle.DOT,
     isFocused: Boolean = false,
     isDimmed: Boolean = false,
     railSide: RailSide = RailSide.RIGHT,
@@ -398,17 +400,40 @@ fun MonochromeGlassIcon(
             }
         }
 
-        if (hasUnreadDot) {
-            val dotColor = if (colorStyle == IconColorStyle.STAINED_GLASS) Color.White else palette.ink
-            val dotPad = if (shapeStyle == IconShapeStyle.SOFT_HEX) 9.dp else 6.dp
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(dotPad)
-                    .size(6.dp)
-                    .clip(CircleShape)
-                    .background(dotColor)
-            )
+        val effectiveCount = if (unreadCount > 0) unreadCount else if (hasUnreadDot) 1 else 0
+        if (effectiveCount > 0 && badgeStyle != com.spinelauncher.data.NotificationBadgeStyle.OFF) {
+            val dotPad = if (shapeStyle == IconShapeStyle.SOFT_HEX) 7.dp else 4.dp
+            if (badgeStyle == com.spinelauncher.data.NotificationBadgeStyle.COUNT) {
+                val badgeText = if (effectiveCount > 9) "9+" else effectiveCount.toString()
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(dotPad)
+                        .size(width = if (effectiveCount > 9) 20.dp else 16.dp, height = 16.dp)
+                        .clip(CircleShape)
+                        .background(palette.scrubberActiveBg)
+                        .border(0.75.dp, palette.glassBorder, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = badgeText,
+                        color = palette.scrubberActiveInk,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold,
+                        lineHeight = 9.sp
+                    )
+                }
+            } else {
+                val dotColor = if (colorStyle == IconColorStyle.STAINED_GLASS) Color.White else palette.ink
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(if (shapeStyle == IconShapeStyle.SOFT_HEX) 9.dp else 6.dp)
+                        .size(6.dp)
+                        .clip(CircleShape)
+                        .background(dotColor)
+                )
+            }
         }
     }
 }

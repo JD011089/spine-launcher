@@ -73,6 +73,7 @@ data class LauncherUiState(
     val nextEvent: CalendarEventGlance? = null,
     val upcomingEvents: List<CalendarEventGlance> = emptyList(),
     val notificationsByPackage: Map<String, NotificationPeekItem> = emptyMap(),
+    val unreadCountsByPackage: Map<String, Int> = emptyMap(),
     val activeAlerts: List<NotificationPeekItem> = emptyList(),
     val notificationServiceConnected: Boolean = false,
     val accessibilityConnected: Boolean = false,
@@ -285,6 +286,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             nextEvent = core.upcomingEvents.firstOrNull(),
             upcomingEvents = core.upcomingEvents,
             notificationsByPackage = live.notifications,
+            unreadCountsByPackage = live.activeAlerts.groupingBy { it.packageName }.eachCount(),
             activeAlerts = live.activeAlerts,
             notificationServiceConnected = live.connected,
             accessibilityConnected = hw.accessibility,
@@ -915,6 +917,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun setThemeMode(mode: ThemeMode) = viewModelScope.launch { prefsRepo.setThemeMode(mode) }
+    fun setHomeLayout(layout: com.spinelauncher.data.HomeLayout) = viewModelScope.launch { prefsRepo.setHomeLayout(layout) }
+    fun setNotificationBadgeStyle(style: com.spinelauncher.data.NotificationBadgeStyle) = viewModelScope.launch { prefsRepo.setNotificationBadgeStyle(style) }
     fun setRailSide(side: RailSide) = viewModelScope.launch { prefsRepo.setRailSide(side) }
     fun setDrawerMode(mode: com.spinelauncher.data.DrawerMode) = viewModelScope.launch { prefsRepo.setDrawerMode(mode) }
     fun setUseSystemWallpaper(useSystem: Boolean) = viewModelScope.launch { prefsRepo.setUseSystemWallpaper(useSystem) }

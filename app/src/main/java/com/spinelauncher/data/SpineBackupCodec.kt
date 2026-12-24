@@ -32,6 +32,8 @@ object SpineBackupCodec {
 
         addNum("formatVersion", FORMAT_VERSION)
         addStr("themeMode", prefs.themeMode.name)
+        addStr("homeLayout", prefs.homeLayout.name)
+        addStr("notificationBadgeStyle", prefs.notificationBadgeStyle.name)
         addStr("railSide", prefs.railSide.name)
         addStr("drawerMode", prefs.drawerMode.name)
         addBool("useSystemWallpaper", prefs.useSystemWallpaper)
@@ -99,6 +101,8 @@ object SpineBackupCodec {
             }?.toMap()
 
         val theme = str("themeMode")?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: fallback.themeMode
+        val homeLayout = str("homeLayout")?.let { runCatching { HomeLayout.valueOf(it) }.getOrNull() } ?: fallback.homeLayout
+        val badgeStyle = str("notificationBadgeStyle")?.let { runCatching { NotificationBadgeStyle.valueOf(it) }.getOrNull() } ?: fallback.notificationBadgeStyle
         val rail = str("railSide")?.let { runCatching { RailSide.valueOf(it) }.getOrNull() } ?: fallback.railSide
         val drawer = str("drawerMode")?.let { runCatching { DrawerMode.valueOf(it) }.getOrNull() } ?: fallback.drawerMode
         val shape = str("iconShapeStyle")?.let { runCatching { IconShapeStyle.valueOf(it) }.getOrNull() } ?: fallback.iconShapeStyle
@@ -121,6 +125,8 @@ object SpineBackupCodec {
 
         return fallback.copy(
             themeMode = theme,
+            homeLayout = homeLayout,
+            notificationBadgeStyle = badgeStyle,
             railSide = rail,
             drawerMode = drawer,
             useSystemWallpaper = bool("useSystemWallpaper", fallback.useSystemWallpaper),
