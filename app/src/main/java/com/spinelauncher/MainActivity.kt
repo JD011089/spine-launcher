@@ -51,6 +51,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.spinelauncher.data.HomeLayout
 import com.spinelauncher.ui.components.AlertDigestOverlay
 import com.spinelauncher.ui.components.BreathePauseOverlay
+import com.spinelauncher.ui.components.DockShortcutCustomizerOverlay
 import com.spinelauncher.ui.components.InlineTextPromptOverlay
 import com.spinelauncher.ui.components.OrbitDialHomeScreen
 import com.spinelauncher.ui.components.SpineDrawerScreen
@@ -104,6 +105,7 @@ class MainActivity : ComponentActivity() {
         viewModel.dismissMindfulPause()
         viewModel.setEditingQuickNote(false)
         viewModel.setAddingFocusTask(false)
+        viewModel.setEditingDockSlot(null)
         viewModel.setRenamingApp(null)
         viewModel.setRenamingDeck(null)
         viewModel.closeSubTray()
@@ -246,6 +248,7 @@ private fun SpineLauncherRoot(
             !state.prefs.hasCompletedOnboarding -> viewModel.completeOnboarding()
             state.mindfulPauseRequest != null -> viewModel.dismissMindfulPause()
             state.isAlertDigestOpen -> viewModel.setAlertDigestOpen(false)
+            state.editingDockSlotKey != null -> viewModel.setEditingDockSlot(null)
             state.renamingDeckId != null -> viewModel.setRenamingDeck(null)
             state.renamingAppId != null -> viewModel.setRenamingApp(null)
             state.isEditingQuickNote -> viewModel.setEditingQuickNote(false)
@@ -275,6 +278,7 @@ private fun SpineLauncherRoot(
         state.mindfulPauseRequest != null ||
         state.isEditingQuickNote ||
         state.isAddingFocusTask ||
+        state.editingDockSlotKey != null ||
         state.renamingAppId != null ||
         state.renamingDeckId != null
     val blurRadius by animateDpAsState(
@@ -293,6 +297,7 @@ private fun SpineLauncherRoot(
             if (!state.prefs.useSystemWallpaper) {
                 SpineArchitecturalBackdrop(
                     isLight = state.isLightMode,
+                    wallpaper = state.prefs.studioWallpaper,
                     modifier = Modifier.blur(blurRadius)
                 )
             }
@@ -319,6 +324,8 @@ private fun SpineLauncherRoot(
                             onMediaSkipNext = viewModel::skipMediaNext,
                             onMediaSkipPrev = viewModel::skipMediaPrevious,
                             onExecuteQuickAction = viewModel::executeQuickAction,
+                            onExecuteDockSlot = viewModel::executeDockSlot,
+                            onCustomizeDockSlot = viewModel::openDockSlotCustomizer,
                             onResetTimer = viewModel::resetTimer,
                             onToggleSubTray = viewModel::toggleSubTray,
                             onCloseSubTray = viewModel::closeSubTray,
@@ -352,6 +359,8 @@ private fun SpineLauncherRoot(
                             onMediaSkipNext = viewModel::skipMediaNext,
                             onMediaSkipPrev = viewModel::skipMediaPrevious,
                             onExecuteQuickAction = viewModel::executeQuickAction,
+                            onExecuteDockSlot = viewModel::executeDockSlot,
+                            onCustomizeDockSlot = viewModel::openDockSlotCustomizer,
                             onResetTimer = viewModel::resetTimer,
                             onToggleSubTray = viewModel::toggleSubTray,
                             onCloseSubTray = viewModel::closeSubTray,
@@ -392,6 +401,8 @@ private fun SpineLauncherRoot(
                             onClearWidget = viewModel::clearCanvasWidget,
                             onOpenQuickNoteEditor = { viewModel.setEditingQuickNote(true) },
                             onExecuteQuickAction = viewModel::executeQuickAction,
+                            onExecuteDockSlot = viewModel::executeDockSlot,
+                            onCustomizeDockSlot = viewModel::openDockSlotCustomizer,
                             onResetTimer = viewModel::resetTimer,
                             onToggleTask = viewModel::toggleFocusTask,
                             onDeleteTask = viewModel::deleteFocusTask,
@@ -528,6 +539,8 @@ private fun SpineLauncherRoot(
                     onSetRailSide = viewModel::setRailSide,
                     onSetDrawerMode = viewModel::setDrawerMode,
                     onSetUseSystemWallpaper = viewModel::setUseSystemWallpaper,
+                    onSetStudioWallpaper = viewModel::setStudioWallpaper,
+                    onOpenSystemWallpaperPicker = viewModel::openSystemWallpaperPicker,
                     onSetHideStatusBar = viewModel::setHideStatusBar,
                     onSetCanvasMode = viewModel::setCanvasMode,
                     onSetCanvasWidgetHeightDp = viewModel::setCanvasWidgetHeightDp,
@@ -594,6 +607,34 @@ private fun SpineLauncherRoot(
                     onOpenDefaultLauncher = viewModel::openDefaultLauncherSettings,
                     onClose = { viewModel.setSettingsOpen(false) }
                 )
+            }
+
+            // Long-Press Bottom Shortcut Dock Customizer Overlay
+            AnimatedVisibility(
+                visible = state.editingDockSlotKey != null,
+                enter = fadeIn(tween(180)) + slideInVertically(tween(220)) { it / 10 },
+                exit = fadeOut(tween(150)) + slideOutVertically(tween(180)) { it / 12 }
+            ) {
+                state.editingDockSlotKey?.let { slotKey ->
+                    DockShortcutCustomizerOverlay(
+                        slotKey = slotKey,
+                        state = state,
+                        iconCache = viewModel.iconCache,
+                        onSelectTarget = { target ->
+                            viewModel.setCustomDockSlot(slotKey, target)
+                            viewModel.setEditingDockSlot(null)
+                        },
+                        onResetDefault = {
+                            viewModel.setCustomDockSlot(slotKey, null)
+                            viewModel.setEditingDockSlot(null)
+                        },
+                        onResetTimer = {
+                            viewModel.resetTimer()
+                            viewModel.setEditingDockSlot(null)
+                        },
+                        onDismiss = { viewModel.setEditingDockSlot(null) }
+                    )
+                }
             }
 
             // Explicit Prominent Disclosure before opening Android Accessibility Settings

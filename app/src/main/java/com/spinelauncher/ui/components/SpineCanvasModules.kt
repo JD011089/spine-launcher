@@ -18,6 +18,7 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,7 +28,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -62,13 +63,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -82,9 +89,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.spinelauncher.LauncherUiState
+import com.spinelauncher.data.AppEntry
 import com.spinelauncher.data.CalendarEventGlance
 import com.spinelauncher.data.CanvasMode
+import com.spinelauncher.data.DockSlotTarget
 import com.spinelauncher.data.FocusTask
+import com.spinelauncher.data.IconShapeStyle
+import com.spinelauncher.data.MonochromeIconCache
 import com.spinelauncher.data.NowPlayingInfo
 import com.spinelauncher.data.QuickActionType
 import com.spinelauncher.data.SpineWidgetHostManager
@@ -98,18 +109,20 @@ import kotlin.math.max
 /**
  * Dual Independently-Scrollable Bottom Canvas (Zero Duplicates!):
  * - Layer 1: Horizontally swipeable Info Card (Day Timeline ↔ Media Stage ↔ Focus Checklist ↔ Hourly Weather ↔ Native Android Widget).
- * - Layer 2: Independently horizontally scrollable Action Shortcuts Carousel (Note, 15m Timer, Torch, Volume, Wi-Fi, Bluetooth, Alarms, Camera).
- * Every tap runs a real action; horizontal swipe/scroll moves items.
+ * - Layer 2: Seamless frosted horizontally scrollable Shortcut Dock (long-press any slot to replace with any tool or installed app).
  */
 @Composable
 fun SpineLeftCanvas(
     state: LauncherUiState,
+    iconCache: MonochromeIconCache,
     widgetHostManager: SpineWidgetHostManager,
     onCycleCanvasMode: (Int) -> Unit,
     onOpenCalendarEvent: (Long?) -> Unit,
     onOpenMusicFallback: () -> Unit,
     onOpenQuickNoteEditor: () -> Unit,
     onExecuteQuickAction: (QuickActionType) -> Unit,
+    onExecuteDockSlot: (DockSlotTarget) -> Unit,
+    onCustomizeDockSlot: (String) -> Unit,
     onResetTimer: () -> Unit,
     onToggleTask: (String) -> Unit,
     onDeleteTask: (String) -> Unit,
@@ -254,16 +267,13 @@ fun SpineLeftCanvas(
             Spacer(modifier = Modifier.height(12.dp))
         }
 
-        // LAYER 2: Independently Horizontally Scrollable Action Shortcuts Carousel (Zero Duplicates!)
+        // LAYER 2: Seamless Frosted Horizontally Scrollable Shortcut Dock (long-press any slot to customize!)
         if (state.prefs.enabledQuickActions.isNotEmpty()) {
             ScrollableQuickActionsStrip(
-                actions = state.prefs.enabledQuickActions,
-                hasSavedNote = state.prefs.quickNote.isNotBlank(),
-                timerSecondsRemaining = state.timerSecondsRemaining,
-                isTimerRunning = state.isTimerRunning,
-                isTorchOn = state.isTorchOn,
-                onExecuteAction = onExecuteQuickAction,
-                onResetTimer = onResetTimer
+                state = state,
+                iconCache = iconCache,
+                onExecuteDockSlot = onExecuteDockSlot,
+                onCustomizeDockSlot = onCustomizeDockSlot
             )
         }
     }
@@ -844,96 +854,176 @@ private fun AndroidWidgetCanvasCard(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ScrollableQuickActionsStrip(
-    actions: List<QuickActionType>,
-    hasSavedNote: Boolean,
-    timerSecondsRemaining: Int,
-    isTimerRunning: Boolean,
-    isTorchOn: Boolean,
-    onExecuteAction: (QuickActionType) -> Unit,
-    onResetTimer: () -> Unit
+    state: LauncherUiState,
+    iconCache: MonochromeIconCache,
+    onExecuteDockSlot: (DockSlotTarget) -> Unit,
+    onCustomizeDockSlot: (String) -> Unit
 ) {
     val palette = LocalSpinePalette.current
     val haptic = LocalHapticFeedback.current
-    val pillShape = RoundedCornerShape(16.dp)
+    val prefs = state.prefs
+    val dockShape = RoundedCornerShape(22.dp)
+    val itemShape = RoundedCornerShape(15.dp)
+    val appsById = remember(state.allApps) { state.allApps.associateBy { it.id } }
 
-    LazyRow(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(8.dp, dockShape, ambientColor = palette.glassDropHalo, spotColor = palette.glassDropHalo)
+            .clip(dockShape)
+            .background(palette.glassCard.copy(alpha = if (palette.isLight) 0.84f else 0.72f))
+            .border(0.9.dp, palette.glassBorder, dockShape)
+            .padding(vertical = 6.dp)
     ) {
-        items(actions, key = { it.name }) { action ->
-            val isActive = when (action) {
-                QuickActionType.TORCH -> isTorchOn
-                QuickActionType.TIMER -> isTimerRunning
-                QuickActionType.NOTE -> hasSavedNote
-                else -> false
-            }
-            val labelText = when (action) {
-                QuickActionType.TIMER -> {
-                    if (isTimerRunning || timerSecondsRemaining != 15 * 60) {
-                        val m = timerSecondsRemaining / 60
-                        val s = timerSecondsRemaining % 60
-                        String.format(Locale.US, "%d:%02d", m, s)
-                    } else "15m"
-                }
-                QuickActionType.TORCH -> if (isTorchOn) "On" else "Torch"
-                else -> action.label
-            }
-            val icon: ImageVector = when (action) {
-                QuickActionType.NOTE -> Icons.Outlined.Edit
-                QuickActionType.TIMER -> Icons.Outlined.Timer
-                QuickActionType.TORCH -> if (isTorchOn) Icons.Outlined.FlashlightOn else Icons.Outlined.FlashlightOff
-                QuickActionType.VOLUME -> Icons.AutoMirrored.Outlined.VolumeUp
-                QuickActionType.WIFI -> Icons.Outlined.Wifi
-                QuickActionType.BLUETOOTH -> Icons.Outlined.Bluetooth
-                QuickActionType.ALARMS -> Icons.Outlined.Alarm
-                QuickActionType.CAMERA -> Icons.Outlined.PhotoCamera
-            }
+        LazyRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                .drawWithContent {
+                    drawContent()
+                    val fadePx = 16.dp.toPx().coerceAtMost(size.width * 0.14f)
+                    if (size.width > 0f && fadePx > 0f) {
+                        drawRect(
+                            brush = Brush.horizontalGradient(
+                                0f to Color.Transparent,
+                                (fadePx / size.width) to Color.Black,
+                                (1f - fadePx / size.width) to Color.Black,
+                                1f to Color.Transparent
+                            ),
+                            blendMode = BlendMode.DstIn
+                        )
+                    }
+                },
+            contentPadding = PaddingValues(horizontal = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            itemsIndexed(prefs.enabledQuickActions, key = { idx, a -> "spine_dock_${idx}_${a.name}" }) { idx, defaultAction ->
+                val slotKey = "dock_$idx"
+                val target = DockSlotTarget.decode(prefs.customDockSlots[slotKey])
+                    ?: DockSlotTarget.Action(defaultAction)
+                val customApp = (target as? DockSlotTarget.App)?.let { appsById[it.appId] }
 
-            val useInverted = action == QuickActionType.TORCH && isTorchOn
-            val bgColor = when {
-                useInverted -> palette.scrubberActiveBg
-                isActive -> palette.glassCard
-                else -> palette.glassSurface
-            }
-            val fgColor = if (useInverted) palette.scrubberActiveInk else palette.ink
-            val borderColor = when {
-                useInverted -> palette.scrubberActiveBg
-                isActive -> palette.glassActiveBorder
-                else -> palette.glassBorder
-            }
-
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier
-                    .width(72.dp)
-                    .shadow(4.dp, pillShape, ambientColor = palette.glassDropHalo, spotColor = palette.glassDropHalo)
-                    .clip(pillShape)
-                    .background(bgColor)
-                    .border(width = if (isActive) 1.3.dp else 1.dp, color = borderColor, shape = pillShape)
-                    .combinedClickable(
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onExecuteAction(action)
-                        },
-                        onLongClick = {
-                            if (action == QuickActionType.TIMER) {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                onResetTimer()
-                            }
+                if (customApp != null) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                        modifier = Modifier
+                            .width(68.dp)
+                            .clip(itemShape)
+                            .background(palette.glassSurface)
+                            .border(0.8.dp, palette.glassBorder, itemShape)
+                            .combinedClickable(
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onExecuteDockSlot(target)
+                                },
+                                onLongClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    onCustomizeDockSlot(slotKey)
+                                }
+                            )
+                            .padding(vertical = 8.dp, horizontal = 6.dp)
+                    ) {
+                        MonochromeGlassIcon(
+                            app = customApp,
+                            iconCache = iconCache,
+                            size = 20.dp,
+                            cornerRadius = 6.dp,
+                            shapeStyle = IconShapeStyle.SQUIRCLE,
+                            colorStyle = prefs.iconColorStyle,
+                            renderStyle = prefs.iconRenderStyle,
+                            iconPackPackage = prefs.iconPackPackage,
+                            useBespokeVectors = prefs.useBespokeVectors,
+                            railSide = prefs.railSide,
+                            onClick = { onExecuteDockSlot(target) },
+                            onLongClick = { onCustomizeDockSlot(slotKey) }
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = customApp.label,
+                            color = palette.ink,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                } else {
+                    val action = (target as? DockSlotTarget.Action)?.action ?: defaultAction
+                    val isActive = when (action) {
+                        QuickActionType.TORCH -> state.isTorchOn
+                        QuickActionType.TIMER -> state.isTimerRunning
+                        QuickActionType.NOTE -> prefs.quickNote.isNotBlank()
+                        else -> false
+                    }
+                    val labelText = when (action) {
+                        QuickActionType.TIMER -> {
+                            if (state.isTimerRunning || state.timerSecondsRemaining != 15 * 60) {
+                                val m = state.timerSecondsRemaining / 60
+                                val s = state.timerSecondsRemaining % 60
+                                String.format(Locale.US, "%d:%02d", m, s)
+                            } else "Timer"
                         }
-                    )
-                    .padding(vertical = 10.dp, horizontal = 6.dp)
-            ) {
-                Icon(icon, action.label, tint = fgColor, modifier = Modifier.size(17.dp))
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = labelText,
-                    color = fgColor,
-                    fontSize = 10.5.sp,
-                    fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Normal,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                        QuickActionType.TORCH -> if (state.isTorchOn) "Torch On" else "Torch"
+                        else -> action.label
+                    }
+                    val icon: ImageVector = when (action) {
+                        QuickActionType.NOTE -> Icons.Outlined.Edit
+                        QuickActionType.TIMER -> Icons.Outlined.Timer
+                        QuickActionType.TORCH -> if (state.isTorchOn) Icons.Outlined.FlashlightOn else Icons.Outlined.FlashlightOff
+                        QuickActionType.VOLUME -> Icons.AutoMirrored.Outlined.VolumeUp
+                        QuickActionType.WIFI -> Icons.Outlined.Wifi
+                        QuickActionType.BLUETOOTH -> Icons.Outlined.Bluetooth
+                        QuickActionType.ALARMS -> Icons.Outlined.Alarm
+                        QuickActionType.CAMERA -> Icons.Outlined.PhotoCamera
+                    }
+
+                    val useInverted = (action == QuickActionType.TORCH && state.isTorchOn) ||
+                        (action == QuickActionType.TIMER && state.isTimerRunning)
+                    val bgColor = when {
+                        useInverted -> palette.scrubberActiveBg
+                        isActive -> palette.glassCard
+                        else -> palette.glassSurface
+                    }
+                    val fgColor = if (useInverted) palette.scrubberActiveInk else palette.ink
+                    val borderColor = when {
+                        useInverted -> palette.scrubberActiveBg
+                        isActive -> palette.glassActiveBorder
+                        else -> palette.glassBorder
+                    }
+
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                        modifier = Modifier
+                            .width(68.dp)
+                            .clip(itemShape)
+                            .background(bgColor)
+                            .border(width = if (isActive) 1.1.dp else 0.8.dp, color = borderColor, shape = itemShape)
+                            .combinedClickable(
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onExecuteDockSlot(target)
+                                },
+                                onLongClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    onCustomizeDockSlot(slotKey)
+                                }
+                            )
+                            .padding(vertical = 8.dp, horizontal = 6.dp)
+                    ) {
+                        Icon(icon, labelText, tint = fgColor, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = labelText,
+                            color = fgColor,
+                            fontSize = 10.5.sp,
+                            fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
             }
         }
     }

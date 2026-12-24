@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.displayCutoutPadding
@@ -43,7 +44,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -79,18 +80,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -99,11 +105,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.spinelauncher.LauncherUiState
 import com.spinelauncher.data.AppEntry
+import com.spinelauncher.data.DockSlotTarget
+import com.spinelauncher.data.IconShapeStyle
 import com.spinelauncher.data.MonochromeIconCache
 import com.spinelauncher.data.QuickActionType
 import com.spinelauncher.data.ShortcutSearchResult
 import com.spinelauncher.ui.theme.LocalSpinePalette
 import com.spinelauncher.ui.theme.WallpaperLegibilityVignette
+import com.spinelauncher.ui.theme.adaptiveTextShadow
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -186,6 +195,8 @@ fun OrbitDialHomeScreen(
     onMediaSkipNext: () -> Unit,
     onMediaSkipPrev: () -> Unit,
     onExecuteQuickAction: (QuickActionType) -> Unit,
+    onExecuteDockSlot: (DockSlotTarget) -> Unit,
+    onCustomizeDockSlot: (String) -> Unit,
     onResetTimer: () -> Unit,
     onToggleSubTray: (AppEntry) -> Unit,
     onCloseSubTray: () -> Unit,
@@ -707,17 +718,31 @@ fun OrbitDialHomeScreen(
                                     )
                                     if (prefs.showAppLabels) {
                                         Spacer(modifier = Modifier.height(3.dp))
-                                        Text(
-                                            text = app.label,
-                                            color = if (isDimmed) palette.inkFaint else palette.ink,
-                                            fontSize = 10.sp,
-                                            lineHeight = 12.sp,
-                                            fontWeight = FontWeight.Medium,
-                                            textAlign = TextAlign.Center,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.fillMaxWidth()
-                                        )
+                                        val labelPillShape = RoundedCornerShape(999.dp)
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(labelPillShape)
+                                                .background(
+                                                    if (palette.isLight) palette.glassSurface.copy(alpha = 0.72f)
+                                                    else Color.Black.copy(alpha = 0.30f)
+                                                )
+                                                .padding(horizontal = 5.dp, vertical = 1.5.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = app.label,
+                                                color = if (isDimmed) palette.inkFaint else palette.ink,
+                                                style = TextStyle(
+                                                    fontSize = 10.sp,
+                                                    lineHeight = 12.sp,
+                                                    fontWeight = if (palette.isLight) FontWeight.SemiBold else FontWeight.Medium,
+                                                    shadow = adaptiveTextShadow(palette.isLight)
+                                                ),
+                                                textAlign = TextAlign.Center,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -1078,16 +1103,13 @@ fun OrbitDialHomeScreen(
                     }
                 }
 
-                // 4. Bottom Frosted Quick-Actions Strip
+                // 4. Refined Seamless Frosted Bottom Shortcut Dock (long-press any shortcut to customize!)
                 if (prefs.enabledQuickActions.isNotEmpty()) {
                     OrbitQuickActionsRow(
-                        actions = prefs.enabledQuickActions,
-                        hasSavedNote = prefs.quickNote.isNotBlank(),
-                        timerSecondsRemaining = state.timerSecondsRemaining,
-                        isTimerRunning = state.isTimerRunning,
-                        isTorchOn = state.isTorchOn,
-                        onExecuteAction = onExecuteQuickAction,
-                        onResetTimer = onResetTimer
+                        state = state,
+                        iconCache = iconCache,
+                        onExecuteDockSlot = onExecuteDockSlot,
+                        onCustomizeDockSlot = onCustomizeDockSlot
                     )
                 }
             }
@@ -1162,75 +1184,151 @@ fun OrbitDialHomeScreen(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun OrbitQuickActionsRow(
-    actions: List<QuickActionType>,
-    hasSavedNote: Boolean,
-    timerSecondsRemaining: Int,
-    isTimerRunning: Boolean,
-    isTorchOn: Boolean,
-    onExecuteAction: (QuickActionType) -> Unit,
-    onResetTimer: () -> Unit
+    state: LauncherUiState,
+    iconCache: MonochromeIconCache,
+    onExecuteDockSlot: (DockSlotTarget) -> Unit,
+    onCustomizeDockSlot: (String) -> Unit
 ) {
     val palette = LocalSpinePalette.current
     val haptic = LocalHapticFeedback.current
-    val pillShape = RoundedCornerShape(999.dp)
+    val prefs = state.prefs
+    val dockShape = RoundedCornerShape(22.dp)
+    val itemShape = RoundedCornerShape(15.dp)
+    val appsById = remember(state.allApps) { state.allApps.associateBy { it.id } }
 
-    LazyRow(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(8.dp, dockShape, ambientColor = palette.glassDropHalo, spotColor = palette.glassDropHalo)
+            .clip(dockShape)
+            .background(palette.glassCard.copy(alpha = if (palette.isLight) 0.84f else 0.70f))
+            .border(0.9.dp, palette.glassBorder, dockShape)
+            .padding(vertical = 6.dp)
     ) {
-        items(actions, key = { it.name }) { action ->
-            val isActive = when (action) {
-                QuickActionType.TORCH -> isTorchOn
-                QuickActionType.TIMER -> isTimerRunning
-                QuickActionType.NOTE -> hasSavedNote
-                else -> false
-            }
-            val labelText = when (action) {
-                QuickActionType.TIMER -> {
-                    if (isTimerRunning || timerSecondsRemaining != 15 * 60) {
-                        String.format(Locale.US, "%d:%02d", timerSecondsRemaining / 60, timerSecondsRemaining % 60)
-                    } else "15m"
-                }
-                QuickActionType.TORCH -> if (isTorchOn) "On" else "Torch"
-                else -> action.label
-            }
-            val icon: ImageVector = when (action) {
-                QuickActionType.NOTE -> Icons.Outlined.Edit
-                QuickActionType.TIMER -> Icons.Outlined.Timer
-                QuickActionType.TORCH -> if (isTorchOn) Icons.Outlined.FlashlightOn else Icons.Outlined.FlashlightOff
-                QuickActionType.VOLUME -> Icons.AutoMirrored.Outlined.VolumeUp
-                QuickActionType.WIFI -> Icons.Outlined.Wifi
-                QuickActionType.BLUETOOTH -> Icons.Outlined.Bluetooth
-                QuickActionType.ALARMS -> Icons.Outlined.Alarm
-                QuickActionType.CAMERA -> Icons.Outlined.PhotoCamera
-            }
-            val inverted = action == QuickActionType.TORCH && isTorchOn
-            val bg = if (inverted) palette.scrubberActiveBg else if (isActive) palette.glassCard else palette.glassSurface
-            val fg = if (inverted) palette.scrubberActiveInk else palette.ink
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .clip(pillShape)
-                    .background(bg)
-                    .border(1.dp, if (inverted) palette.scrubberActiveBg else palette.glassBorder, pillShape)
-                    .combinedClickable(
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onExecuteAction(action)
-                        },
-                        onLongClick = {
-                            if (action == QuickActionType.TIMER) {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                onResetTimer()
-                            }
-                        }
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                .drawWithContent {
+                    drawContent()
+                    val fadePx = 16.dp.toPx().coerceAtMost(size.width * 0.12f)
+                    drawRect(
+                        brush = Brush.horizontalGradient(
+                            0f to Color.Transparent,
+                            (fadePx / size.width) to Color.Black,
+                            (1f - fadePx / size.width) to Color.Black,
+                            1f to Color.Transparent
+                        ),
+                        blendMode = BlendMode.DstIn
                     )
-                    .padding(horizontal = 12.dp, vertical = 8.dp)
-            ) {
-                Icon(icon, action.label, tint = fg, modifier = Modifier.size(14.dp))
-                Spacer(modifier = Modifier.width(5.dp))
-                Text(labelText, color = fg, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
+                }
+        ) {
+            itemsIndexed(prefs.enabledQuickActions, key = { idx, a -> "orbit_dock_${idx}_${a.name}" }) { idx, defaultAction ->
+                val slotKey = "dock_$idx"
+                val target = DockSlotTarget.decode(prefs.customDockSlots[slotKey])
+                    ?: DockSlotTarget.Action(defaultAction)
+                val customApp = (target as? DockSlotTarget.App)?.let { appsById[it.appId] }
+
+                if (customApp != null) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .clip(itemShape)
+                            .background(palette.glassSurface)
+                            .border(0.8.dp, palette.glassBorder, itemShape)
+                            .combinedClickable(
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onExecuteDockSlot(target)
+                                },
+                                onLongClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    onCustomizeDockSlot(slotKey)
+                                }
+                            )
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                    ) {
+                        MonochromeGlassIcon(
+                            app = customApp,
+                            iconCache = iconCache,
+                            size = 20.dp,
+                            cornerRadius = 6.dp,
+                            shapeStyle = IconShapeStyle.SQUIRCLE,
+                            colorStyle = prefs.iconColorStyle,
+                            renderStyle = prefs.iconRenderStyle,
+                            iconPackPackage = prefs.iconPackPackage,
+                            useBespokeVectors = prefs.useBespokeVectors,
+                            railSide = prefs.railSide,
+                            onClick = { onExecuteDockSlot(target) },
+                            onLongClick = { onCustomizeDockSlot(slotKey) }
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = customApp.label,
+                            color = palette.ink,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                } else {
+                    val action = (target as? DockSlotTarget.Action)?.action ?: defaultAction
+                    val isActive = when (action) {
+                        QuickActionType.TORCH -> state.isTorchOn
+                        QuickActionType.TIMER -> state.isTimerRunning
+                        QuickActionType.NOTE -> prefs.quickNote.isNotBlank()
+                        else -> false
+                    }
+                    val labelText = when (action) {
+                        QuickActionType.TIMER -> {
+                            if (state.isTimerRunning || state.timerSecondsRemaining != 15 * 60) {
+                                String.format(Locale.US, "%d:%02d", state.timerSecondsRemaining / 60, state.timerSecondsRemaining % 60)
+                            } else "Timer"
+                        }
+                        QuickActionType.TORCH -> if (state.isTorchOn) "Torch On" else "Torch"
+                        else -> action.label
+                    }
+                    val icon: ImageVector = when (action) {
+                        QuickActionType.NOTE -> Icons.Outlined.Edit
+                        QuickActionType.TIMER -> Icons.Outlined.Timer
+                        QuickActionType.TORCH -> if (state.isTorchOn) Icons.Outlined.FlashlightOn else Icons.Outlined.FlashlightOff
+                        QuickActionType.VOLUME -> Icons.AutoMirrored.Outlined.VolumeUp
+                        QuickActionType.WIFI -> Icons.Outlined.Wifi
+                        QuickActionType.BLUETOOTH -> Icons.Outlined.Bluetooth
+                        QuickActionType.ALARMS -> Icons.Outlined.Alarm
+                        QuickActionType.CAMERA -> Icons.Outlined.PhotoCamera
+                    }
+                    val inverted = (action == QuickActionType.TORCH && state.isTorchOn) ||
+                        (action == QuickActionType.TIMER && state.isTimerRunning)
+                    val bg = if (inverted) palette.scrubberActiveBg else if (isActive) palette.glassCard else palette.glassSurface
+                    val fg = if (inverted) palette.scrubberActiveInk else palette.ink
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .clip(itemShape)
+                            .background(bg)
+                            .border(0.8.dp, if (inverted) palette.scrubberActiveBg else palette.glassBorder, itemShape)
+                            .combinedClickable(
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onExecuteDockSlot(target)
+                                },
+                                onLongClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    onCustomizeDockSlot(slotKey)
+                                }
+                            )
+                            .padding(horizontal = 12.dp, vertical = 7.dp)
+                    ) {
+                        Icon(icon, action.label, tint = fg, modifier = Modifier.size(15.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(labelText, color = fg, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                    }
+                }
             }
         }
     }
@@ -1278,7 +1376,7 @@ private fun OrbitSubTrayCard(
             )
             Icon(
                 imageVector = Icons.Outlined.Edit,
-                contentDescription = "Customize Sub-Tray",
+                contentDescription = "Pin Sub-Apps",
                 tint = palette.inkMuted,
                 modifier = Modifier.size(16.dp).clickable(onClick = onCustomizeSubTray)
             )
@@ -1291,63 +1389,83 @@ private fun OrbitSubTrayCard(
             )
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceEvenly
-        ) {
-            subApps.forEach { subApp ->
-                val subUnread = state.unreadCountsByPackage[subApp.packageName] ?: 0
-                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(68.dp)) {
-                    MonochromeGlassIcon(
-                        app = subApp,
-                        iconCache = iconCache,
-                        size = 46.dp,
-                        cornerRadius = 14.dp,
-                        shapeStyle = prefs.iconShapeStyle,
-                        colorStyle = prefs.iconColorStyle,
-                        renderStyle = prefs.iconRenderStyle,
-                        iconPackPackage = prefs.iconPackPackage,
-                        useBespokeVectors = prefs.useBespokeVectors,
-                        unreadCount = subUnread,
-                        badgeStyle = prefs.notificationBadgeStyle,
-                        railSide = prefs.railSide,
-                        onClick = { onLaunchApp(subApp) }
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = subApp.label,
-                        color = palette.inkMuted,
-                        fontSize = 10.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        textAlign = TextAlign.Center
-                    )
+        if (subApps.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly
+            ) {
+                subApps.forEach { subApp ->
+                    val subUnread = state.unreadCountsByPackage[subApp.packageName] ?: 0
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(68.dp)) {
+                        MonochromeGlassIcon(
+                            app = subApp,
+                            iconCache = iconCache,
+                            size = 46.dp,
+                            cornerRadius = 14.dp,
+                            shapeStyle = prefs.iconShapeStyle,
+                            colorStyle = prefs.iconColorStyle,
+                            renderStyle = prefs.iconRenderStyle,
+                            iconPackPackage = prefs.iconPackPackage,
+                            useBespokeVectors = prefs.useBespokeVectors,
+                            unreadCount = subUnread,
+                            badgeStyle = prefs.notificationBadgeStyle,
+                            railSide = prefs.railSide,
+                            onClick = { onLaunchApp(subApp) }
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = subApp.label,
+                            color = palette.inkMuted,
+                            fontSize = 10.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center
+                        )
+                    }
                 }
             }
         }
 
         if (shortcuts.isNotEmpty()) {
             Spacer(modifier = Modifier.height(10.dp))
-            HorizontalDivider(thickness = 0.75.dp, color = palette.divider)
-            Spacer(modifier = Modifier.height(8.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                shortcuts.take(3).forEach { sc ->
+            if (subApps.isNotEmpty()) {
+                HorizontalDivider(thickness = 0.75.dp, color = palette.divider)
+                Spacer(modifier = Modifier.height(8.dp))
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                shortcuts.take(5).forEach { sc ->
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(RoundedCornerShape(12.dp))
                             .background(palette.glassSurface)
+                            .border(0.75.dp, palette.glassBorder, RoundedCornerShape(12.dp))
                             .clickable { onLaunchShortcut(sc) }
-                            .padding(horizontal = 10.dp, vertical = 7.dp)
+                            .padding(horizontal = 12.dp, vertical = 9.dp)
                     ) {
-                        Icon(Icons.Outlined.Bolt, null, tint = palette.inkMuted, modifier = Modifier.size(13.dp))
-                        Spacer(modifier = Modifier.width(7.dp))
-                        Text(sc.label, color = palette.ink, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Icon(Icons.Outlined.Bolt, null, tint = palette.inkMuted, modifier = Modifier.size(14.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(sc.label, color = palette.ink, fontSize = 12.5.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
+            }
+        } else if (subApps.isEmpty() && notification == null) {
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(palette.glassSurface)
+                    .border(0.75.dp, palette.glassBorder, RoundedCornerShape(12.dp))
+                    .clickable { onLaunchApp(primaryApp) }
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
+            ) {
+                Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, tint = palette.inkMuted, modifier = Modifier.size(15.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Open ${primaryApp.label}", color = palette.ink, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
             }
         }
 

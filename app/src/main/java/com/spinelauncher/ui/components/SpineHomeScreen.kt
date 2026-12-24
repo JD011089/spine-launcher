@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -61,9 +62,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -71,6 +74,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.spinelauncher.LauncherUiState
 import com.spinelauncher.data.AppEntry
+import com.spinelauncher.data.DockSlotTarget
 import com.spinelauncher.data.IconColorStyle
 import com.spinelauncher.data.IconRenderStyle
 import com.spinelauncher.data.IconShapeStyle
@@ -82,6 +86,7 @@ import com.spinelauncher.data.ShortcutSearchResult
 import com.spinelauncher.data.SpineWidgetHostManager
 import com.spinelauncher.ui.theme.LocalSpinePalette
 import com.spinelauncher.ui.theme.WallpaperLegibilityVignette
+import com.spinelauncher.ui.theme.adaptiveTextShadow
 import kotlinx.coroutines.delay
 
 @Composable
@@ -104,6 +109,8 @@ fun SpineHomeScreen(
     onClearWidget: () -> Unit,
     onOpenQuickNoteEditor: () -> Unit,
     onExecuteQuickAction: (QuickActionType) -> Unit,
+    onExecuteDockSlot: (DockSlotTarget) -> Unit,
+    onCustomizeDockSlot: (String) -> Unit,
     onResetTimer: () -> Unit,
     onToggleTask: (String) -> Unit,
     onDeleteTask: (String) -> Unit,
@@ -252,15 +259,21 @@ fun SpineHomeScreen(
                     )
                 }
         ) {
+            // Strict top safe zone guarantees rail & bottom canvas NEVER climb into TopDeckHeader
             val totalRailSlots = (state.activeDeckUpperApps.size + state.pinnedAnchorApps.size).coerceAtLeast(1)
             val dividerExtraDp = if (state.pinnedAnchorApps.isNotEmpty()) 22f else 0f
-            val labelExtraDp = if (prefs.showAppLabels) 15f else 0f
-            val headerReserveDp = (prefs.clockSizeSp + 116f).coerceIn(168f, 224f)
-            val availableRailHeightDp = (maxHeight.value - headerReserveDp - prefs.railBottomOffsetDp - dividerExtraDp)
-                .coerceAtLeast(220f)
-            val baseSpacingDp = if (prefs.showAppLabels) 7f else 10f
+            val labelExtraDp = if (prefs.showAppLabels) 17f else 0f
+            val topSafeReserveDp = maxOf(maxHeight.value * 0.35f, prefs.clockSizeSp + 186f).coerceIn(224f, 300f)
+            val maxLowerBandDp = (maxHeight.value - topSafeReserveDp).coerceAtLeast(240f)
+            // Keep bottom offset reasonable so lifting the rail never shoves icons into the top header
+            val minNeededRailDp = totalRailSlots * (38f + labelExtraDp) + (totalRailSlots - 1) * 4f + dividerExtraDp
+            val effectiveBottomOffsetDp = prefs.railBottomOffsetDp
+                .coerceAtMost((maxLowerBandDp - minNeededRailDp).coerceAtLeast(12f))
+                .coerceAtLeast(12f)
+            val availableRailHeightDp = (maxLowerBandDp - effectiveBottomOffsetDp - dividerExtraDp).coerceAtLeast(180f)
+            val baseSpacingDp = if (prefs.showAppLabels) 6f else 9f
             val maxSlotIconDp = ((availableRailHeightDp - baseSpacingDp * (totalRailSlots - 1)) / totalRailSlots) - labelExtraDp
-            val effectiveIconSizeDp = prefs.iconSizeDp.coerceAtMost(maxSlotIconDp).coerceIn(38f, 58f)
+            val effectiveIconSizeDp = prefs.iconSizeDp.coerceAtMost(maxSlotIconDp).coerceIn(36f, 54f)
             val effectiveSpacingDp = if (maxSlotIconDp < prefs.iconSizeDp) {
                 (baseSpacingDp - 2f).coerceAtLeast(4f)
             } else {
@@ -290,20 +303,23 @@ fun SpineHomeScreen(
                     .padding(
                         start = if (railSide == RailSide.RIGHT) 24.dp else headerRailClearance,
                         end = if (railSide == RailSide.RIGHT) headerRailClearance else 24.dp,
-                        top = 22.dp,
-                        bottom = 22.dp
+                        top = 18.dp,
+                        bottom = 12.dp
                     )
             )
 
-            // 2. Dual Independently-Scrollable Bottom Canvas (Strict horizontal clearance from labeled Spine rail!)
+            // 2. Dual Independently-Scrollable Bottom Canvas (Strict clearance from Top Header & Spine rail!)
             SpineLeftCanvas(
                 state = state,
+                iconCache = iconCache,
                 widgetHostManager = widgetHostManager,
                 onCycleCanvasMode = onCycleCanvasMode,
                 onOpenCalendarEvent = onOpenCalendarEvent,
                 onOpenMusicFallback = onOpenMusicFallback,
                 onOpenQuickNoteEditor = onOpenQuickNoteEditor,
                 onExecuteQuickAction = onExecuteQuickAction,
+                onExecuteDockSlot = onExecuteDockSlot,
+                onCustomizeDockSlot = onCustomizeDockSlot,
                 onResetTimer = onResetTimer,
                 onToggleTask = onToggleTask,
                 onDeleteTask = onDeleteTask,
@@ -317,10 +333,11 @@ fun SpineHomeScreen(
                 onClearWidget = onClearWidget,
                 modifier = Modifier
                     .align(if (railSide == RailSide.RIGHT) Alignment.BottomStart else Alignment.BottomEnd)
+                    .heightIn(max = (maxLowerBandDp - 32f).coerceAtLeast(180f).dp)
                     .padding(
-                        start = if (railSide == RailSide.RIGHT) 20.dp else canvasRailClearance,
-                        end = if (railSide == RailSide.RIGHT) canvasRailClearance else 20.dp,
-                        bottom = 42.dp
+                        start = if (railSide == RailSide.RIGHT) 18.dp else canvasRailClearance,
+                        end = if (railSide == RailSide.RIGHT) canvasRailClearance else 18.dp,
+                        bottom = 36.dp
                     )
             )
 
@@ -353,7 +370,7 @@ fun SpineHomeScreen(
                     .padding(
                         start = if (railSide == RailSide.LEFT) 4.dp else 0.dp,
                         end = if (railSide == RailSide.RIGHT) 4.dp else 0.dp,
-                        bottom = prefs.railBottomOffsetDp.dp
+                        bottom = effectiveBottomOffsetDp.dp
                     )
                     .systemGestureExclusion { layoutCoords ->
                         // Android caps edge exclusion at 200dp per side; prioritize the bottom thumb zone
@@ -667,18 +684,28 @@ private fun SpineRailAppItem(
             onLongClick = { onToggleSubTray(app) }
         )
         if (prefs.showAppLabels) {
+            val labelPillShape = RoundedCornerShape(999.dp)
+            val labelBg = if (palette.isLight) palette.glassCard.copy(alpha = 0.86f) else Color(0xFF0A120E).copy(alpha = 0.58f)
             Spacer(modifier = Modifier.height(3.dp))
-            Text(
-                text = app.label,
-                color = if (isDimmed) palette.inkFaint else palette.ink,
-                fontSize = 9.5.sp,
-                lineHeight = 11.sp,
-                fontWeight = FontWeight.Normal,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.fillMaxWidth()
-            )
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .clip(labelPillShape)
+                    .background(labelBg)
+                    .padding(horizontal = 4.dp, vertical = 1.dp)
+            ) {
+                Text(
+                    text = app.label,
+                    color = if (isDimmed) palette.inkFaint else palette.ink,
+                    fontSize = 9.sp,
+                    lineHeight = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    style = TextStyle(shadow = adaptiveTextShadow(palette.isLight, strong = false)),
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }
@@ -798,7 +825,7 @@ private fun SubTrayPeekCard(
             )
             Icon(
                 imageVector = Icons.Outlined.Edit,
-                contentDescription = "Customize Sub-Tray",
+                contentDescription = "Pin Sub-Apps",
                 tint = palette.inkMuted,
                 modifier = Modifier
                     .size(15.dp)
@@ -815,55 +842,59 @@ private fun SubTrayPeekCard(
             )
         }
 
-        Spacer(modifier = Modifier.height(10.dp))
-
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            subApps.forEach { subApp ->
-                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(62.dp)) {
-                    MonochromeGlassIcon(
-                        app = subApp,
-                        iconCache = iconCache,
-                        size = 46.dp,
-                        cornerRadius = 14.dp,
-                        shapeStyle = shapeStyle,
-                        colorStyle = colorStyle,
-                        renderStyle = renderStyle,
-                        iconPackPackage = iconPackPackage,
-                        useBespokeVectors = useBespokeVectors,
-                        railSide = railSide,
-                        onClick = { onLaunchApp(subApp) }
-                    )
-                    Spacer(modifier = Modifier.height(3.dp))
-                    Text(
-                        text = subApp.label,
-                        color = palette.inkMuted,
-                        fontSize = 9.5.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        textAlign = TextAlign.Center
-                    )
+        if (subApps.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                subApps.forEach { subApp ->
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(62.dp)) {
+                        MonochromeGlassIcon(
+                            app = subApp,
+                            iconCache = iconCache,
+                            size = 46.dp,
+                            cornerRadius = 14.dp,
+                            shapeStyle = shapeStyle,
+                            colorStyle = colorStyle,
+                            renderStyle = renderStyle,
+                            iconPackPackage = iconPackPackage,
+                            useBespokeVectors = useBespokeVectors,
+                            railSide = railSide,
+                            onClick = { onLaunchApp(subApp) }
+                        )
+                        Spacer(modifier = Modifier.height(3.dp))
+                        Text(
+                            text = subApp.label,
+                            color = palette.inkMuted,
+                            fontSize = 9.5.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center
+                        )
+                    }
                 }
             }
         }
 
-        // Real Android App Shortcuts for the focused app
+        // Direct Android App Shortcuts for the focused app
         if (shortcuts.isNotEmpty()) {
             Spacer(modifier = Modifier.height(10.dp))
-            HorizontalDivider(thickness = 0.75.dp, color = palette.divider)
-            Spacer(modifier = Modifier.height(8.dp))
+            if (subApps.isNotEmpty()) {
+                HorizontalDivider(thickness = 0.75.dp, color = palette.divider)
+                Spacer(modifier = Modifier.height(8.dp))
+            }
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                shortcuts.take(3).forEach { sc ->
+                shortcuts.take(5).forEach { sc ->
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(10.dp))
                             .background(palette.glassSurface)
+                            .border(0.75.dp, palette.glassBorder, RoundedCornerShape(10.dp))
                             .clickable { onLaunchShortcut(sc) }
-                            .padding(horizontal = 10.dp, vertical = 7.dp)
+                            .padding(horizontal = 10.dp, vertical = 8.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Bolt,
@@ -876,12 +907,28 @@ private fun SubTrayPeekCard(
                             text = sc.label,
                             color = palette.ink,
                             fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Medium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f)
                         )
                     }
                 }
+            }
+        } else if (subApps.isEmpty() && notification == null) {
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(palette.glassSurface)
+                    .clickable { onLaunchApp(primaryApp) }
+                    .padding(horizontal = 10.dp, vertical = 8.dp)
+            ) {
+                Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, tint = palette.inkMuted, modifier = Modifier.size(14.dp))
+                Spacer(modifier = Modifier.width(7.dp))
+                Text("Open ${primaryApp.label}", color = palette.ink, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
             }
         }
 

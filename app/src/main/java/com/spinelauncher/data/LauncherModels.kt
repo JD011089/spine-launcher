@@ -69,13 +69,49 @@ enum class CanvasMode {
 
 enum class QuickActionType(val label: String) {
     NOTE("Note"),
-    TIMER("15m"),
+    TIMER("Timer"),
     TORCH("Torch"),
     VOLUME("Volume"),
     WIFI("Wi-Fi"),
     BLUETOOTH("Bluetooth"),
     ALARMS("Alarms"),
     CAMERA("Camera")
+}
+
+enum class StudioWallpaper(val title: String, val subtitle: String) {
+    SUNLIT_ATRIUM("Sunlit Atrium", "Window light"),
+    OBSIDIAN_RIDGE("Obsidian Ridge", "Mountain silhouette"),
+    BOTANICAL_MIST("Botanical Mist", "Soft sage spheres"),
+    AMBER_HORIZON("Amber Horizon", "Warm dusk glow"),
+    MONOLITH_LINEN("Monolith Linen", "Architectural bands"),
+    DEEP_AURORA("Deep Aurora", "Glacial ribbon")
+}
+
+sealed interface DockSlotTarget {
+    data class Action(val action: QuickActionType) : DockSlotTarget
+    data class App(val appId: String) : DockSlotTarget
+
+    fun encode(): String = when (this) {
+        is Action -> "action:${action.name}"
+        is App -> "app:$appId"
+    }
+
+    companion object {
+        fun decode(raw: String?): DockSlotTarget? {
+            if (raw.isNullOrBlank()) return null
+            return when {
+                raw.startsWith("action:") -> {
+                    val name = raw.removePrefix("action:")
+                    runCatching { QuickActionType.valueOf(name) }.getOrNull()?.let { Action(it) }
+                }
+                raw.startsWith("app:") -> {
+                    val id = raw.removePrefix("app:")
+                    if (id.isNotBlank()) App(id) else null
+                }
+                else -> null
+            }
+        }
+    }
 }
 
 data class FocusTask(
@@ -127,12 +163,14 @@ data class LauncherPrefs(
     val railSide: RailSide = RailSide.RIGHT,
     val drawerMode: DrawerMode = DrawerMode.T9_DIAL,
     val useSystemWallpaper: Boolean = true,
+    val studioWallpaper: StudioWallpaper = StudioWallpaper.SUNLIT_ATRIUM,
     val hideStatusBar: Boolean = false,
     val hasCompletedOnboarding: Boolean = false,
     val activeDeckIndex: Int = 0,
     val customDecks: Map<String, List<String>> = emptyMap(),
     val customDeckNames: Map<String, String> = emptyMap(),
     val customSubTrays: Map<String, List<String>> = emptyMap(),
+    val customDockSlots: Map<String, String> = emptyMap(),
     val pinnedAnchorIds: List<String> = emptyList(),
     val appNicknames: Map<String, String> = emptyMap(),
     val mindfulAppIds: Set<String> = emptySet(),

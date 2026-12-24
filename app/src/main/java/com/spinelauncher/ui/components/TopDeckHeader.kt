@@ -30,6 +30,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -38,6 +39,7 @@ import com.spinelauncher.data.DeckConfig
 import com.spinelauncher.data.RailSide
 import com.spinelauncher.data.WeatherGlance
 import com.spinelauncher.ui.theme.LocalSpinePalette
+import com.spinelauncher.ui.theme.adaptiveTextShadow
 
 /**
  * Option C Top Header: zero duplication with the bottom Canvas.
@@ -64,6 +66,8 @@ fun TopDeckHeader(
     val palette = LocalSpinePalette.current
     val haptic = LocalHapticFeedback.current
     val horizontalAlign = if (railSide == RailSide.RIGHT) Alignment.Start else Alignment.End
+    val clockShadow = adaptiveTextShadow(palette.isLight, strong = true)
+    val metaShadow = adaptiveTextShadow(palette.isLight, strong = false)
 
     Column(
         modifier = modifier,
@@ -74,9 +78,10 @@ fun TopDeckHeader(
             text = clockBattery.timeText,
             color = palette.ink,
             fontSize = clockSizeSp.sp,
-            fontWeight = FontWeight.ExtraLight,
+            fontWeight = if (palette.isLight) FontWeight.Light else FontWeight.ExtraLight,
             letterSpacing = (-2).sp,
-            lineHeight = (clockSizeSp + 2f).sp
+            lineHeight = (clockSizeSp + 2f).sp,
+            style = TextStyle(shadow = clockShadow)
         )
 
         Spacer(modifier = Modifier.height(6.dp))
@@ -91,10 +96,11 @@ fun TopDeckHeader(
         }
         Text(
             text = metaLine,
-            color = palette.inkMuted,
+            color = palette.ink,
             fontSize = 12.sp,
-            fontWeight = FontWeight.Normal,
-            letterSpacing = 1.3.sp
+            fontWeight = FontWeight.Medium,
+            letterSpacing = 1.3.sp,
+            style = TextStyle(shadow = metaShadow)
         )
 
         Spacer(modifier = Modifier.height(14.dp))

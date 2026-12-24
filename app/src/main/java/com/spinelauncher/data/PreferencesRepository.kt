@@ -23,6 +23,7 @@ class PreferencesRepository(private val context: Context) {
         val RAIL_SIDE = stringPreferencesKey("rail_side")
         val DRAWER_MODE = stringPreferencesKey("drawer_mode")
         val USE_SYSTEM_WALLPAPER = booleanPreferencesKey("use_system_wallpaper")
+        val STUDIO_WALLPAPER = stringPreferencesKey("studio_wallpaper")
         val HIDE_STATUS_BAR = booleanPreferencesKey("hide_status_bar")
         val HAS_COMPLETED_ONBOARDING = booleanPreferencesKey("has_completed_onboarding")
         val ACTIVE_DECK = intPreferencesKey("active_deck")
@@ -31,6 +32,7 @@ class PreferencesRepository(private val context: Context) {
         val DECK_CHILL = stringPreferencesKey("deck_chill")
         val DECK_NAMES = stringPreferencesKey("deck_names")
         val SUB_TRAYS = stringPreferencesKey("sub_trays")
+        val CUSTOM_DOCK_SLOTS = stringPreferencesKey("custom_dock_slots")
         val PINNED_ANCHORS = stringPreferencesKey("pinned_anchors")
         val APP_NICKNAMES = stringPreferencesKey("app_nicknames")
         val MINDFUL_APPS = stringPreferencesKey("mindful_apps")
@@ -78,6 +80,9 @@ class PreferencesRepository(private val context: Context) {
             .getOrDefault(RailSide.RIGHT)
         val drawerMode = runCatching { DrawerMode.valueOf(p[Keys.DRAWER_MODE] ?: DrawerMode.T9_DIAL.name) }
             .getOrDefault(DrawerMode.T9_DIAL)
+        val studioWallpaper = runCatching {
+            StudioWallpaper.valueOf(p[Keys.STUDIO_WALLPAPER] ?: StudioWallpaper.SUNLIT_ATRIUM.name)
+        }.getOrDefault(StudioWallpaper.SUNLIT_ATRIUM)
         val iconShape = runCatching {
             IconShapeStyle.valueOf(p[Keys.ICON_SHAPE_STYLE] ?: IconShapeStyle.SCULPTED_LEAF.name)
         }.getOrDefault(IconShapeStyle.SCULPTED_LEAF)
@@ -118,12 +123,14 @@ class PreferencesRepository(private val context: Context) {
             railSide = rail,
             drawerMode = drawerMode,
             useSystemWallpaper = p[Keys.USE_SYSTEM_WALLPAPER] ?: true,
+            studioWallpaper = studioWallpaper,
             hideStatusBar = p[Keys.HIDE_STATUS_BAR] ?: false,
             hasCompletedOnboarding = p[Keys.HAS_COMPLETED_ONBOARDING] ?: false,
             activeDeckIndex = (p[Keys.ACTIVE_DECK] ?: 0).coerceIn(0, 2),
             customDecks = decks,
             customDeckNames = decodeStringMap(p[Keys.DECK_NAMES].orEmpty()),
             customSubTrays = decodeMapOfLists(p[Keys.SUB_TRAYS].orEmpty()),
+            customDockSlots = decodeStringMap(p[Keys.CUSTOM_DOCK_SLOTS].orEmpty()),
             pinnedAnchorIds = decodeList(p[Keys.PINNED_ANCHORS].orEmpty()).take(2),
             appNicknames = decodeStringMap(p[Keys.APP_NICKNAMES].orEmpty()),
             mindfulAppIds = decodeList(p[Keys.MINDFUL_APPS].orEmpty()).toSet(),
@@ -201,6 +208,25 @@ class PreferencesRepository(private val context: Context) {
 
     suspend fun setUseSystemWallpaper(useSystem: Boolean) {
         context.spineDataStore.edit { it[Keys.USE_SYSTEM_WALLPAPER] = useSystem }
+    }
+
+    suspend fun setStudioWallpaper(wallpaper: StudioWallpaper) {
+        context.spineDataStore.edit {
+            it[Keys.STUDIO_WALLPAPER] = wallpaper.name
+            it[Keys.USE_SYSTEM_WALLPAPER] = false
+        }
+    }
+
+    suspend fun setCustomDockSlot(slotKey: String, target: DockSlotTarget?) {
+        context.spineDataStore.edit { p ->
+            val map = decodeStringMap(p[Keys.CUSTOM_DOCK_SLOTS].orEmpty()).toMutableMap()
+            if (target == null) {
+                map.remove(slotKey)
+            } else {
+                map[slotKey] = target.encode()
+            }
+            p[Keys.CUSTOM_DOCK_SLOTS] = encodeStringMap(map)
+        }
     }
 
     suspend fun setActiveDeckIndex(index: Int) {
@@ -363,6 +389,7 @@ class PreferencesRepository(private val context: Context) {
             p[Keys.RAIL_SIDE] = restored.railSide.name
             p[Keys.DRAWER_MODE] = restored.drawerMode.name
             p[Keys.USE_SYSTEM_WALLPAPER] = restored.useSystemWallpaper
+            p[Keys.STUDIO_WALLPAPER] = restored.studioWallpaper.name
             p[Keys.HIDE_STATUS_BAR] = restored.hideStatusBar
             p[Keys.ACTIVE_DECK] = restored.activeDeckIndex.coerceIn(0, 2)
             p[Keys.DECK_DAILY] = encodeList(restored.customDecks["daily"].orEmpty().take(7))
@@ -370,6 +397,7 @@ class PreferencesRepository(private val context: Context) {
             p[Keys.DECK_CHILL] = encodeList(restored.customDecks["chill"].orEmpty().take(7))
             p[Keys.DECK_NAMES] = encodeStringMap(restored.customDeckNames)
             p[Keys.SUB_TRAYS] = encodeMapOfLists(restored.customSubTrays)
+            p[Keys.CUSTOM_DOCK_SLOTS] = encodeStringMap(restored.customDockSlots)
             p[Keys.PINNED_ANCHORS] = encodeList(restored.pinnedAnchorIds.take(2))
             p[Keys.APP_NICKNAMES] = encodeStringMap(restored.appNicknames)
             p[Keys.MINDFUL_APPS] = encodeList(restored.mindfulAppIds.toList())

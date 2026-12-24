@@ -94,51 +94,24 @@ object DeckResolver {
         return upper to validAnchors
     }
 
+    fun resolveSubTrayIds(
+        primaryAppId: String,
+        customSubTrays: Map<String, List<String>>,
+        validAppIds: Set<String>
+    ): List<String> {
+        return customSubTrays[primaryAppId]
+            ?.filter { it in validAppIds && it != primaryAppId }
+            ?.distinct()
+            ?.take(3)
+            .orEmpty()
+    }
+
     fun resolveSubTray(
         primary: AppEntry,
         allApps: List<AppEntry>,
         customSubTrays: Map<String, List<String>>
     ): List<AppEntry> {
         val byId = allApps.associateBy { it.id }
-        val custom = customSubTrays[primary.id]?.mapNotNull { byId[it] }.orEmpty()
-        if (custom.isNotEmpty()) return custom.take(3)
-
-        val pkg = "${primary.packageName} ${primary.label}".lowercase()
-        val categoryHints = when {
-            pkg.containsAny("messag", "whatsapp", "signal", "telegram", "chat", "slack", "discord") ->
-                listOf("whatsapp", "mail", "gmail", "phone", "dialer", "telegram", "discord", "slack", "contacts")
-            pkg.containsAny("camera", "photo", "gallery") ->
-                listOf("gallery", "photos", "lightroom", "snapseed", "instagram", "video")
-            pkg.containsAny("browser", "chrome", "firefox", "brave") ->
-                listOf("maps", "youtube", "reddit", "translate", "drive")
-            pkg.containsAny("music", "spotify", "podcast", "audible") ->
-                listOf("youtube", "podcasts", "audible", "shazam", "recorder", "sound")
-            pkg.containsAny("calendar", "clock", "note", "keep", "doc") ->
-                listOf("clock", "notes", "keep", "tasks", "drive", "calculator", "gmail")
-            else -> listOf("settings", "files", "calculator", "clock", "phone", "camera")
-        }
-
-        val picked = mutableListOf<AppEntry>()
-        for (hint in categoryHints) {
-            if (picked.size >= 3) break
-            val match = allApps.firstOrNull { app ->
-                app.id != primary.id &&
-                    picked.none { it.id == app.id } &&
-                    (app.packageName.lowercase().contains(hint) || app.label.lowercase().contains(hint))
-            }
-            if (match != null) picked.add(match)
-        }
-        if (picked.size < 3) {
-            for (app in allApps) {
-                if (picked.size >= 3) break
-                if (app.id != primary.id && picked.none { it.id == app.id }) {
-                    picked.add(app)
-                }
-            }
-        }
-        return picked
+        return resolveSubTrayIds(primary.id, customSubTrays, byId.keys).mapNotNull { byId[it] }
     }
-
-    private fun String.containsAny(vararg needles: String): Boolean =
-        needles.any { this.contains(it) }
 }

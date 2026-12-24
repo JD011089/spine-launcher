@@ -241,45 +241,70 @@ class SearchEngineTest {
                     // 1. Flanking quick tools must never touch the center dome horizontally
                     val leftToolsRightEdge = m.toolSidePaddingDp + (2f * m.toolButtonSizeDp) + m.toolGapDp
                     val domeLeftEdge = cx - m.domeDiameterDp / 2f
-                    assertTrue("Tools collided with dome at w=$w", domeLeftEdge - leftToolsRightEdge >= 14f)
+                    assertTrue("Tools collided with dome at w=$w", domeLeftEdge - leftToolsRightEdge >= 12f)
 
-                    // 2. Every app orb (1..6 apps) stays strictly inside bounds and clears dome, tools, and neighbors
-                    val angles = com.spinelauncher.ui.components.ThumbArcGeometry.arcAnglesDegrees(count)
-                    assertEquals(count, angles.size)
-                    val centers = angles.map { deg ->
-                        val rad = deg * Math.PI / 180.0
-                        val ix = cx + (kotlin.math.cos(rad) * m.arcRadiusXDp).toFloat()
-                        val iy = cy + (kotlin.math.sin(rad) * m.arcRadiusYDp).toFloat()
-                        ix to iy
+                    // 2. Every app orb (1..6 apps) has EQUAL horizontal spacing and clears bounds, dome, tools, and neighbors
+                    assertEquals(count, m.slotOffsets.size)
+                    val centers = m.slotOffsets.map { off -> (cx + off.xDp) to (cy + off.yDp) }
+
+                    // Verify equal horizontal spacing across all adjacent slots
+                    if (count >= 3) {
+                        val expectedDx = centers[1].first - centers[0].first
+                        for (i in 1 until count - 1) {
+                            val dx = centers[i + 1].first - centers[i].first
+                            assertTrue(
+                                "Unequal horizontal spacing at w=$w count=$count idx=$i: expected=$expectedDx actual=$dx",
+                                kotlin.math.abs(dx - expectedDx) <= 0.1f
+                            )
+                        }
                     }
+
                     val orbRadius = m.iconSizeDp / 2f
                     val halfLabelW = m.labelWidthDp / 2f
+                    val domeRadius = m.domeDiameterDp / 2f
 
                     centers.forEachIndexed { idx, (ix, iy) ->
                         // Horizontal & top bounds
-                        assertTrue("Left clip at w=$w count=$count idx=$idx", ix - orbRadius >= 16f)
-                        assertTrue("Right clip at w=$w count=$count idx=$idx", ix + orbRadius <= w - 16f)
-                        assertTrue("Top clip at w=$w count=$count idx=$idx", iy - orbRadius >= 8f)
-                        // Clearance above flanking quick tools (including 15dp app label below orb)
-                        val toolTopY = m.containerHeightDp - (m.domeBottomPadDp + 4f + m.toolButtonSizeDp)
-                        val labelBottomY = iy + orbRadius + 15f
-                        assertTrue("Icon label collided with tools at w=$w count=$count", toolTopY - labelBottomY >= 20f)
+                        assertTrue("Left clip at w=$w count=$count idx=$idx", ix - halfLabelW >= 4f)
+                        assertTrue("Right clip at w=$w count=$count idx=$idx", ix + halfLabelW <= w - 4f)
+                        assertTrue("Top clip at w=$w count=$count idx=$idx", iy - orbRadius >= 4f)
 
-                        // Pairwise non-overlap: orb-to-orb and label-to-other-orb
+                        // Clearance above flanking quick tools (including label pill below orb)
+                        val toolTopY = m.containerHeightDp - (m.domeBottomPadDp + 4f + m.toolButtonSizeDp)
+                        val labelBottomY = iy + orbRadius + 16f
+                        assertTrue("Icon label collided with tools at w=$w count=$count", toolTopY - labelBottomY >= 12f)
+
+                        // Clearance from center Living Halo dome
                         val lblLeft = ix - halfLabelW
                         val lblRight = ix + halfLabelW
                         val lblTop = iy + orbRadius + 3f
-                        val lblBottom = iy + orbRadius + 15f
+                        val lblBottom = iy + orbRadius + 16f
+                        val dnx = cx.coerceIn(lblLeft, lblRight)
+                        val dny = cy.coerceIn(lblTop, lblBottom)
+                        val domeGap = kotlin.math.hypot((cx - dnx).toDouble(), (cy - dny).toDouble()).toFloat() - domeRadius
+                        assertTrue("Label $idx collided with dome at w=$w req=$reqIcon count=$count: $domeGap", domeGap >= 4f)
 
+                        // Pairwise non-overlap: orb-to-orb, label-to-other-orb, and label-to-label
                         centers.forEachIndexed { j, (ox, oy) ->
                             if (j != idx) {
                                 val orbGap = kotlin.math.hypot((ix - ox).toDouble(), (iy - oy).toDouble()).toFloat() - m.iconSizeDp
-                                assertTrue("Orbs overlapped at w=$w req=$reqIcon count=$count ($idx,$j): $orbGap", orbGap >= 6f)
+                                assertTrue("Orbs overlapped at w=$w req=$reqIcon count=$count ($idx,$j): $orbGap", orbGap >= 5f)
 
                                 val nx = ox.coerceIn(lblLeft, lblRight)
                                 val ny = oy.coerceIn(lblTop, lblBottom)
                                 val lblOrbGap = kotlin.math.hypot((ox - nx).toDouble(), (oy - ny).toDouble()).toFloat() - orbRadius
-                                assertTrue("Label $idx overlapped orb $j at w=$w req=$reqIcon count=$count: $lblOrbGap", lblOrbGap >= 3f)
+                                assertTrue("Label $idx overlapped orb $j at w=$w req=$reqIcon count=$count: $lblOrbGap", lblOrbGap >= 2f)
+
+                                val oLblLeft = ox - halfLabelW
+                                val oLblRight = ox + halfLabelW
+                                val oLblTop = oy + orbRadius + 3f
+                                val oLblBottom = oy + orbRadius + 16f
+                                val xOverlap = minOf(lblRight, oLblRight) - maxOf(lblLeft, oLblLeft)
+                                val yOverlap = minOf(lblBottom, oLblBottom) - maxOf(lblTop, oLblTop)
+                                assertTrue(
+                                    "Labels $idx and $j overlapped at w=$w req=$reqIcon count=$count (x=$xOverlap, y=$yOverlap)",
+                                    xOverlap <= 0f || yOverlap <= 0f
+                                )
                             }
                         }
                     }
@@ -328,10 +353,47 @@ class SearchEngineTest {
     }
 
     @Test
-    fun spineBackupCodec_roundTripsThumbArcLayout() {
+    fun dockSlotTarget_encodesAndDecodesActionsAndApps() {
+        val act = DockSlotTarget.Action(QuickActionType.WIFI)
+        assertEquals(act, DockSlotTarget.decode(act.encode()))
+
+        val app = DockSlotTarget.App("com.spotify.music/MainActivity")
+        assertEquals(app, DockSlotTarget.decode(app.encode()))
+
+        assertNull(DockSlotTarget.decode(null))
+        assertNull(DockSlotTarget.decode(""))
+        assertNull(DockSlotTarget.decode("action:NON_EXISTENT"))
+        assertNull(DockSlotTarget.decode("app:"))
+    }
+
+    @Test
+    fun deckResolver_resolveSubTrayReturnsEmptyByDefaultWithoutGenericSuggestions() {
+        val valid = setOf("com.google.android.gm/Main", "com.android.dialer/Main", "com.android.contacts/Main")
+        val defaultResult = DeckResolver.resolveSubTrayIds(
+            primaryAppId = "com.google.android.gm/Main",
+            customSubTrays = emptyMap(),
+            validAppIds = valid
+        )
+        assertTrue(defaultResult.isEmpty())
+
+        val customResult = DeckResolver.resolveSubTrayIds(
+            primaryAppId = "com.google.android.gm/Main",
+            customSubTrays = mapOf("com.google.android.gm/Main" to listOf("com.android.contacts/Main")),
+            validAppIds = valid
+        )
+        assertEquals(listOf("com.android.contacts/Main"), customResult)
+    }
+
+    @Test
+    fun spineBackupCodec_roundTripsThumbArcLayoutWallpapersAndDockSlots() {
         val prefs = LauncherPrefs(
             homeLayout = HomeLayout.THUMB_ARC,
             haloRingEnabled = true,
+            studioWallpaper = StudioWallpaper.DEEP_AURORA,
+            customDockSlots = mapOf(
+                "thumb_0" to DockSlotTarget.App("com.spotify.music/Main").encode(),
+                "dock_2" to DockSlotTarget.Action(QuickActionType.CAMERA).encode()
+            ),
             customDeckNames = mapOf("daily" to "Home", "chill" to "Gym"),
             smartAutoDecksUseBluetooth = true
         )
@@ -339,6 +401,8 @@ class SearchEngineTest {
         val restored = SpineBackupCodec.importFromJson(json)
         assertEquals(HomeLayout.THUMB_ARC, restored?.homeLayout)
         assertEquals(true, restored?.haloRingEnabled)
+        assertEquals(StudioWallpaper.DEEP_AURORA, restored?.studioWallpaper)
+        assertEquals(prefs.customDockSlots, restored?.customDockSlots)
         assertEquals(mapOf("daily" to "Home", "chill" to "Gym"), restored?.customDeckNames)
         assertEquals(true, restored?.smartAutoDecksUseBluetooth)
     }

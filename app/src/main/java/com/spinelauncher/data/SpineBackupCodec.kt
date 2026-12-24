@@ -38,11 +38,13 @@ object SpineBackupCodec {
         addStr("railSide", prefs.railSide.name)
         addStr("drawerMode", prefs.drawerMode.name)
         addBool("useSystemWallpaper", prefs.useSystemWallpaper)
+        addStr("studioWallpaper", prefs.studioWallpaper.name)
         addBool("hideStatusBar", prefs.hideStatusBar)
         addNum("activeDeckIndex", prefs.activeDeckIndex)
         addMapOfLists("customDecks", prefs.customDecks)
         addStrMap("customDeckNames", prefs.customDeckNames)
         addMapOfLists("customSubTrays", prefs.customSubTrays)
+        addStrMap("customDockSlots", prefs.customDockSlots)
         addStrList("pinnedAnchorIds", prefs.pinnedAnchorIds)
         addStrMap("appNicknames", prefs.appNicknames)
         addStrList("mindfulAppIds", prefs.mindfulAppIds.toList())
@@ -108,6 +110,7 @@ object SpineBackupCodec {
         val badgeStyle = str("notificationBadgeStyle")?.let { runCatching { NotificationBadgeStyle.valueOf(it) }.getOrNull() } ?: fallback.notificationBadgeStyle
         val rail = str("railSide")?.let { runCatching { RailSide.valueOf(it) }.getOrNull() } ?: fallback.railSide
         val drawer = str("drawerMode")?.let { runCatching { DrawerMode.valueOf(it) }.getOrNull() } ?: fallback.drawerMode
+        val studioWall = str("studioWallpaper")?.let { runCatching { StudioWallpaper.valueOf(it) }.getOrNull() } ?: fallback.studioWallpaper
         val shape = str("iconShapeStyle")?.let { runCatching { IconShapeStyle.valueOf(it) }.getOrNull() } ?: fallback.iconShapeStyle
         val color = str("iconColorStyle")?.let { runCatching { IconColorStyle.valueOf(it) }.getOrNull() } ?: fallback.iconColorStyle
         val render = str("iconRenderStyle")?.let { runCatching { IconRenderStyle.valueOf(it) }.getOrNull() } ?: fallback.iconRenderStyle
@@ -134,11 +137,13 @@ object SpineBackupCodec {
             railSide = rail,
             drawerMode = drawer,
             useSystemWallpaper = bool("useSystemWallpaper", fallback.useSystemWallpaper),
+            studioWallpaper = studioWall,
             hideStatusBar = bool("hideStatusBar", fallback.hideStatusBar),
             activeDeckIndex = intVal("activeDeckIndex", fallback.activeDeckIndex).coerceIn(0, 2),
             customDecks = mapOfLists("customDecks") ?: fallback.customDecks,
             customDeckNames = strMap("customDeckNames") ?: fallback.customDeckNames,
             customSubTrays = mapOfLists("customSubTrays") ?: fallback.customSubTrays,
+            customDockSlots = strMap("customDockSlots") ?: fallback.customDockSlots,
             pinnedAnchorIds = (strList("pinnedAnchorIds") ?: fallback.pinnedAnchorIds).take(2),
             appNicknames = strMap("appNicknames") ?: fallback.appNicknames,
             mindfulAppIds = (strList("mindfulAppIds") ?: fallback.mindfulAppIds.toList()).toSet(),

@@ -11,6 +11,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -74,9 +76,11 @@ import com.spinelauncher.data.NotificationBadgeStyle
 import com.spinelauncher.data.QuickActionType
 import com.spinelauncher.data.RailSide
 import com.spinelauncher.data.StudioMoodPreset
+import com.spinelauncher.data.StudioWallpaper
 import com.spinelauncher.data.TempUnit
 import com.spinelauncher.data.ThemeMode
 import com.spinelauncher.ui.theme.LocalSpinePalette
+import com.spinelauncher.ui.theme.SpineArchitecturalBackdrop
 import kotlin.math.roundToInt
 
 private enum class SettingsTab(val label: String) {
@@ -99,6 +103,8 @@ fun SpineSettingsSheet(
     onSetRailSide: (RailSide) -> Unit,
     onSetDrawerMode: (com.spinelauncher.data.DrawerMode) -> Unit,
     onSetUseSystemWallpaper: (Boolean) -> Unit,
+    onSetStudioWallpaper: (StudioWallpaper) -> Unit,
+    onOpenSystemWallpaperPicker: () -> Unit,
     onSetHideStatusBar: (Boolean) -> Unit,
     onSetCanvasMode: (CanvasMode) -> Unit,
     onSetCanvasWidgetHeightDp: (Float) -> Unit,
@@ -836,6 +842,99 @@ fun SpineSettingsSheet(
                                             ),
                                             selected = prefs.useSystemWallpaper,
                                             onSelect = onSetUseSystemWallpaper
+                                        )
+                                        if (!prefs.useSystemWallpaper) {
+                                            Spacer(modifier = Modifier.height(10.dp))
+                                            Text(
+                                                text = "SPINE STUDIO WALLPAPERS",
+                                                color = palette.inkFaint,
+                                                fontSize = 10.sp,
+                                                letterSpacing = 1.1.sp,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                            Spacer(modifier = Modifier.height(6.dp))
+                                            LazyRow(
+                                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                                contentPadding = PaddingValues(end = 4.dp),
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) {
+                                                items(StudioWallpaper.entries, key = { it.name }) { wp ->
+                                                    val isSelected = prefs.studioWallpaper == wp
+                                                    val cardShape = RoundedCornerShape(16.dp)
+                                                    Column(
+                                                        modifier = Modifier
+                                                            .width(104.dp)
+                                                            .clip(cardShape)
+                                                            .background(palette.glassSurface)
+                                                            .border(
+                                                                width = if (isSelected) 2.dp else 1.dp,
+                                                                color = if (isSelected) palette.ink else palette.glassBorder,
+                                                                shape = cardShape
+                                                            )
+                                                            .clickable { onSetStudioWallpaper(wp) }
+                                                    ) {
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .fillMaxWidth()
+                                                                .height(74.dp)
+                                                                .clip(RoundedCornerShape(topStart = 15.dp, topEnd = 15.dp))
+                                                        ) {
+                                                            SpineArchitecturalBackdrop(
+                                                                isLight = state.isLightMode,
+                                                                wallpaper = wp,
+                                                                modifier = Modifier.fillMaxSize()
+                                                            )
+                                                            if (isSelected) {
+                                                                Box(
+                                                                    modifier = Modifier
+                                                                        .align(Alignment.TopEnd)
+                                                                        .padding(6.dp)
+                                                                        .size(20.dp)
+                                                                        .clip(RoundedCornerShape(999.dp))
+                                                                        .background(palette.scrubberActiveBg),
+                                                                    contentAlignment = Alignment.Center
+                                                                ) {
+                                                                    Icon(
+                                                                        Icons.Outlined.Check,
+                                                                        contentDescription = "Selected",
+                                                                        tint = palette.scrubberActiveInk,
+                                                                        modifier = Modifier.size(13.dp)
+                                                                    )
+                                                                }
+                                                            }
+                                                        }
+                                                        Column(
+                                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+                                                        ) {
+                                                            Text(
+                                                                text = wp.title,
+                                                                color = palette.ink,
+                                                                fontSize = 11.sp,
+                                                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                                                maxLines = 1,
+                                                                overflow = TextOverflow.Ellipsis
+                                                            )
+                                                            Text(
+                                                                text = wp.subtitle,
+                                                                color = palette.inkMuted,
+                                                                fontSize = 9.5.sp,
+                                                                maxLines = 1,
+                                                                overflow = TextOverflow.Ellipsis
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        Spacer(modifier = Modifier.height(8.dp))
+                                        ActionPill(
+                                            label = if (prefs.useSystemWallpaper) {
+                                                "Change System Wallpaper →"
+                                            } else {
+                                                "Switch to System Wallpaper Picker →"
+                                            },
+                                            onClick = onOpenSystemWallpaperPicker,
+                                            modifier = Modifier.fillMaxWidth()
                                         )
                                         if (prefs.homeLayout == HomeLayout.SPINE_RAIL) {
                                             Spacer(modifier = Modifier.height(8.dp))

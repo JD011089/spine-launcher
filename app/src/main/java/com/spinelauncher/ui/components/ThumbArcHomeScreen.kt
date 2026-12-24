@@ -105,6 +105,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -118,6 +119,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.spinelauncher.LauncherUiState
 import com.spinelauncher.data.AppColorPalette
 import com.spinelauncher.data.AppEntry
+import com.spinelauncher.data.DockSlotTarget
 import com.spinelauncher.data.IconAsset
 import com.spinelauncher.data.IconColorStyle
 import com.spinelauncher.data.IconRenderStyle
@@ -128,22 +130,27 @@ import com.spinelauncher.data.QuickActionType
 import com.spinelauncher.data.ShortcutSearchResult
 import com.spinelauncher.data.SpineWidgetHostManager
 import com.spinelauncher.ui.theme.LocalSpinePalette
+import com.spinelauncher.ui.theme.adaptiveTextShadow
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.roundToInt
-import kotlin.math.sin
+import kotlin.math.sqrt
 
 private enum class ThumbDomeFace { T9_DIAL, MEDIA, TIMER, WEATHER }
 
 /**
  * Pure, unit-tested geometry solver for the Thumb Arc layout.
- * Guarantees symmetric arc angles, safe side margins, zero overlap with the center dome,
- * and generous vertical clearance above the flanking quick-tool buttons across all phone widths.
+ * Distributes all 1..6 app orbs with EQUAL horizontal spacing along a smooth dome-hugging arch,
+ * guaranteeing zero overlap between orbs, app labels, the Living Halo dome, and flanking tools
+ * across all phone widths.
  */
 object ThumbArcGeometry {
+    data class SlotOffset(val xDp: Float, val yDp: Float)
+
     data class Metrics(
         val domeDiameterDp: Float,
         val arcRadiusXDp: Float,
@@ -154,7 +161,8 @@ object ThumbArcGeometry {
         val toolSidePaddingDp: Float,
         val toolGapDp: Float,
         val domeBottomPadDp: Float,
-        val containerHeightDp: Float
+        val containerHeightDp: Float,
+        val slotOffsets: List<SlotOffset>
     ) {
         val arcRadiusDp: Float get() = arcRadiusXDp
     }
@@ -166,53 +174,82 @@ object ThumbArcGeometry {
         showLabels: Boolean = true
     ): Metrics {
         val count = itemCount.coerceIn(1, 6)
-        // Adaptively cap icon size on compact screens so 5-6 orbs + labels never collide
-        val maxIconForWidth = when {
-            count >= 6 && showLabels -> (screenWidthDp - 64f) / 5.75f
-            count == 5 && showLabels -> (screenWidthDp - 48f) / 5.25f
-            else -> 58f
-        }
-        val iconSize = requestedIconSizeDp.coerceAtMost(maxIconForWidth).coerceIn(44f, 58f)
-        val domeDiameter = (screenWidthDp * 0.325f).coerceIn(118f, 138f)
+        val sideMargin = 10f
+        val domeDiameter = (screenWidthDp * 0.32f).coerceIn(116f, 136f)
         val domeBottomPad = 14f
-        val sideSafeMargin = 12f
-        val labelWidth = iconSize + 10f
-
-        val angles = arcAnglesDegrees(count)
-        val maxAbsCos = angles.maxOfOrNull { kotlin.math.abs(cos(it * PI / 180.0)).toFloat() }
-            ?.coerceAtLeast(0.01f) ?: 0.9613f
-
-        val halfItemX = (if (showLabels) labelWidth else iconSize) / 2f
-        val maxRadiusForWidth = ((screenWidthDp / 2f) - halfItemX - sideSafeMargin) / maxAbsCos
-        val minRadiusForDome = (domeDiameter / 2f) + (iconSize / 2f) + 32f
-        val targetRadius = (screenWidthDp * 0.425f).coerceIn(minRadiusForDome, 170f)
-        val arcRadiusX = minOf(targetRadius, maxRadiusForWidth).coerceAtLeast(minRadiusForDome)
-        // Gently taller vertical arch creates clean vertical stepping between outer and inner labels
-        val yStretch = if (showLabels && count >= 5) 1.20f else 1.08f
-        val arcRadiusY = arcRadiusX * yStretch
-
         val toolSize = if (screenWidthDp >= 385f) 42f else 38f
-        val toolSidePad = if (screenWidthDp >= 385f) 18f else 14f
+        val toolSidePad = if (screenWidthDp >= 385f) 16f else 12f
         val toolGap = if (screenWidthDp >= 385f) 8f else 6f
 
-        val domeCenterFromBottom = domeBottomPad + domeDiameter / 2f
-        val containerHeight = domeCenterFromBottom + arcRadiusY + iconSize / 2f + 10f
+        // Guarantee equal horizontal columns with >= 4dp gap between adjacent label pills
+        val maxIconForWidth = if (count >= 2) {
+            val maxCol = (screenWidthDp - 2f * sideMargin - (count - 1) * 4f) / count
+            maxCol - 8f
+        } else {
+            58f
+        }
+        val iconSize = requestedIconSizeDp.coerceAtMost(maxIconForWidth).coerceIn(42f, 58f)
+        val labelWidth = iconSize + 8f
+
+        val spanHalf = ((screenWidthDp / 2f) - sideMargin - labelWidth / 2f).coerceAtLeast(1f)
+        val xs: List<Float> = if (count == 1) {
+            listOf(0f)
+        } else {
+            val widthFactor = when (count) {
+                2 -> 0.44f
+                3 -> 0.70f
+                4 -> 0.88f
+                else -> 1.0f
+            }
+            val effHalf = spanHalf * widthFactor
+            val step = (2f * effHalf) / (count - 1)
+            List(count) { i -> -effHalf + i * step }
+        }
+
+        val domeR = domeDiameter / 2f + 4f // includes Living Halo ring
+        val labelH = if (showLabels) 18f else 0f
+        val domeCyFromBot = domeBottomPad + domeDiameter / 2f
+        val toolTopFromBot = domeBottomPad + 4f + toolSize
+        val minOuterCyFromBot = toolTopFromBot + 22f + labelH + iconSize / 2f
+        val outerY = -(minOuterCyFromBot - domeCyFromBot)
+        val rawPeakY = -(domeR + 14f + labelH + iconSize / 2f)
+        val peakY = minOf(rawPeakY, outerY - 38f)
+
+        val slots = xs.map { x ->
+            val u = (abs(x) / spanHalf).coerceIn(0f, 1f)
+            val arch = cos(u * PI * 0.48).toFloat()
+            var y = outerY + (peakY - outerY) * arch
+
+            // Enforce dome radial clearance for orb + bottom label pill
+            if (abs(x) < domeR + labelWidth / 2f) {
+                val nearX = (abs(x) - labelWidth / 2f).coerceAtLeast(0f)
+                val clearedR = domeR + 10f
+                val domeYAtX = -sqrt((clearedR * clearedR - nearX * nearX).coerceAtLeast(0f))
+                val maxAllowedY = domeYAtX - iconSize / 2f - labelH
+                y = minOf(y, maxAllowedY)
+            }
+            SlotOffset(xDp = x, yDp = y)
+        }
+
+        val maxRise = slots.maxOfOrNull { -it.yDp } ?: (domeR + 40f)
+        val containerHeight = domeCyFromBot + maxRise + iconSize / 2f + 14f
 
         return Metrics(
             domeDiameterDp = domeDiameter,
-            arcRadiusXDp = arcRadiusX,
-            arcRadiusYDp = arcRadiusY,
+            arcRadiusXDp = spanHalf,
+            arcRadiusYDp = maxRise,
             iconSizeDp = iconSize,
             labelWidthDp = labelWidth,
             toolButtonSizeDp = toolSize,
             toolSidePaddingDp = toolSidePad,
             toolGapDp = toolGap,
             domeBottomPadDp = domeBottomPad,
-            containerHeightDp = containerHeight
+            containerHeightDp = containerHeight,
+            slotOffsets = slots
         )
     }
 
-    /** Returns symmetric angles in degrees (-90° = straight up) fanning over the bottom dome. */
+    /** Returns symmetric angles in degrees (-90° = straight up) for legacy callers. */
     fun arcAnglesDegrees(count: Int): List<Double> {
         if (count <= 0) return emptyList()
         if (count == 1) return listOf(-90.0)
@@ -230,12 +267,12 @@ object ThumbArcGeometry {
 
 /**
  * Spine 2.3 Signature Home Screen: Thumb Arc + Editorial Hero Clock.
- * - Upper zone: uppercase date header, dramatic ultra-light clock with accent colon,
+ * - Upper zone: legible frosted header stage with uppercase date, editorial clock with accent colon,
  *   and compact frosted glance pills (Weather, Next Event, Battery, Active Timer, Quick Note).
  * - Optional middle slot: clean open wallpaper by default, or hosts a pinned Android Widget if chosen.
- * - Lower thumb zone: minimal underlined deck tabs, half-arc fan of tinted translucent
- *   circular (or squircle) app orbs with unclipped notification badges, a Living Halo
- *   glass T9 Dial dome (with 4 flippable faces), and flanking circular quick-tool buttons.
+ * - Lower thumb zone: frosted deck pill bar, equally-spaced arch of tinted translucent app orbs
+ *   with crisp legible label pills, a Living Halo glass T9 Dial dome (4 flippable faces),
+ *   and unified long-press-customizable flanking quick-tool buttons.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -253,6 +290,8 @@ fun ThumbArcHomeScreen(
     onMediaSkipNext: () -> Unit,
     onMediaSkipPrev: () -> Unit,
     onExecuteQuickAction: (QuickActionType) -> Unit,
+    onExecuteDockSlot: (DockSlotTarget) -> Unit,
+    onCustomizeDockSlot: (String) -> Unit,
     onResetTimer: () -> Unit,
     onToggleSubTray: (AppEntry) -> Unit,
     onCloseSubTray: () -> Unit,
@@ -456,12 +495,33 @@ fun ThumbArcHomeScreen(
             Column(
                 modifier = Modifier.fillMaxSize()
             ) {
-                // 1. Upper Hero Zone: Date Header + Giant Editorial Clock + Frosted Glance Pills
+                // 1. Upper Hero Zone: Legible Frosted Stage with Date + Editorial Clock + Glance Pills
+                val heroStageShape = RoundedCornerShape(26.dp)
+                val useFrostedHeroStage = prefs.useSystemWallpaper || state.isLightMode
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 24.dp, end = 24.dp, top = 12.dp)
+                        .padding(start = 16.dp, end = 16.dp, top = 10.dp)
+                        .then(
+                            if (useFrostedHeroStage) {
+                                Modifier
+                                    .clip(heroStageShape)
+                                    .background(
+                                        palette.glassCard.copy(
+                                            alpha = if (state.isLightMode) (0.58f + 0.24f * prefs.glassStrength).coerceIn(0.58f, 0.84f)
+                                            else (0.30f + 0.26f * prefs.glassStrength).coerceIn(0.30f, 0.58f)
+                                        )
+                                    )
+                                    .border(0.85.dp, palette.glassBorder, heroStageShape)
+                                    .padding(horizontal = 16.dp, vertical = 14.dp)
+                            } else {
+                                Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            }
+                        )
                 ) {
+                    val headerTextShadow = remember(state.isLightMode) { adaptiveTextShadow(state.isLightMode, strong = false) }
+                    val clockTextShadow = remember(state.isLightMode) { adaptiveTextShadow(state.isLightMode, strong = true) }
+
                     // Top Row: THU · DEC 24 + Frosted Utility Pills (G / Alerts / Settings)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -473,10 +533,11 @@ fun ThumbArcHomeScreen(
                         }
                         Text(
                             text = formattedDate,
-                            color = palette.inkMuted,
+                            color = palette.ink,
                             fontSize = 12.sp,
                             letterSpacing = 2.sp,
                             fontWeight = FontWeight.SemiBold,
+                            style = TextStyle(shadow = headerTextShadow),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier
@@ -560,15 +621,21 @@ fun ThumbArcHomeScreen(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
 
-                    // Oversized Ultra-Light Editorial Clock with Living Halo Accent Colon
+                    // Oversized Editorial Clock with Living Halo Accent Colon & High-Contrast Shadow
                     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                        val baseSp = (prefs.clockSizeSp * 1.56f).coerceIn(72f, 114f)
+                        val baseSp = (prefs.clockSizeSp * 1.48f).coerceIn(68f, 108f)
                         val isWideTime = state.clockBattery.timeText.length >= 5
-                        val heroClockSp = if (isWideTime && maxWidth < 365.dp) baseSp * 0.88f else baseSp
+                        val heroClockSp = if (isWideTime && maxWidth < 340.dp) baseSp * 0.88f else baseSp
 
-                        val clockAnnotated = remember(state.clockBattery.timeText, palette.ink, animatedHaloColor) {
+                        val colonColor = if (state.isLightMode) {
+                            Color(0xFF0284C7) // Deeper sky accent for crisp Light mode contrast
+                        } else {
+                            animatedHaloColor
+                        }
+
+                        val clockAnnotated = remember(state.clockBattery.timeText, palette.ink, colonColor) {
                             buildAnnotatedString {
                                 val raw = state.clockBattery.timeText
                                 val colonIdx = raw.indexOf(':')
@@ -576,7 +643,7 @@ fun ThumbArcHomeScreen(
                                     withStyle(SpanStyle(color = palette.ink)) {
                                         append(raw.substring(0, colonIdx))
                                     }
-                                    withStyle(SpanStyle(color = animatedHaloColor)) {
+                                    withStyle(SpanStyle(color = colonColor)) {
                                         append(":")
                                     }
                                     withStyle(SpanStyle(color = palette.ink)) {
@@ -593,9 +660,10 @@ fun ThumbArcHomeScreen(
                         Text(
                             text = clockAnnotated,
                             fontSize = heroClockSp.sp,
-                            fontWeight = FontWeight.ExtraLight,
-                            letterSpacing = (-4.5).sp,
+                            fontWeight = if (state.isLightMode) FontWeight.Light else FontWeight.ExtraLight,
+                            letterSpacing = (-4).sp,
                             lineHeight = (heroClockSp * 0.96f).sp,
+                            style = TextStyle(shadow = clockTextShadow),
                             maxLines = 1,
                             softWrap = false,
                             modifier = Modifier.clickable {
@@ -605,7 +673,7 @@ fun ThumbArcHomeScreen(
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
 
                     // Frosted Glance Pills Row (Weather · Next Event · Battery · Active Timer)
                     Row(
@@ -645,8 +713,8 @@ fun ThumbArcHomeScreen(
 
                         val batteryIcon = if (state.clockBattery.isCharging) Icons.Outlined.Bolt else Icons.Outlined.BatteryStd
                         val batteryTint = when {
-                            state.clockBattery.isCharging -> Color(0xFF34D399)
-                            state.clockBattery.batteryPercent <= 20 -> Color(0xFFFBBF24)
+                            state.clockBattery.isCharging -> Color(0xFF10B981)
+                            state.clockBattery.batteryPercent <= 20 -> Color(0xFFD97706)
                             else -> palette.ink
                         }
                         ThumbGlancePill(
@@ -666,7 +734,7 @@ fun ThumbArcHomeScreen(
                             ThumbGlancePill(
                                 icon = Icons.Outlined.Timer,
                                 text = String.format(Locale.US, "%d:%02d", m, s),
-                                iconTint = Color(0xFFFB923C),
+                                iconTint = Color(0xFFEA580C),
                                 brush = glassPillBrush,
                                 onClick = {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -723,34 +791,31 @@ fun ThumbArcHomeScreen(
                     }
                 }
 
-                // 2. Editorial Underlined Deck Tabs right above the Thumb Arc
+                // 2. Crisp Legible Frosted Deck Tabs right above the Thumb Arc (matches Orbit Dial readability!)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 24.dp),
+                        .padding(horizontal = 20.dp),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    val dockPillShape = RoundedCornerShape(999.dp)
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(24.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .clip(dockPillShape)
+                            .background(palette.glassCard.copy(alpha = if (state.isLightMode) 0.86f else 0.62f))
+                            .border(0.85.dp, palette.glassBorder, dockPillShape)
+                            .padding(horizontal = 6.dp, vertical = 5.dp)
                     ) {
                         state.decks.forEachIndexed { idx, deck ->
                             val isSelected = idx == state.activeDeckIndex
-                            val barWidth by animateDpAsState(
-                                targetValue = if (isSelected) 28.dp else 0.dp,
-                                animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-                                label = "deckUnderlineWidth"
-                            )
-                            val textColor by animateColorAsState(
-                                targetValue = if (isSelected) palette.ink else palette.inkFaint,
-                                animationSpec = tween(200),
-                                label = "deckTabColor"
-                            )
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
+                            val tabShape = RoundedCornerShape(999.dp)
+                            Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
+                                    .clip(tabShape)
+                                    .background(if (isSelected) palette.scrubberActiveBg else Color.Transparent)
                                     .combinedClickable(
                                         onClick = {
                                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -761,47 +826,37 @@ fun ThumbArcHomeScreen(
                                             onEditDeckDirect(idx)
                                         }
                                     )
-                                    .padding(horizontal = 4.dp, vertical = 4.dp)
+                                    .padding(horizontal = 14.dp, vertical = 5.dp)
                             ) {
                                 Text(
                                     text = deck.name,
-                                    color = textColor,
-                                    fontSize = 13.5.sp,
+                                    color = if (isSelected) palette.scrubberActiveInk else palette.ink,
+                                    fontSize = 12.sp,
                                     fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
-                                )
-                                Spacer(modifier = Modifier.height(5.dp))
-                                Box(
-                                    modifier = Modifier
-                                        .width(barWidth)
-                                        .height(2.dp)
-                                        .clip(CircleShape)
-                                        .background(animatedHaloColor)
                                 )
                             }
                         }
-                    }
 
-                    Spacer(modifier = Modifier.width(12.dp))
-
-                    // Subtle 1-tap Customize Deck button (long-pressing any deck name also works)
-                    Box(
-                        modifier = Modifier
-                            .size(26.dp)
-                            .clip(CircleShape)
-                            .background(glassPillBrush)
-                            .border(0.75.dp, palette.glassBorder, CircleShape)
-                            .clickable {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onEditDeckDirect(state.activeDeckIndex)
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Edit,
-                            contentDescription = "Customize Deck Apps",
-                            tint = palette.inkMuted,
-                            modifier = Modifier.size(12.dp)
-                        )
+                        // Subtle 1-tap Customize Deck button (long-pressing any deck pill also works)
+                        Box(
+                            modifier = Modifier
+                                .size(26.dp)
+                                .clip(CircleShape)
+                                .background(palette.glassSurface)
+                                .border(0.75.dp, palette.glassBorder, CircleShape)
+                                .clickable {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onEditDeckDirect(state.activeDeckIndex)
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Edit,
+                                contentDescription = "Customize Deck Apps",
+                                tint = palette.ink,
+                                modifier = Modifier.size(12.dp)
+                            )
+                        }
                     }
                 }
 
@@ -933,7 +988,7 @@ fun ThumbArcHomeScreen(
                             }
                         }
 
-                        // Layer B: Animated Half-Arc of Translucent Tinted Circular App Orbs
+                        // Layer B: Equally-Spaced Arch of Translucent Tinted Circular App Orbs
                         AnimatedContent(
                             targetState = state.activeDeckIndex to arcApps,
                             transitionSpec = {
@@ -945,10 +1000,24 @@ fun ThumbArcHomeScreen(
                             label = "thumbArcApps",
                             modifier = Modifier.fillMaxSize()
                         ) { (_, apps) ->
+                            val labelShadow = remember(state.isLightMode) { adaptiveTextShadow(state.isLightMode, strong = false) }
+                            val labelPillShape = RoundedCornerShape(999.dp)
+                            val labelPillBg = if (state.isLightMode) {
+                                palette.glassCard.copy(alpha = 0.88f)
+                            } else {
+                                Color(0xFF0A120E).copy(alpha = 0.62f)
+                            }
+                            val slotOffsets = remember(containerW, prefs.iconSizeDp, apps.size, prefs.showAppLabels) {
+                                ThumbArcGeometry.computeMetrics(
+                                    screenWidthDp = containerW.value,
+                                    requestedIconSizeDp = prefs.iconSizeDp,
+                                    itemCount = apps.size,
+                                    showLabels = prefs.showAppLabels
+                                ).slotOffsets
+                            }
                             Box(modifier = Modifier.fillMaxSize()) {
-                                val angles = ThumbArcGeometry.arcAnglesDegrees(apps.size)
                                 apps.forEachIndexed { idx, app ->
-                                    val angleRad = angles[idx] * PI / 180.0
+                                    val slot = slotOffsets.getOrNull(idx) ?: return@forEachIndexed
                                     val unreadCount = state.unreadCountsByPackage[app.packageName] ?: 0
                                     val isFocused = state.expandedSubTrayAppId == app.id
                                     val isDimmed = state.expandedSubTrayAppId != null && !isFocused
@@ -957,10 +1026,8 @@ fun ThumbArcHomeScreen(
                                         horizontalAlignment = Alignment.CenterHorizontally,
                                         modifier = Modifier
                                             .offset {
-                                                val rxPx = arcRadiusX.toPx()
-                                                val ryPx = arcRadiusY.toPx()
-                                                val centerX = cxDp.toPx() + cos(angleRad) * rxPx
-                                                val centerY = cyDp.toPx() + sin(angleRad) * ryPx
+                                                val centerX = cxDp.toPx() + slot.xDp.dp.toPx()
+                                                val centerY = cyDp.toPx() + slot.yDp.dp.toPx()
                                                 IntOffset(
                                                     x = (centerX - colWidth.toPx() / 2f).roundToInt(),
                                                     y = (centerY - iconSize.toPx() / 2f).roundToInt()
@@ -986,17 +1053,30 @@ fun ThumbArcHomeScreen(
                                         )
                                         if (prefs.showAppLabels) {
                                             Spacer(modifier = Modifier.height(3.dp))
-                                            Text(
-                                                text = app.label,
-                                                color = if (isDimmed) palette.inkFaint else palette.ink,
-                                                fontSize = 10.sp,
-                                                lineHeight = 12.sp,
-                                                fontWeight = FontWeight.Medium,
-                                                textAlign = TextAlign.Center,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                                modifier = Modifier.fillMaxWidth()
-                                            )
+                                            Box(
+                                                contentAlignment = Alignment.Center,
+                                                modifier = Modifier
+                                                    .clip(labelPillShape)
+                                                    .background(labelPillBg)
+                                                    .border(
+                                                        width = 0.6.dp,
+                                                        color = palette.glassBorder.copy(alpha = if (state.isLightMode) 0.85f else 0.35f),
+                                                        shape = labelPillShape
+                                                    )
+                                                    .padding(horizontal = 5.dp, vertical = 1.dp)
+                                            ) {
+                                                Text(
+                                                    text = app.label,
+                                                    color = if (isDimmed) palette.inkFaint else palette.ink,
+                                                    fontSize = 9.5.sp,
+                                                    lineHeight = 11.5.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    style = TextStyle(shadow = labelShadow),
+                                                    textAlign = TextAlign.Center,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -1332,8 +1412,8 @@ fun ThumbArcHomeScreen(
                             }
                         }
 
-                        // Layer D: Flanking Circular Quick Tool Buttons (Left Pair & Right Pair)
-                        val visibleTools = remember(prefs.enabledQuickActions) {
+                        // Layer D: Unified Customizable Flanking Quick Dock (Left Pair & Right Pair — long-press any to customize!)
+                        val defaultThumbActions = remember(prefs.enabledQuickActions) {
                             if (prefs.enabledQuickActions.size <= 4) {
                                 prefs.enabledQuickActions
                             } else {
@@ -1347,58 +1427,65 @@ fun ThumbArcHomeScreen(
                                 (preferred + extras).take(4)
                             }
                         }
-                        if (visibleTools.isNotEmpty()) {
-                            val splitAt = (visibleTools.size + 1) / 2
-                            val leftTools = visibleTools.take(splitAt)
-                            val rightTools = visibleTools.drop(splitAt)
+                        val appsById = remember(state.allApps) { state.allApps.associateBy { it.id } }
+                        val dockSlots = remember(defaultThumbActions, prefs.customDockSlots) {
+                            defaultThumbActions.mapIndexed { idx, defaultAction ->
+                                val key = "thumb_$idx"
+                                val target = DockSlotTarget.decode(prefs.customDockSlots[key])
+                                    ?: DockSlotTarget.Action(defaultAction)
+                                key to target
+                            }
+                        }
+                        if (dockSlots.isNotEmpty()) {
+                            val splitAt = (dockSlots.size + 1) / 2
+                            val leftSlots = dockSlots.take(splitAt)
+                            val rightSlots = dockSlots.drop(splitAt)
                             val toolSize = metrics.toolButtonSizeDp.dp
                             val toolBottomPad = metrics.domeBottomPadDp.dp + 4.dp
 
-                            if (leftTools.isNotEmpty()) {
+                            if (leftSlots.isNotEmpty()) {
                                 Row(
                                     horizontalArrangement = Arrangement.spacedBy(metrics.toolGapDp.dp),
                                     modifier = Modifier
                                         .align(Alignment.BottomStart)
                                         .padding(start = metrics.toolSidePaddingDp.dp, bottom = toolBottomPad)
                                 ) {
-                                    leftTools.forEach { action ->
+                                    leftSlots.forEach { (slotKey, target) ->
                                         ThumbQuickToolCircle(
-                                            action = action,
+                                            target = target,
+                                            resolvedApp = (target as? DockSlotTarget.App)?.let { appsById[it.appId] },
+                                            iconCache = iconCache,
+                                            state = state,
                                             size = toolSize,
-                                            isAccentDefault = false,
-                                            isTorchOn = state.isTorchOn,
-                                            isTimerRunning = state.isTimerRunning,
-                                            hasSavedNote = prefs.quickNote.isNotBlank(),
                                             glassBrush = glassPillBrush,
                                             accentBg = sageAccentBg,
                                             accentFg = sageAccentFg,
-                                            onExecute = onExecuteQuickAction,
-                                            onResetTimer = onResetTimer
+                                            onExecute = { onExecuteDockSlot(target) },
+                                            onCustomize = { onCustomizeDockSlot(slotKey) }
                                         )
                                     }
                                 }
                             }
 
-                            if (rightTools.isNotEmpty()) {
+                            if (rightSlots.isNotEmpty()) {
                                 Row(
                                     horizontalArrangement = Arrangement.spacedBy(metrics.toolGapDp.dp),
                                     modifier = Modifier
                                         .align(Alignment.BottomEnd)
                                         .padding(end = metrics.toolSidePaddingDp.dp, bottom = toolBottomPad)
                                 ) {
-                                    rightTools.forEach { action ->
+                                    rightSlots.forEach { (slotKey, target) ->
                                         ThumbQuickToolCircle(
-                                            action = action,
+                                            target = target,
+                                            resolvedApp = (target as? DockSlotTarget.App)?.let { appsById[it.appId] },
+                                            iconCache = iconCache,
+                                            state = state,
                                             size = toolSize,
-                                            isAccentDefault = action == QuickActionType.WIFI || action == QuickActionType.BLUETOOTH,
-                                            isTorchOn = state.isTorchOn,
-                                            isTimerRunning = state.isTimerRunning,
-                                            hasSavedNote = prefs.quickNote.isNotBlank(),
                                             glassBrush = glassPillBrush,
                                             accentBg = sageAccentBg,
                                             accentFg = sageAccentFg,
-                                            onExecute = onExecuteQuickAction,
-                                            onResetTimer = onResetTimer
+                                            onExecute = { onExecuteDockSlot(target) },
+                                            onCustomize = { onCustomizeDockSlot(slotKey) }
                                         )
                                     }
                                 }
@@ -1481,21 +1568,21 @@ private fun ThumbArcVignette(
     strength: Float
 ) {
     val tint = if (isLight) Color(0xFFF6F5F0) else Color(0xFF060B08)
-    val topAlpha = (0.14f + 0.22f * strength).coerceIn(0.14f, 0.36f)
-    val bottomAlpha = (0.18f + 0.24f * strength).coerceIn(0.18f, 0.42f)
+    val topAlpha = (if (isLight) 0.34f + 0.28f * strength else 0.16f + 0.24f * strength).coerceIn(0.16f, 0.62f)
+    val bottomAlpha = (if (isLight) 0.36f + 0.28f * strength else 0.20f + 0.26f * strength).coerceIn(0.20f, 0.66f)
 
     Canvas(modifier = Modifier.fillMaxSize()) {
         drawRect(
             brush = Brush.verticalGradient(
                 colors = listOf(tint.copy(alpha = topAlpha), Color.Transparent),
                 startY = 0f,
-                endY = size.height * 0.36f
+                endY = size.height * 0.40f
             )
         )
         drawRect(
             brush = Brush.verticalGradient(
                 colors = listOf(Color.Transparent, tint.copy(alpha = bottomAlpha)),
-                startY = size.height * 0.56f,
+                startY = size.height * 0.52f,
                 endY = size.height
             )
         )
@@ -1778,20 +1865,45 @@ internal fun ThumbArcOrbIcon(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ThumbQuickToolCircle(
-    action: QuickActionType,
+    target: DockSlotTarget,
+    resolvedApp: AppEntry?,
+    iconCache: MonochromeIconCache,
+    state: LauncherUiState,
     size: Dp,
-    isAccentDefault: Boolean,
-    isTorchOn: Boolean,
-    isTimerRunning: Boolean,
-    hasSavedNote: Boolean,
     glassBrush: Brush,
     accentBg: Color,
     accentFg: Color,
-    onExecute: (QuickActionType) -> Unit,
-    onResetTimer: () -> Unit
+    onExecute: () -> Unit,
+    onCustomize: () -> Unit
 ) {
     val palette = LocalSpinePalette.current
     val haptic = LocalHapticFeedback.current
+    val prefs = state.prefs
+
+    if (target is DockSlotTarget.App && resolvedApp != null) {
+        ThumbArcOrbIcon(
+            app = resolvedApp,
+            iconCache = iconCache,
+            size = size,
+            shapeStyle = IconShapeStyle.SCULPTED_LEAF, // always clean circle matching flanking dock
+            colorStyle = prefs.iconColorStyle,
+            renderStyle = prefs.iconRenderStyle,
+            iconPackPackage = prefs.iconPackPackage,
+            useBespokeVectors = prefs.useBespokeVectors,
+            unreadCount = state.unreadCountsByPackage[resolvedApp.packageName] ?: 0,
+            badgeStyle = prefs.notificationBadgeStyle,
+            isFocused = false,
+            isDimmed = false,
+            onClick = onExecute,
+            onLongClick = onCustomize
+        )
+        return
+    }
+
+    val action = (target as? DockSlotTarget.Action)?.action ?: QuickActionType.TIMER
+    val isTorchOn = state.isTorchOn
+    val isTimerRunning = state.isTimerRunning
+    val hasSavedNote = prefs.quickNote.isNotBlank()
 
     val icon: ImageVector = when (action) {
         QuickActionType.NOTE -> Icons.Outlined.Edit
@@ -1811,17 +1923,16 @@ private fun ThumbQuickToolCircle(
         else -> false
     }
 
-    val useAccent = isLiveActive || isAccentDefault
     val bgColor = when {
         action == QuickActionType.TIMER && isTimerRunning -> Color(0xFFFB923C)
         action == QuickActionType.TORCH && isTorchOn -> palette.scrubberActiveBg
-        useAccent -> accentBg
+        isLiveActive -> accentBg
         else -> Color.Transparent
     }
     val fgColor = when {
         action == QuickActionType.TIMER && isTimerRunning -> Color(0xFF1A0F05)
         action == QuickActionType.TORCH && isTorchOn -> palette.scrubberActiveInk
-        useAccent -> accentFg
+        isLiveActive -> accentFg
         else -> palette.ink
     }
 
@@ -1831,7 +1942,7 @@ private fun ThumbQuickToolCircle(
             .size(size)
             .clip(CircleShape)
             .then(
-                if (useAccent) {
+                if (isLiveActive) {
                     Modifier.background(bgColor)
                 } else {
                     Modifier
@@ -1842,13 +1953,11 @@ private fun ThumbQuickToolCircle(
             .combinedClickable(
                 onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    onExecute(action)
+                    onExecute()
                 },
                 onLongClick = {
-                    if (action == QuickActionType.TIMER) {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onResetTimer()
-                    }
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onCustomize()
                 }
             )
     ) {
@@ -1856,7 +1965,7 @@ private fun ThumbQuickToolCircle(
             imageVector = icon,
             contentDescription = action.label,
             tint = fgColor,
-            modifier = Modifier.size(17.dp)
+            modifier = Modifier.size(18.dp)
         )
     }
 }
@@ -1903,7 +2012,7 @@ private fun ThumbSubTrayCard(
             )
             Icon(
                 imageVector = Icons.Outlined.Edit,
-                contentDescription = "Customize Sub-Tray",
+                contentDescription = "Pin Sub-Apps",
                 tint = palette.inkMuted,
                 modifier = Modifier.size(16.dp).clickable(onClick = onCustomizeSubTray)
             )
@@ -1916,63 +2025,85 @@ private fun ThumbSubTrayCard(
             )
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceEvenly
-        ) {
-            subApps.forEach { subApp ->
-                val subUnread = state.unreadCountsByPackage[subApp.packageName] ?: 0
-                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(68.dp)) {
-                    ThumbArcOrbIcon(
-                        app = subApp,
-                        iconCache = iconCache,
-                        size = 46.dp,
-                        colorStyle = prefs.iconColorStyle,
-                        renderStyle = prefs.iconRenderStyle,
-                        iconPackPackage = prefs.iconPackPackage,
-                        useBespokeVectors = prefs.useBespokeVectors,
-                        unreadCount = subUnread,
-                        badgeStyle = prefs.notificationBadgeStyle,
-                        isFocused = false,
-                        isDimmed = false,
-                        onClick = { onLaunchApp(subApp) },
-                        onLongClick = {}
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = subApp.label,
-                        color = palette.inkMuted,
-                        fontSize = 10.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        textAlign = TextAlign.Center
-                    )
+        // Only show user-pinned sub-apps when explicitly configured (no generic suggested apps)
+        if (subApps.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly
+            ) {
+                subApps.forEach { subApp ->
+                    val subUnread = state.unreadCountsByPackage[subApp.packageName] ?: 0
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(68.dp)) {
+                        ThumbArcOrbIcon(
+                            app = subApp,
+                            iconCache = iconCache,
+                            size = 46.dp,
+                            colorStyle = prefs.iconColorStyle,
+                            renderStyle = prefs.iconRenderStyle,
+                            iconPackPackage = prefs.iconPackPackage,
+                            useBespokeVectors = prefs.useBespokeVectors,
+                            unreadCount = subUnread,
+                            badgeStyle = prefs.notificationBadgeStyle,
+                            isFocused = false,
+                            isDimmed = false,
+                            onClick = { onLaunchApp(subApp) },
+                            onLongClick = {}
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = subApp.label,
+                            color = palette.inkMuted,
+                            fontSize = 10.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center
+                        )
+                    }
                 }
             }
         }
 
+        // Direct App-Specific Android Shortcuts
         if (shortcuts.isNotEmpty()) {
             Spacer(modifier = Modifier.height(10.dp))
-            HorizontalDivider(thickness = 0.75.dp, color = palette.divider)
-            Spacer(modifier = Modifier.height(8.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                shortcuts.take(3).forEach { sc ->
+            if (subApps.isNotEmpty()) {
+                HorizontalDivider(thickness = 0.75.dp, color = palette.divider)
+                Spacer(modifier = Modifier.height(8.dp))
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                shortcuts.take(5).forEach { sc ->
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(RoundedCornerShape(12.dp))
                             .background(palette.glassSurface)
+                            .border(0.75.dp, palette.glassBorder, RoundedCornerShape(12.dp))
                             .clickable { onLaunchShortcut(sc) }
-                            .padding(horizontal = 10.dp, vertical = 7.dp)
+                            .padding(horizontal = 12.dp, vertical = 9.dp)
                     ) {
-                        Icon(Icons.Outlined.Bolt, null, tint = palette.inkMuted, modifier = Modifier.size(13.dp))
-                        Spacer(modifier = Modifier.width(7.dp))
-                        Text(sc.label, color = palette.ink, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Icon(Icons.Outlined.Bolt, null, tint = palette.inkMuted, modifier = Modifier.size(14.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(sc.label, color = palette.ink, fontSize = 12.5.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
+            }
+        } else if (subApps.isEmpty() && notification == null) {
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(palette.glassSurface)
+                    .border(0.75.dp, palette.glassBorder, RoundedCornerShape(12.dp))
+                    .clickable { onLaunchApp(primaryApp) }
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
+            ) {
+                Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, tint = palette.inkMuted, modifier = Modifier.size(15.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Open ${primaryApp.label}", color = palette.ink, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
             }
         }
 

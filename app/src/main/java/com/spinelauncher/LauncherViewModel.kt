@@ -25,6 +25,7 @@ import com.spinelauncher.data.ClockBatteryState
 import com.spinelauncher.data.ContactSearchResult
 import com.spinelauncher.data.DeckConfig
 import com.spinelauncher.data.DeckResolver
+import com.spinelauncher.data.DockSlotTarget
 import com.spinelauncher.data.FocusTask
 import com.spinelauncher.data.GlanceRepository
 import com.spinelauncher.data.IconColorStyle
@@ -45,6 +46,7 @@ import com.spinelauncher.data.SmartDeckController
 import com.spinelauncher.data.SpineBackupCodec
 import com.spinelauncher.data.SpineWidgetHostManager
 import com.spinelauncher.data.StudioMoodPreset
+import com.spinelauncher.data.StudioWallpaper
 import com.spinelauncher.data.TempUnit
 import com.spinelauncher.data.ThemeMode
 import com.spinelauncher.data.TorchController
@@ -117,6 +119,7 @@ data class LauncherUiState(
     val editingDeckIndex: Int? = null,
     val renamingDeckId: String? = null,
     val editingSubTrayAppId: String? = null,
+    val editingDockSlotKey: String? = null,
     val renamingAppId: String? = null,
     val managingAnchors: Boolean = false,
     val managingMindfulApps: Boolean = false,
@@ -133,6 +136,7 @@ private data class InteractionState(
     val editingDeckIndex: Int? = null,
     val renamingDeckId: String? = null,
     val editingSubTrayAppId: String? = null,
+    val editingDockSlotKey: String? = null,
     val renamingAppId: String? = null,
     val managingAnchors: Boolean = false,
     val managingMindfulApps: Boolean = false,
@@ -401,6 +405,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             editingDeckIndex = ui.editingDeckIndex,
             renamingDeckId = ui.renamingDeckId,
             editingSubTrayAppId = ui.editingSubTrayAppId,
+            editingDockSlotKey = ui.editingDockSlotKey,
             renamingAppId = ui.renamingAppId,
             managingAnchors = ui.managingAnchors,
             managingMindfulApps = ui.managingMindfulApps,
@@ -961,6 +966,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             editingDeckIndex = if (!open) null else interaction.value.editingDeckIndex,
             renamingDeckId = if (!open) null else interaction.value.renamingDeckId,
             editingSubTrayAppId = if (!open) null else interaction.value.editingSubTrayAppId,
+            editingDockSlotKey = if (!open) null else interaction.value.editingDockSlotKey,
             renamingAppId = if (!open) null else interaction.value.renamingAppId,
             managingAnchors = if (!open) false else interaction.value.managingAnchors,
             managingMindfulApps = if (!open) false else interaction.value.managingMindfulApps,
@@ -974,10 +980,63 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun openDockSlotCustomizer(slotKey: String) {
+        interaction.value = interaction.value.copy(
+            expandedSubTrayAppId = null,
+            editingDockSlotKey = slotKey
+        )
+    }
+
+    fun setEditingDockSlot(slotKey: String?) {
+        interaction.value = interaction.value.copy(editingDockSlotKey = slotKey)
+    }
+
+    fun setCustomDockSlot(slotKey: String, target: DockSlotTarget?) {
+        interaction.value = interaction.value.copy(editingDockSlotKey = null)
+        viewModelScope.launch {
+            prefsRepo.setCustomDockSlot(slotKey, target)
+            showStatusToast(if (target == null) "Shortcut reset to default" else "Shortcut updated ✓")
+        }
+    }
+
+    fun executeDockSlot(target: DockSlotTarget) {
+        when (target) {
+            is DockSlotTarget.Action -> executeQuickAction(target.action)
+            is DockSlotTarget.App -> {
+                val app = uiState.value.allApps.firstOrNull { it.id == target.appId }
+                if (app != null) {
+                    launchApp(app)
+                } else {
+                    showStatusToast("App no longer installed — long-press to change")
+                }
+            }
+        }
+    }
+
+    fun setStudioWallpaper(wallpaper: StudioWallpaper) {
+        viewModelScope.launch {
+            prefsRepo.setStudioWallpaper(wallpaper)
+            showStatusToast("Wallpaper: ${wallpaper.title}")
+        }
+    }
+
+    fun openSystemWallpaperPicker() {
+        val ctx = getApplication<Application>()
+        viewModelScope.launch { prefsRepo.setUseSystemWallpaper(true) }
+        val picker = Intent.createChooser(
+            Intent(Intent.ACTION_SET_WALLPAPER),
+            "Choose System Wallpaper"
+        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { ctx.startActivity(picker) }.onFailure {
+            showStatusToast("Wallpaper picker unavailable")
+        }
+    }
+
     fun setEditingDeck(deckIndex: Int?) {
         interaction.value = interaction.value.copy(
             editingDeckIndex = deckIndex,
             editingSubTrayAppId = null,
+            editingDockSlotKey = null,
             managingAnchors = false,
             managingMindfulApps = false,
             managingHiddenApps = false
