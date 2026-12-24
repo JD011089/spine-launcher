@@ -96,7 +96,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -144,9 +146,9 @@ private enum class ThumbDomeFace { T9_DIAL, MEDIA, TIMER, WEATHER }
 
 /**
  * Pure, unit-tested geometry solver for the Thumb Arc layout.
- * Distributes all 1..6 app orbs with EQUAL horizontal spacing along a smooth dome-hugging arch,
- * guaranteeing zero overlap between orbs, app labels, the Living Halo dome, and flanking tools
- * across all phone widths.
+ * Distributes all 1..6 app orbs with EQUAL horizontal spacing along a smooth dome-hugging arch
+ * above the sculpted frosted bottom dock cradle and labeled quick-tool buttons, guaranteeing
+ * zero overlap across all phone widths.
  */
 object ThumbArcGeometry {
     data class SlotOffset(val xDp: Float, val yDp: Float)
@@ -175,11 +177,12 @@ object ThumbArcGeometry {
     ): Metrics {
         val count = itemCount.coerceIn(1, 6)
         val sideMargin = 10f
-        val domeDiameter = (screenWidthDp * 0.32f).coerceIn(116f, 136f)
-        val domeBottomPad = 14f
-        val toolSize = if (screenWidthDp >= 385f) 42f else 38f
+        val domeDiameter = (screenWidthDp * 0.28f).coerceIn(100f, 118f)
+        val domeBottomPad = 18f
+        val toolSize = if (screenWidthDp >= 385f) 40f else 36f
+        val toolLabelH = 16f
         val toolSidePad = if (screenWidthDp >= 385f) 16f else 12f
-        val toolGap = if (screenWidthDp >= 385f) 8f else 6f
+        val toolGap = if (screenWidthDp >= 385f) 10f else 8f
 
         // Guarantee equal horizontal columns with >= 4dp gap between adjacent label pills
         val maxIconForWidth = if (count >= 2) {
@@ -206,11 +209,12 @@ object ThumbArcGeometry {
             List(count) { i -> -effHalf + i * step }
         }
 
-        val domeR = domeDiameter / 2f + 4f // includes Living Halo ring
+        // Includes sculpted frosted cradle cushion around the dome
+        val domeR = domeDiameter / 2f + 12f
         val labelH = if (showLabels) 18f else 0f
         val domeCyFromBot = domeBottomPad + domeDiameter / 2f
-        val toolTopFromBot = domeBottomPad + 4f + toolSize
-        val minOuterCyFromBot = toolTopFromBot + 22f + labelH + iconSize / 2f
+        val toolTopFromBot = domeBottomPad + toolLabelH + toolSize + 10f
+        val minOuterCyFromBot = toolTopFromBot + 18f + labelH + iconSize / 2f
         val outerY = -(minOuterCyFromBot - domeCyFromBot)
         val rawPeakY = -(domeR + 14f + labelH + iconSize / 2f)
         val peakY = minOf(rawPeakY, outerY - 38f)
@@ -220,10 +224,10 @@ object ThumbArcGeometry {
             val arch = cos(u * PI * 0.48).toFloat()
             var y = outerY + (peakY - outerY) * arch
 
-            // Enforce dome radial clearance for orb + bottom label pill
+            // Enforce sculpted dock cradle radial clearance for orb + bottom label pill
             if (abs(x) < domeR + labelWidth / 2f) {
                 val nearX = (abs(x) - labelWidth / 2f).coerceAtLeast(0f)
-                val clearedR = domeR + 10f
+                val clearedR = domeR + 8f
                 val domeYAtX = -sqrt((clearedR * clearedR - nearX * nearX).coerceAtLeast(0f))
                 val maxAllowedY = domeYAtX - iconSize / 2f - labelH
                 y = minOf(y, maxAllowedY)
@@ -495,271 +499,268 @@ fun ThumbArcHomeScreen(
             Column(
                 modifier = Modifier.fillMaxSize()
             ) {
-                // 1. Upper Hero Zone: Legible Frosted Stage with Date + Editorial Clock + Glance Pills
-                val heroStageShape = RoundedCornerShape(26.dp)
-                val useFrostedHeroStage = prefs.useSystemWallpaper || state.isLightMode
-                Column(
+                val headerTextShadow = remember(state.isLightMode) { adaptiveTextShadow(state.isLightMode, strong = false) }
+                val clockTextShadow = remember(state.isLightMode) { adaptiveTextShadow(state.isLightMode, strong = true) }
+
+                // 0. Discreet Top-Right Utility Controls (G / Alerts / Settings)
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 16.dp, end = 16.dp, top = 10.dp)
-                        .then(
-                            if (useFrostedHeroStage) {
-                                Modifier
-                                    .clip(heroStageShape)
-                                    .background(
-                                        palette.glassCard.copy(
-                                            alpha = if (state.isLightMode) (0.58f + 0.24f * prefs.glassStrength).coerceIn(0.58f, 0.84f)
-                                            else (0.30f + 0.26f * prefs.glassStrength).coerceIn(0.30f, 0.58f)
-                                        )
-                                    )
-                                    .border(0.85.dp, palette.glassBorder, heroStageShape)
-                                    .padding(horizontal = 16.dp, vertical = 14.dp)
-                            } else {
-                                Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                            }
-                        )
+                        .padding(start = 18.dp, end = 18.dp, top = 8.dp),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    val headerTextShadow = remember(state.isLightMode) { adaptiveTextShadow(state.isLightMode, strong = false) }
-                    val clockTextShadow = remember(state.isLightMode) { adaptiveTextShadow(state.isLightMode, strong = true) }
-
-                    // Top Row: THU · DEC 24 + Frosted Utility Pills (G / Alerts / Settings)
+                    val pillShape = RoundedCornerShape(999.dp)
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        val formattedDate = remember(state.clockBattery.dateText) {
-                            state.clockBattery.dateText.replaceFirst(" ", " · ")
-                        }
-                        Text(
-                            text = formattedDate,
-                            color = palette.ink,
-                            fontSize = 12.sp,
-                            letterSpacing = 2.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            style = TextStyle(shadow = headerTextShadow),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier
-                                .weight(1f)
-                                .clickable { onOpenCalendarEvent(state.nextEvent?.startTimeMillis) }
-                        )
-
-                        Spacer(modifier = Modifier.width(8.dp))
-
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            val pillShape = RoundedCornerShape(999.dp)
-                            if (prefs.swipeRightForGoogleFeed && state.isGoogleAppInstalled) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(32.dp)
-                                        .clip(CircleShape)
-                                        .background(glassPillBrush)
-                                        .border(1.dp, palette.glassBorder, CircleShape)
-                                        .clickable {
-                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                            onOpenGoogleFeed()
-                                        },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text("G", color = palette.ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                                }
-                            }
-
-                            if (state.activeAlerts.isNotEmpty()) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier
-                                        .height(32.dp)
-                                        .clip(pillShape)
-                                        .background(glassPillBrush)
-                                        .border(1.dp, palette.glassBorder, pillShape)
-                                        .clickable {
-                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                            onOpenAlertDigest()
-                                        }
-                                        .padding(horizontal = 11.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.NotificationsNone,
-                                        contentDescription = "Alerts",
-                                        tint = palette.ink,
-                                        modifier = Modifier.size(13.5.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(
-                                        text = "${state.activeAlerts.size}",
-                                        color = palette.ink,
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                }
-                            }
-
+                        if (prefs.swipeRightForGoogleFeed && state.isGoogleAppInstalled) {
                             Box(
                                 modifier = Modifier
-                                    .size(32.dp)
+                                    .size(30.dp)
                                     .clip(CircleShape)
-                                    .background(glassPillBrush)
-                                    .border(1.dp, palette.glassBorder, CircleShape)
+                                    .background(palette.glassCard.copy(alpha = if (state.isLightMode) 0.78f else 0.56f))
+                                    .border(0.85.dp, palette.glassBorder, CircleShape)
                                     .clickable {
                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        onOpenSettings()
+                                        onOpenGoogleFeed()
                                     },
                                 contentAlignment = Alignment.Center
                             ) {
+                                Text("G", color = palette.ink, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+
+                        if (state.activeAlerts.isNotEmpty()) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .height(30.dp)
+                                    .clip(pillShape)
+                                    .background(palette.glassCard.copy(alpha = if (state.isLightMode) 0.78f else 0.56f))
+                                    .border(0.85.dp, palette.glassBorder, pillShape)
+                                    .clickable {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onOpenAlertDigest()
+                                    }
+                                    .padding(horizontal = 10.dp)
+                            ) {
                                 Icon(
-                                    imageVector = Icons.Outlined.Tune,
-                                    contentDescription = "Settings",
+                                    imageVector = Icons.Outlined.NotificationsNone,
+                                    contentDescription = "Alerts",
                                     tint = palette.ink,
-                                    modifier = Modifier.size(14.5.dp)
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Spacer(modifier = Modifier.width(3.dp))
+                                Text(
+                                    text = "${state.activeAlerts.size}",
+                                    color = palette.ink,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.SemiBold
                                 )
                             }
                         }
-                    }
 
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    // Oversized Editorial Clock with Living Halo Accent Colon & High-Contrast Shadow
-                    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                        val baseSp = (prefs.clockSizeSp * 1.48f).coerceIn(68f, 108f)
-                        val isWideTime = state.clockBattery.timeText.length >= 5
-                        val heroClockSp = if (isWideTime && maxWidth < 340.dp) baseSp * 0.88f else baseSp
-
-                        val colonColor = if (state.isLightMode) {
-                            Color(0xFF0284C7) // Deeper sky accent for crisp Light mode contrast
-                        } else {
-                            animatedHaloColor
-                        }
-
-                        val clockAnnotated = remember(state.clockBattery.timeText, palette.ink, colonColor) {
-                            buildAnnotatedString {
-                                val raw = state.clockBattery.timeText
-                                val colonIdx = raw.indexOf(':')
-                                if (colonIdx >= 0) {
-                                    withStyle(SpanStyle(color = palette.ink)) {
-                                        append(raw.substring(0, colonIdx))
-                                    }
-                                    withStyle(SpanStyle(color = colonColor)) {
-                                        append(":")
-                                    }
-                                    withStyle(SpanStyle(color = palette.ink)) {
-                                        append(raw.substring(colonIdx + 1))
-                                    }
-                                } else {
-                                    withStyle(SpanStyle(color = palette.ink)) {
-                                        append(raw)
-                                    }
-                                }
-                            }
-                        }
-
-                        Text(
-                            text = clockAnnotated,
-                            fontSize = heroClockSp.sp,
-                            fontWeight = if (state.isLightMode) FontWeight.Light else FontWeight.ExtraLight,
-                            letterSpacing = (-4).sp,
-                            lineHeight = (heroClockSp * 0.96f).sp,
-                            style = TextStyle(shadow = clockTextShadow),
-                            maxLines = 1,
-                            softWrap = false,
-                            modifier = Modifier.clickable {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onExecuteQuickAction(QuickActionType.ALARMS)
-                            }
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    // Frosted Glance Pills Row (Weather · Next Event · Battery · Active Timer)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        val w = state.weather
-                        val weatherIcon = if (w != null && w.wmoCode <= 1) Icons.Outlined.WbSunny else Icons.Outlined.WbCloudy
-                        val weatherLabel = if (w != null) "${w.tempDisplay}° ${w.condition}" else "Set weather"
-                        ThumbGlancePill(
-                            icon = weatherIcon,
-                            text = weatherLabel,
-                            iconTint = palette.ink,
-                            brush = glassPillBrush,
-                            onClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onRefreshWeatherOrSettings()
-                            }
-                        )
-
-                        state.nextEvent?.let { ev ->
-                            val shortTitle = if (ev.title.length > 16) ev.title.take(15) + "…" else ev.title
-                            ThumbGlancePill(
-                                icon = Icons.Outlined.CalendarToday,
-                                text = "$shortTitle ${timeFmt.format(Date(ev.startTimeMillis))}",
-                                iconTint = palette.ink,
-                                brush = glassPillBrush,
-                                onClick = {
+                        Box(
+                            modifier = Modifier
+                                .size(30.dp)
+                                .clip(CircleShape)
+                                .background(palette.glassCard.copy(alpha = if (state.isLightMode) 0.78f else 0.56f))
+                                .border(0.85.dp, palette.glassBorder, CircleShape)
+                                .clickable {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onOpenCalendarEvent(ev.startTimeMillis)
-                                }
-                            )
-                        }
-
-                        val batteryIcon = if (state.clockBattery.isCharging) Icons.Outlined.Bolt else Icons.Outlined.BatteryStd
-                        val batteryTint = when {
-                            state.clockBattery.isCharging -> Color(0xFF10B981)
-                            state.clockBattery.batteryPercent <= 20 -> Color(0xFFD97706)
-                            else -> palette.ink
-                        }
-                        ThumbGlancePill(
-                            icon = batteryIcon,
-                            text = "${state.clockBattery.batteryPercent}%",
-                            iconTint = batteryTint,
-                            brush = glassPillBrush,
-                            onClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                domeFace = ThumbDomeFace.T9_DIAL
-                            }
-                        )
-
-                        if (state.isTimerRunning) {
-                            val m = state.timerSecondsRemaining / 60
-                            val s = state.timerSecondsRemaining % 60
-                            ThumbGlancePill(
-                                icon = Icons.Outlined.Timer,
-                                text = String.format(Locale.US, "%d:%02d", m, s),
-                                iconTint = Color(0xFFEA580C),
-                                brush = glassPillBrush,
-                                onClick = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    domeFace = ThumbDomeFace.TIMER
-                                }
-                            )
-                        }
-
-                        if (prefs.quickNote.isNotBlank()) {
-                            val notePreview = if (prefs.quickNote.length > 22) prefs.quickNote.take(21) + "…" else prefs.quickNote
-                            ThumbGlancePill(
-                                icon = Icons.Outlined.Edit,
-                                text = notePreview,
-                                iconTint = palette.ink,
-                                brush = glassPillBrush,
-                                onClick = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onOpenQuickNoteEditor()
-                                }
+                                    onOpenSettings()
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Tune,
+                                contentDescription = "Settings",
+                                tint = palette.ink,
+                                modifier = Modifier.size(14.dp)
                             )
                         }
                     }
                 }
 
-                // Flexible open wallpaper canvas (or optional pinned Android Widget if user picked one)
+                Spacer(modifier = Modifier.height(14.dp))
+
+                // 1. Centered Editorial Hero Clock + Single-Line Date & Weather Subtitle (matches mockup 1:1)
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp)
+                ) {
+                    val heroClockSp = (prefs.clockSizeSp * 1.24f).coerceIn(60f, 88f)
+                    Text(
+                        text = state.clockBattery.timeText,
+                        color = palette.ink,
+                        fontSize = heroClockSp.sp,
+                        fontWeight = if (state.isLightMode) FontWeight.Normal else FontWeight.Light,
+                        letterSpacing = (-2.5).sp,
+                        lineHeight = (heroClockSp * 0.98f).sp,
+                        style = TextStyle(shadow = clockTextShadow),
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.clickable {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onExecuteQuickAction(QuickActionType.ALARMS)
+                        }
+                    )
+
+                    Spacer(modifier = Modifier.height(6.dp))
+
+                    // Single clean centered line: Thu, Dec 24 • 72° Clear
+                    val cleanDate = remember(state.clockBattery.dateText) {
+                        val parts = state.clockBattery.dateText.trim().split(Regex("\\s+"))
+                        if (parts.size >= 3) {
+                            val day = parts[0].lowercase().replaceFirstChar { it.uppercase() }.trimEnd(',', '·')
+                            val mon = parts[1].lowercase().replaceFirstChar { it.uppercase() }
+                            "$day, $mon ${parts[2]}"
+                        } else {
+                            state.clockBattery.dateText
+                        }
+                    }
+                    val w = state.weather
+                    val weatherText = if (w != null) "${w.tempDisplay}° ${w.condition}" else "${state.clockBattery.batteryPercent}%"
+
+                    Row(
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = cleanDate,
+                            color = palette.inkMuted,
+                            fontSize = 14.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            style = TextStyle(shadow = headerTextShadow),
+                            maxLines = 1,
+                            modifier = Modifier.clickable {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onOpenCalendarEvent(state.nextEvent?.startTimeMillis)
+                            }
+                        )
+                        Text(
+                            text = "  •  ",
+                            color = palette.inkFaint,
+                            fontSize = 14.sp,
+                            style = TextStyle(shadow = headerTextShadow)
+                        )
+                        Text(
+                            text = weatherText,
+                            color = palette.inkMuted,
+                            fontSize = 14.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            style = TextStyle(shadow = headerTextShadow),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.clickable {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onRefreshWeatherOrSettings()
+                            }
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(18.dp))
+
+                    // 2. Full-Width Frosted Material 3 Expressive Deck Switcher Pill right under the clock!
+                    val deckBarShape = RoundedCornerShape(999.dp)
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth(0.88f)
+                            .shadow(
+                                elevation = 10.dp,
+                                shape = deckBarShape,
+                                ambientColor = palette.glassDropHalo,
+                                spotColor = palette.glassDropHalo
+                            )
+                            .clip(deckBarShape)
+                            .background(palette.glassCard.copy(alpha = if (state.isLightMode) 0.90f else 0.74f))
+                            .border(0.9.dp, palette.glassBorder, deckBarShape)
+                            .padding(horizontal = 5.dp, vertical = 5.dp)
+                    ) {
+                        state.decks.forEachIndexed { idx, deck ->
+                            val isSelected = idx == state.activeDeckIndex
+                            val tabShape = RoundedCornerShape(999.dp)
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(tabShape)
+                                    .background(if (isSelected) palette.accentContainer else Color.Transparent)
+                                    .combinedClickable(
+                                        onClick = {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            onSelectDeck(idx)
+                                        },
+                                        onLongClick = {
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            onEditDeckDirect(idx)
+                                        }
+                                    )
+                                    .padding(vertical = 8.dp)
+                            ) {
+                                Text(
+                                    text = deck.name,
+                                    color = if (isSelected) palette.onAccentContainer else palette.inkMuted,
+                                    fontSize = 13.sp,
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+
+                    // Optional subtle centered micro-glance pill (only when an active event, timer, or note exists)
+                    val activeTimerText = if (state.isTimerRunning) {
+                        String.format(Locale.US, "Focus %d:%02d", state.timerSecondsRemaining / 60, state.timerSecondsRemaining % 60)
+                    } else null
+                    val nextEventText = state.nextEvent?.let { ev ->
+                        val shortTitle = if (ev.title.length > 18) ev.title.take(17) + "…" else ev.title
+                        "$shortTitle • ${timeFmt.format(Date(ev.startTimeMillis))}"
+                    }
+                    val noteText = prefs.quickNote.takeIf { it.isNotBlank() }?.let {
+                        if (it.length > 26) it.take(25) + "…" else it
+                    }
+                    val microGlance = activeTimerText ?: nextEventText ?: noteText
+                    if (microGlance != null) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        val microShape = RoundedCornerShape(999.dp)
+                        Box(
+                            modifier = Modifier
+                                .clip(microShape)
+                                .background(palette.glassSurface.copy(alpha = if (state.isLightMode) 0.76f else 0.56f))
+                                .border(0.75.dp, palette.glassBorder, microShape)
+                                .clickable {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    when {
+                                        activeTimerText != null -> domeFace = ThumbDomeFace.TIMER
+                                        nextEventText != null -> onOpenCalendarEvent(state.nextEvent?.startTimeMillis)
+                                        else -> onOpenQuickNoteEditor()
+                                    }
+                                }
+                                .padding(horizontal = 12.dp, vertical = 5.dp)
+                        ) {
+                            Text(
+                                text = microGlance,
+                                color = palette.ink,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+
+                // Flexible serene breathing wallpaper canvas (or optional pinned Android Widget)
                 Box(
                     modifier = Modifier
                         .weight(1f)
@@ -790,77 +791,6 @@ fun ThumbArcHomeScreen(
                         }
                     }
                 }
-
-                // 2. Crisp Legible Frosted Deck Tabs right above the Thumb Arc (matches Orbit Dial readability!)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    val dockPillShape = RoundedCornerShape(999.dp)
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .clip(dockPillShape)
-                            .background(palette.glassCard.copy(alpha = if (state.isLightMode) 0.86f else 0.62f))
-                            .border(0.85.dp, palette.glassBorder, dockPillShape)
-                            .padding(horizontal = 6.dp, vertical = 5.dp)
-                    ) {
-                        state.decks.forEachIndexed { idx, deck ->
-                            val isSelected = idx == state.activeDeckIndex
-                            val tabShape = RoundedCornerShape(999.dp)
-                            Box(
-                                modifier = Modifier
-                                    .clip(tabShape)
-                                    .background(if (isSelected) palette.scrubberActiveBg else Color.Transparent)
-                                    .combinedClickable(
-                                        onClick = {
-                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                            onSelectDeck(idx)
-                                        },
-                                        onLongClick = {
-                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            onEditDeckDirect(idx)
-                                        }
-                                    )
-                                    .padding(horizontal = 14.dp, vertical = 5.dp)
-                            ) {
-                                Text(
-                                    text = deck.name,
-                                    color = if (isSelected) palette.scrubberActiveInk else palette.ink,
-                                    fontSize = 12.sp,
-                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
-                                )
-                            }
-                        }
-
-                        // Subtle 1-tap Customize Deck button (long-pressing any deck pill also works)
-                        Box(
-                            modifier = Modifier
-                                .size(26.dp)
-                                .clip(CircleShape)
-                                .background(palette.glassSurface)
-                                .border(0.75.dp, palette.glassBorder, CircleShape)
-                                .clickable {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onEditDeckDirect(state.activeDeckIndex)
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Edit,
-                                contentDescription = "Customize Deck Apps",
-                                tint = palette.ink,
-                                modifier = Modifier.size(12.dp)
-                            )
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(10.dp))
 
                 // 3. Bottom Thumb Arc Zone: Ambient Glow + Half-Arc App Orbs + Glass T9 Dome + Flanking Quick Tools
                 val arcApps = state.activeDeckApps.take(6)
@@ -926,18 +856,32 @@ fun ThumbArcHomeScreen(
                                 )
                             }
                     ) {
-                        // Layer A: Soft Breathing Ambient Aura + Living Halo Progress Arc around the Dome
+                        // Layer A: Sculpted Frosted Bottom Dock Cradle + Soft Ambient Aura + Living Halo Ring
                         Canvas(modifier = Modifier.fillMaxSize()) {
+                            val w = size.width
+                            val h = size.height
                             val cxPx = cxDp.toPx()
                             val cyPx = cyDp.toPx()
-                            val auraRadius = maxOf(arcRadiusX.toPx(), arcRadiusY.toPx()) * 1.32f
-                            val glowColor = if (prefs.haloRingEnabled) animatedHaloColor else palette.ink
+                            val domeR = domeDiameter.toPx() / 2f
+                            val cradleR = domeR + 11.dp.toPx()
+                            val shelfTopY = (h - (metrics.domeBottomPadDp + 16f + metrics.toolButtonSizeDp + 14f).dp.toPx())
+                                .coerceAtLeast(cyPx - cradleR + 24.dp.toPx())
+                            val cradleTopY = (cyPx - cradleR).coerceAtLeast(4.dp.toPx())
+                            val cornerR = 24.dp.toPx()
+                            val archSpanX = (cradleR + 26.dp.toPx()).coerceAtMost(w * 0.42f)
 
+                            val haloAccent = if (domeFace == ThumbDomeFace.T9_DIAL && !state.isTimerRunning && state.nowPlaying?.isPlaying != true) {
+                                palette.accent
+                            } else {
+                                animatedHaloColor
+                            }
+                            val glowColor = if (prefs.haloRingEnabled) haloAccent else palette.ink
+                            val auraRadius = cradleR * 1.95f
                             drawCircle(
                                 brush = Brush.radialGradient(
                                     colors = listOf(
-                                        glowColor.copy(alpha = haloAlpha * if (prefs.haloRingEnabled) 0.42f else 0.20f),
-                                        glowColor.copy(alpha = haloAlpha * if (prefs.haloRingEnabled) 0.14f else 0.05f),
+                                        glowColor.copy(alpha = haloAlpha * if (prefs.haloRingEnabled) 0.28f else 0.14f),
+                                        glowColor.copy(alpha = haloAlpha * if (prefs.haloRingEnabled) 0.08f else 0.03f),
                                         Color.Transparent
                                     ),
                                     center = Offset(cxPx, cyPx),
@@ -947,43 +891,92 @@ fun ThumbArcHomeScreen(
                                 center = Offset(cxPx, cyPx)
                             )
 
+                            // Continuous sculpted frosted bottom dock shelf curving smoothly over the T9 Dome
+                            val leftArchStart = (cxPx - archSpanX).coerceAtLeast(cornerR + 8.dp.toPx())
+                            val rightArchEnd = (cxPx + archSpanX).coerceAtMost(w - cornerR - 8.dp.toPx())
+
+                            val topContour = Path().apply {
+                                moveTo(0f, shelfTopY + cornerR)
+                                quadraticTo(0f, shelfTopY, cornerR, shelfTopY)
+                                lineTo(leftArchStart, shelfTopY)
+                                cubicTo(
+                                    cxPx - cradleR * 1.04f, shelfTopY,
+                                    cxPx - cradleR * 0.74f, cradleTopY,
+                                    cxPx, cradleTopY
+                                )
+                                cubicTo(
+                                    cxPx + cradleR * 0.74f, cradleTopY,
+                                    cxPx + cradleR * 1.04f, shelfTopY,
+                                    rightArchEnd, shelfTopY
+                                )
+                                lineTo(w - cornerR, shelfTopY)
+                                quadraticTo(w, shelfTopY, w, shelfTopY + cornerR)
+                            }
+                            val dockFillPath = Path().apply {
+                                addPath(topContour)
+                                lineTo(w, h)
+                                lineTo(0f, h)
+                                close()
+                            }
+
+                            drawPath(
+                                path = topContour,
+                                color = palette.glassDropHalo.copy(alpha = if (state.isLightMode) 0.16f else 0.36f),
+                                style = Stroke(width = 7.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                            )
+
+                            drawPath(
+                                path = dockFillPath,
+                                brush = Brush.verticalGradient(
+                                    colors = listOf(
+                                        palette.glassCard.copy(alpha = if (state.isLightMode) 0.92f else 0.80f),
+                                        palette.glassCard.copy(alpha = if (state.isLightMode) 0.96f else 0.90f)
+                                    ),
+                                    startY = cradleTopY,
+                                    endY = h
+                                )
+                            )
+
+                            drawPath(
+                                path = topContour,
+                                color = palette.glassBorder.copy(alpha = if (state.isLightMode) 0.92f else 0.44f),
+                                style = Stroke(width = 1.15.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                            )
+
                             if (prefs.haloRingEnabled) {
-                                val haloDiameterPx = domeDiameter.toPx() + 3.dp.toPx()
+                                val haloDiameterPx = domeDiameter.toPx() + 4.dp.toPx()
                                 val topLeft = Offset(
                                     x = cxPx - haloDiameterPx / 2f,
                                     y = cyPx - haloDiameterPx / 2f
                                 )
                                 val arcSize = Size(haloDiameterPx, haloDiameterPx)
 
-                                // Subtle frosted rim track
                                 drawArc(
-                                    color = palette.glassBorder.copy(alpha = 0.48f),
+                                    color = palette.glassBorder.copy(alpha = 0.42f),
                                     startAngle = -90f,
                                     sweepAngle = 360f,
                                     useCenter = false,
                                     topLeft = topLeft,
                                     size = arcSize,
-                                    style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round)
+                                    style = Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round)
                                 )
-                                // Soft glowing bloom behind progress arc
                                 drawArc(
-                                    color = animatedHaloColor.copy(alpha = (haloAlpha + 0.16f).coerceIn(0.22f, 0.46f)),
+                                    color = haloAccent.copy(alpha = (haloAlpha + 0.14f).coerceIn(0.18f, 0.40f)),
                                     startAngle = -90f,
                                     sweepAngle = 360f * animatedHaloProgress,
                                     useCenter = false,
                                     topLeft = topLeft,
                                     size = arcSize,
-                                    style = Stroke(width = 8.5.dp.toPx(), cap = StrokeCap.Round)
+                                    style = Stroke(width = 7.dp.toPx(), cap = StrokeCap.Round)
                                 )
-                                // Crisp progress stroke
                                 drawArc(
-                                    color = animatedHaloColor,
+                                    color = haloAccent,
                                     startAngle = -90f,
                                     sweepAngle = 360f * animatedHaloProgress,
                                     useCenter = false,
                                     topLeft = topLeft,
                                     size = arcSize,
-                                    style = Stroke(width = 3.2.dp.toPx(), cap = StrokeCap.Round)
+                                    style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
                                 )
                             }
                         }
@@ -1212,25 +1205,22 @@ fun ThumbArcHomeScreen(
                                 ) {
                                     when (face) {
                                         ThumbDomeFace.T9_DIAL -> {
-                                            Icon(
-                                                imageVector = Icons.Outlined.Search,
-                                                contentDescription = "T9 Search",
-                                                tint = palette.ink,
-                                                modifier = Modifier.size(22.dp)
-                                            )
-                                            Spacer(modifier = Modifier.height(5.dp))
                                             Text(
-                                                text = "T9 Dial",
+                                                text = "T9",
                                                 color = palette.ink,
-                                                fontSize = 14.sp,
-                                                fontWeight = FontWeight.SemiBold,
+                                                fontSize = 24.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                letterSpacing = 0.5.sp,
+                                                lineHeight = 25.sp,
                                                 maxLines = 1
                                             )
-                                            Spacer(modifier = Modifier.height(1.dp))
+                                            Spacer(modifier = Modifier.height(2.dp))
                                             Text(
-                                                text = "tap · swipe ↕",
+                                                text = "DIAL",
                                                 color = palette.inkMuted,
-                                                fontSize = 10.5.sp,
+                                                fontSize = 9.5.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                letterSpacing = 1.8.sp,
                                                 maxLines = 1
                                             )
                                         }
@@ -1386,33 +1376,36 @@ fun ThumbArcHomeScreen(
                                 }
                             }
 
-                            // Subtle 4-dot face switcher tucked inside the bottom rim of the dome
+                            // Ultra-subtle 4-dot face switcher tucked inside the bottom rim of the dome
                             Row(
                                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier
                                     .align(Alignment.BottomCenter)
-                                    .padding(bottom = 11.dp)
+                                    .padding(bottom = 8.dp)
                                     .clip(RoundedCornerShape(999.dp))
                                     .clickable {
                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         cycleDomeFace(1)
                                     }
-                                    .padding(horizontal = 8.dp, vertical = 3.dp)
+                                    .padding(horizontal = 6.dp, vertical = 2.dp)
                             ) {
                                 ThumbDomeFace.entries.forEach { f ->
                                     val active = f == domeFace
                                     Box(
                                         modifier = Modifier
-                                            .size(width = if (active) 12.dp else 4.dp, height = 4.dp)
+                                            .size(width = if (active) 9.dp else 3.5.dp, height = 3.5.dp)
                                             .clip(CircleShape)
-                                            .background(if (active) animatedHaloColor else palette.inkFaint)
+                                            .background(
+                                                if (active) palette.accent.copy(alpha = 0.85f)
+                                                else palette.inkFaint.copy(alpha = 0.45f)
+                                            )
                                     )
                                 }
                             }
                         }
 
-                        // Layer D: Unified Customizable Flanking Quick Dock (Left Pair & Right Pair — long-press any to customize!)
+                        // Layer D: Labeled Unified Customizable Quick Dock inside the Sculpted Shelf
                         val defaultThumbActions = remember(prefs.enabledQuickActions) {
                             if (prefs.enabledQuickActions.size <= 4) {
                                 prefs.enabledQuickActions
@@ -1421,7 +1414,7 @@ fun ThumbArcHomeScreen(
                                     QuickActionType.TIMER,
                                     QuickActionType.TORCH,
                                     QuickActionType.WIFI,
-                                    QuickActionType.BLUETOOTH
+                                    QuickActionType.CAMERA
                                 ).filter { it in prefs.enabledQuickActions }
                                 val extras = prefs.enabledQuickActions.filter { it !in preferred }
                                 (preferred + extras).take(4)
@@ -1441,7 +1434,7 @@ fun ThumbArcHomeScreen(
                             val leftSlots = dockSlots.take(splitAt)
                             val rightSlots = dockSlots.drop(splitAt)
                             val toolSize = metrics.toolButtonSizeDp.dp
-                            val toolBottomPad = metrics.domeBottomPadDp.dp + 4.dp
+                            val toolBottomPad = (metrics.domeBottomPadDp - 2f).coerceAtLeast(10f).dp
 
                             if (leftSlots.isNotEmpty()) {
                                 Row(
@@ -1879,24 +1872,41 @@ private fun ThumbQuickToolCircle(
     val palette = LocalSpinePalette.current
     val haptic = LocalHapticFeedback.current
     val prefs = state.prefs
+    val colWidth = size + 6.dp
 
     if (target is DockSlotTarget.App && resolvedApp != null) {
-        ThumbArcOrbIcon(
-            app = resolvedApp,
-            iconCache = iconCache,
-            size = size,
-            shapeStyle = IconShapeStyle.SCULPTED_LEAF, // always clean circle matching flanking dock
-            colorStyle = prefs.iconColorStyle,
-            renderStyle = prefs.iconRenderStyle,
-            iconPackPackage = prefs.iconPackPackage,
-            useBespokeVectors = prefs.useBespokeVectors,
-            unreadCount = state.unreadCountsByPackage[resolvedApp.packageName] ?: 0,
-            badgeStyle = prefs.notificationBadgeStyle,
-            isFocused = false,
-            isDimmed = false,
-            onClick = onExecute,
-            onLongClick = onCustomize
-        )
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.width(colWidth)
+        ) {
+            ThumbArcOrbIcon(
+                app = resolvedApp,
+                iconCache = iconCache,
+                size = size,
+                shapeStyle = IconShapeStyle.SCULPTED_LEAF,
+                colorStyle = prefs.iconColorStyle,
+                renderStyle = prefs.iconRenderStyle,
+                iconPackPackage = prefs.iconPackPackage,
+                useBespokeVectors = prefs.useBespokeVectors,
+                unreadCount = state.unreadCountsByPackage[resolvedApp.packageName] ?: 0,
+                badgeStyle = prefs.notificationBadgeStyle,
+                isFocused = false,
+                isDimmed = false,
+                onClick = onExecute,
+                onLongClick = onCustomize
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = resolvedApp.label,
+                color = palette.ink,
+                fontSize = 9.5.sp,
+                lineHeight = 11.sp,
+                fontWeight = FontWeight.Medium,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
         return
     }
 
@@ -1916,6 +1926,16 @@ private fun ThumbQuickToolCircle(
         QuickActionType.CAMERA -> Icons.Outlined.PhotoCamera
     }
 
+    val labelText = when (action) {
+        QuickActionType.TIMER -> {
+            if (isTimerRunning || state.timerSecondsRemaining != 15 * 60) {
+                String.format(Locale.US, "%d:%02d", state.timerSecondsRemaining / 60, state.timerSecondsRemaining % 60)
+            } else "Timer"
+        }
+        QuickActionType.TORCH -> if (isTorchOn) "On" else "Torch"
+        else -> action.label
+    }
+
     val isLiveActive = when (action) {
         QuickActionType.TORCH -> isTorchOn
         QuickActionType.TIMER -> isTimerRunning
@@ -1927,7 +1947,7 @@ private fun ThumbQuickToolCircle(
         action == QuickActionType.TIMER && isTimerRunning -> Color(0xFFFB923C)
         action == QuickActionType.TORCH && isTorchOn -> palette.scrubberActiveBg
         isLiveActive -> accentBg
-        else -> Color.Transparent
+        else -> palette.glassSurface
     }
     val fgColor = when {
         action == QuickActionType.TIMER && isTimerRunning -> Color(0xFF1A0F05)
@@ -1936,36 +1956,58 @@ private fun ThumbQuickToolCircle(
         else -> palette.ink
     }
 
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .size(size)
-            .clip(CircleShape)
-            .then(
-                if (isLiveActive) {
-                    Modifier.background(bgColor)
-                } else {
-                    Modifier
-                        .background(glassBrush)
-                        .border(1.dp, palette.glassBorder, CircleShape)
-                }
-            )
-            .combinedClickable(
-                onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    onExecute()
-                },
-                onLongClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    onCustomize()
-                }
-            )
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.width(colWidth)
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = action.label,
-            tint = fgColor,
-            modifier = Modifier.size(18.dp)
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(size)
+                .shadow(
+                    elevation = if (isLiveActive) 6.dp else 3.dp,
+                    shape = CircleShape,
+                    ambientColor = palette.glassDropHalo,
+                    spotColor = palette.glassDropHalo
+                )
+                .clip(CircleShape)
+                .then(
+                    if (isLiveActive) {
+                        Modifier.background(bgColor)
+                    } else {
+                        Modifier
+                            .background(if (palette.isLight) Color.White.copy(alpha = 0.86f) else palette.glassSurface)
+                            .border(0.9.dp, palette.glassBorder, CircleShape)
+                    }
+                )
+                .combinedClickable(
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onExecute()
+                    },
+                    onLongClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onCustomize()
+                    }
+                )
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = labelText,
+                tint = fgColor,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = labelText,
+            color = palette.ink,
+            fontSize = 9.5.sp,
+            lineHeight = 11.sp,
+            fontWeight = if (isLiveActive) FontWeight.SemiBold else FontWeight.Medium,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }

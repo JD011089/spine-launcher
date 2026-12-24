@@ -17,6 +17,7 @@ import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Collections
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.DirectionsCar
+import androidx.compose.material.icons.outlined.Drafts
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.Explore
@@ -98,8 +99,9 @@ object BespokeGlyphLibrary {
             pkg.contains("contacts") || lbl == "contacts" -> Icons.Outlined.Person
             pkg.contains("dialer") || pkg.contains("telecom") || pkg.contains("incall") || lbl == "phone" -> Icons.Outlined.Call
             pkg.contains("messag") || pkg.contains("whatsapp") || pkg.contains("signal") || pkg.contains("telegram") || lbl == "messages" -> Icons.AutoMirrored.Outlined.Chat
-            pkg == "com.google.android.gm" || pkg.endsWith(".gm") || pkg.contains("gmail") || pkg.contains("outlook") ||
-                pkg.contains("email") || pkg.contains("mail") || lbl == "gmail" || lbl == "outlook" || lbl == "mail" -> Icons.Outlined.Email
+            pkg.contains("outlook") || lbl == "outlook" -> Icons.Outlined.Drafts
+            pkg == "com.google.android.gm" || pkg.endsWith(".gm") || pkg.contains("gmail") ||
+                pkg.contains("email") || pkg.contains("mail") || lbl == "gmail" || lbl == "mail" -> Icons.Outlined.Email
 
             // Browsers
             pkg.contains("chrome") || pkg.contains("sbrowser") || pkg.contains("firefox") || pkg.contains("brave") || pkg.contains("emmx") ||
@@ -134,7 +136,9 @@ object BespokeGlyphLibrary {
             pkg.contains("amazon") || pkg.contains("shopping") -> Icons.Outlined.ShoppingBag
             pkg.contains("vending") || pkg.contains("galaxyapps") || lbl.contains("play store") -> Icons.Outlined.Storefront
             pkg.contains("wallet") || pkg.contains("spay") || pkg.contains("paypal") || pkg.contains("venmo") || pkg.contains("cash") -> Icons.Outlined.AccountBalanceWallet
-            pkg.contains("chase") || pkg.contains("bank") || pkg.contains("capitalone") || pkg.contains("amex") -> Icons.Outlined.AccountBalance
+            pkg.contains("chase") || pkg.contains("bank") || pkg.contains("capitalone") || pkg.contains("amex") ||
+                pkg.contains("dfas") || pkg.contains("mypay") || pkg.contains("usaa") || pkg.contains("navyfed") ||
+                lbl.contains("dfas") || lbl.contains("mypay") -> Icons.Outlined.AccountBalance
             pkg.contains("smarthome") || pkg.contains("smartthings") || pkg.contains("chromecast") -> Icons.Outlined.Home
             pkg.contains("weather") -> Icons.Outlined.WbSunny
             pkg.contains("1password") || pkg.contains("bitwarden") || pkg.contains("authenticator") || pkg.contains("authy") -> Icons.Outlined.Lock
