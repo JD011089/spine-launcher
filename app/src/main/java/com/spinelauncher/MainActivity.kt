@@ -433,6 +433,7 @@ private fun SpineLauncherRoot(
                     onApplyMoodPreset = viewModel::applyMoodPreset,
                     onSetThemeMode = viewModel::setThemeMode,
                     onSetRailSide = viewModel::setRailSide,
+                    onSetDrawerMode = viewModel::setDrawerMode,
                     onSetUseSystemWallpaper = viewModel::setUseSystemWallpaper,
                     onSetHideStatusBar = viewModel::setHideStatusBar,
                     onSetCanvasMode = viewModel::setCanvasMode,

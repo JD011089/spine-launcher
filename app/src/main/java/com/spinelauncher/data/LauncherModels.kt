@@ -16,6 +16,11 @@ enum class RailSide {
     LEFT
 }
 
+enum class DrawerMode {
+    T9_DIAL,
+    AZ_LIST
+}
+
 enum class IconRenderStyle {
     PURE_SILHOUETTE,
     SOFT_MONOCHROME
@@ -102,6 +107,7 @@ data class DeckConfig(
 data class LauncherPrefs(
     val themeMode: ThemeMode = ThemeMode.AUTO_WALLPAPER,
     val railSide: RailSide = RailSide.RIGHT,
+    val drawerMode: DrawerMode = DrawerMode.T9_DIAL,
     val useSystemWallpaper: Boolean = true,
     val hideStatusBar: Boolean = false,
     val hasCompletedOnboarding: Boolean = false,

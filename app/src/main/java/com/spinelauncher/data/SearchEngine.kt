@@ -68,6 +68,72 @@ object SearchEngine {
         return if (qi == query.length) 200 + consecutiveBonus - target.length else 0
     }
 
+    private fun charToT9Digit(c: Char): Char? = when (c.lowercaseChar()) {
+        in 'a'..'c' -> '2'
+        in 'd'..'f' -> '3'
+        in 'g'..'i' -> '4'
+        in 'j'..'l' -> '5'
+        in 'm'..'o' -> '6'
+        in 'p'..'s' -> '7'
+        in 't'..'v' -> '8'
+        in 'w'..'z' -> '9'
+        in '0'..'9' -> c
+        ' ' -> '0'
+        else -> null
+    }
+
+    internal fun toT9Digits(text: String): String {
+        val sb = StringBuilder(text.length)
+        for (c in text) {
+            charToT9Digit(c)?.let { sb.append(it) }
+        }
+        return sb.toString()
+    }
+
+    internal fun t9Score(target: String, digits: String): Int {
+        if (digits.isEmpty()) return 1
+        val fullDigits = toT9Digits(target)
+        if (fullDigits == digits) return 1000
+        if (fullDigits.startsWith(digits)) return 900 - (fullDigits.length - digits.length).coerceAtLeast(0)
+
+        val words = target.split(' ', '-', '_', '.').filter { it.isNotEmpty() }
+        if (words.any { toT9Digits(it).startsWith(digits) }) return 700
+
+        val acronymDigits = words.mapNotNull { charToT9Digit(it.first()) }.joinToString("")
+        if (acronymDigits.startsWith(digits)) return 600
+
+        val containsIdx = fullDigits.indexOf(digits)
+        if (containsIdx >= 0) return 400 - containsIdx
+
+        return 0
+    }
+
+    fun filterAppsByT9(
+        apps: List<AppEntry>,
+        digits: String,
+        launchCounts: Map<String, Int> = emptyMap(),
+        hiddenAppIds: Set<String> = emptySet()
+    ): List<AppEntry> {
+        val cleaned = digits.filter { it in '0'..'9' }
+        if (cleaned.isEmpty()) {
+            return apps
+                .filter { it.id !in hiddenAppIds }
+                .sortedWith(compareByDescending<AppEntry> { launchCounts[it.id] ?: 0 }.thenBy { it.label.lowercase() })
+                .take(6)
+        }
+
+        return apps.mapNotNull { app ->
+            val labelScore = t9Score(app.label, cleaned)
+            val originalScore = if (app.originalLabel != app.label) t9Score(app.originalLabel, cleaned) else 0
+            val score = maxOf(labelScore, originalScore)
+            val isHidden = app.id in hiddenAppIds
+            if (score <= 0 || (isHidden && (cleaned.length < 3 || score < 600))) null
+            else RankedApp(app, score + (launchCounts[app.id] ?: 0).coerceAtMost(40))
+        }
+            .sortedWith(compareByDescending<RankedApp> { it.score }.thenBy { it.app.label.lowercase() })
+            .map { it.app }
+    }
+
     /**
      * Evaluates basic arithmetic expressions like "24*7", "(120 + 45) / 3", "18.5 * 0.2".
      */

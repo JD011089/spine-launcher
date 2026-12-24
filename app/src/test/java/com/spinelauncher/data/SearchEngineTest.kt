@@ -200,4 +200,18 @@ class SearchEngineTest {
             assertTrue(preset.title.isNotBlank())
         }
     }
+
+    @Test
+    fun t9Matcher_scoresPrefixWordPrefixAcronymAndMisses() {
+        assertEquals("7768439", SearchEngine.toT9Digits("Spotify"))
+        val exactPrefix = SearchEngine.t9Score("Spotify", "77")
+        val wordPrefix = SearchEngine.t9Score("Samsung Notes", "66") // "Notes" -> 66...
+        val acronym = SearchEngine.t9Score("Samsung Notes", "76") // "SN" -> 76
+        val miss = SearchEngine.t9Score("Calendar", "77")
+
+        assertTrue(exactPrefix > wordPrefix)
+        assertTrue(wordPrefix > acronym)
+        assertTrue(acronym > 0)
+        assertEquals(0, miss)
+    }
 }

@@ -84,6 +84,7 @@ fun SpineSettingsSheet(
     onApplyMoodPreset: (StudioMoodPreset) -> Unit,
     onSetThemeMode: (ThemeMode) -> Unit,
     onSetRailSide: (RailSide) -> Unit,
+    onSetDrawerMode: (com.spinelauncher.data.DrawerMode) -> Unit,
     onSetUseSystemWallpaper: (Boolean) -> Unit,
     onSetHideStatusBar: (Boolean) -> Unit,
     onSetCanvasMode: (CanvasMode) -> Unit,
@@ -874,6 +875,15 @@ fun SpineSettingsSheet(
                                     ),
                                     selected = prefs.railSide,
                                     onSelect = onSetRailSide
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                                SegmentedRow(
+                                    options = listOf(
+                                        com.spinelauncher.data.DrawerMode.T9_DIAL to "T9 Quick-Dial",
+                                        com.spinelauncher.data.DrawerMode.AZ_LIST to "A–Z Browse"
+                                    ),
+                                    selected = prefs.drawerMode,
+                                    onSelect = onSetDrawerMode
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
                                 SegmentedRow(

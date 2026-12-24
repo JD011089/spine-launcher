@@ -1,5 +1,10 @@
 package com.spinelauncher.ui.components
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -31,11 +36,13 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Backspace
 import androidx.compose.material.icons.automirrored.outlined.Message
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Search
@@ -54,6 +61,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -62,13 +72,16 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.spinelauncher.LauncherUiState
 import com.spinelauncher.data.AppEntry
+import com.spinelauncher.data.DrawerMode
 import com.spinelauncher.data.MonochromeIconCache
 import com.spinelauncher.data.RailSide
+import com.spinelauncher.data.SearchEngine
 import com.spinelauncher.data.ShortcutSearchResult
 import com.spinelauncher.ui.theme.LocalSpinePalette
 import kotlinx.coroutines.launch
@@ -99,12 +112,479 @@ fun SpineDrawerScreen(
 ) {
     val palette = LocalSpinePalette.current
     val haptic = LocalHapticFeedback.current
+    val prefs = state.prefs
+    val railSide = prefs.railSide
+
+    var activeMode by remember(prefs.drawerMode) { mutableStateOf(prefs.drawerMode) }
+    var t9Digits by remember { mutableStateOf("") }
+    var requestQwertyFocus by remember { mutableStateOf(false) }
+
+    // Reset transient T9 digits when drawer closes
+    LaunchedEffect(state.isDrawerOpen) {
+        if (!state.isDrawerOpen) {
+            t9Digits = ""
+            requestQwertyFocus = false
+            activeMode = prefs.drawerMode
+        }
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(palette.drawerScrim)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .imePadding()
+    ) {
+        AnimatedContent(
+            targetState = activeMode,
+            transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(130)) },
+            label = "drawerModeSwitch"
+        ) { mode ->
+            when (mode) {
+                DrawerMode.T9_DIAL -> {
+                    T9QuickDialDrawerContent(
+                        state = state,
+                        iconCache = iconCache,
+                        t9Digits = t9Digits,
+                        onDigitsChange = { t9Digits = it },
+                        onSwitchToAZ = { autoFocusSearch ->
+                            requestQwertyFocus = autoFocusSearch
+                            activeMode = DrawerMode.AZ_LIST
+                        },
+                        onLaunchApp = onLaunchApp,
+                        onOpenAppInfo = onOpenAppInfo,
+                        onHideApp = onHideApp,
+                        onClose = onClose
+                    )
+                }
+
+                DrawerMode.AZ_LIST -> {
+                    AZBrowseDrawerContent(
+                        state = state,
+                        iconCache = iconCache,
+                        autoFocusSearch = requestQwertyFocus,
+                        onSearchFocused = { requestQwertyFocus = false },
+                        onSwitchToT9 = {
+                            onQueryChange("")
+                            requestQwertyFocus = false
+                            activeMode = DrawerMode.T9_DIAL
+                        },
+                        onLaunchApp = onLaunchApp,
+                        onLaunchShortcut = onLaunchShortcut,
+                        onDialContact = onDialContact,
+                        onMessageContact = onMessageContact,
+                        onLaunchWebSearch = onLaunchWebSearch,
+                        onOpenAppInfo = onOpenAppInfo,
+                        onHideApp = onHideApp,
+                        onQueryChange = onQueryChange,
+                        onSelectLetter = onSelectLetter,
+                        onClose = onClose
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun T9QuickDialDrawerContent(
+    state: LauncherUiState,
+    iconCache: MonochromeIconCache,
+    t9Digits: String,
+    onDigitsChange: (String) -> Unit,
+    onSwitchToAZ: (autoFocusSearch: Boolean) -> Unit,
+    onLaunchApp: (AppEntry) -> Unit,
+    onOpenAppInfo: (String) -> Unit,
+    onHideApp: (String) -> Unit,
+    onClose: () -> Unit
+) {
+    val palette = LocalSpinePalette.current
+    val haptic = LocalHapticFeedback.current
+    val prefs = state.prefs
+    val railSide = prefs.railSide
+    var actionMenuAppId by remember { mutableStateOf<String?>(null) }
+
+    val matches = remember(state.allApps, t9Digits, prefs.launchCounts, prefs.hiddenAppIds) {
+        SearchEngine.filterAppsByT9(
+            apps = state.allApps,
+            digits = t9Digits,
+            launchCounts = prefs.launchCounts,
+            hiddenAppIds = prefs.hiddenAppIds
+        ).take(5)
+    }
+
+    // Inverted bottom-up stack so the #1 best match sits right above the user's thumb!
+    val bottomUpMatches = remember(matches) { matches.reversed() }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 20.dp, vertical = 16.dp)
+    ) {
+        // Top Header: Mode Switcher + Close
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column {
+                Text(
+                    text = "QUICK-DIAL SPINE",
+                    color = palette.inkMuted,
+                    fontSize = 11.sp,
+                    letterSpacing = 1.8.sp,
+                    fontWeight = FontWeight.Medium
+                )
+                Text(
+                    text = if (t9Digits.isEmpty()) "Intentional launch · 2 thumb taps" else "Top match sits right above your thumb",
+                    color = palette.inkFaint,
+                    fontSize = 11.sp
+                )
+            }
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(palette.glassSurface)
+                        .border(0.75.dp, palette.glassBorder, RoundedCornerShape(10.dp))
+                        .clickable {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onSwitchToAZ(false)
+                        }
+                        .padding(horizontal = 11.dp, vertical = 6.dp)
+                ) {
+                    Text("A–Z", color = palette.ink, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(palette.glassSurface)
+                        .border(0.75.dp, palette.glassBorder, RoundedCornerShape(10.dp))
+                        .clickable(onClick = onClose)
+                        .padding(horizontal = 11.dp, vertical = 6.dp)
+                ) {
+                    Text("Close", color = palette.ink, fontSize = 12.sp)
+                }
+            }
+        }
+
+        // Bottom-Up Results Stack (fills open middle space, anchors matches to bottom!)
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .padding(vertical = 12.dp),
+            verticalArrangement = Arrangement.Bottom
+        ) {
+            if (bottomUpMatches.isEmpty()) {
+                val emptyShape = RoundedCornerShape(18.dp)
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(emptyShape)
+                        .background(palette.glassSurface)
+                        .border(0.75.dp, palette.glassBorder, emptyShape)
+                        .padding(horizontal = 16.dp, vertical = 18.dp)
+                ) {
+                    Text(
+                        text = "No apps matching \"$t9Digits\"",
+                        color = palette.ink,
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "Tap CLR or switch to QWERTY for Math, Units & Web",
+                        color = palette.inkMuted,
+                        fontSize = 11.5.sp,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    bottomUpMatches.forEachIndexed { idx, app ->
+                        val isTopMatch = idx == bottomUpMatches.lastIndex && t9Digits.isNotEmpty()
+                        val showActions = actionMenuAppId == app.id
+                        val rowShape = RoundedCornerShape(18.dp)
+                        val rowBg = if (isTopMatch) palette.scrubberActiveBg else palette.glassSurface
+                        val rowInk = if (isTopMatch) palette.scrubberActiveInk else palette.ink
+                        val rowSub = if (isTopMatch) palette.scrubberActiveInk.copy(alpha = 0.72f) else palette.inkMuted
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(rowShape)
+                                .background(rowBg)
+                                .border(
+                                    width = if (isTopMatch) 1.dp else 0.75.dp,
+                                    color = if (isTopMatch) palette.scrubberActiveBg else palette.glassBorder,
+                                    shape = rowShape
+                                )
+                                .combinedClickable(
+                                    onClick = {
+                                        if (showActions) actionMenuAppId = null
+                                        else onLaunchApp(app)
+                                    },
+                                    onLongClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        actionMenuAppId = if (showActions) null else app.id
+                                    }
+                                )
+                                .padding(horizontal = 12.dp, vertical = if (isTopMatch) 10.dp else 8.dp)
+                        ) {
+                            MonochromeGlassIcon(
+                                app = app,
+                                iconCache = iconCache,
+                                size = if (isTopMatch) 44.dp else 38.dp,
+                                cornerRadius = 12.dp,
+                                shapeStyle = prefs.iconShapeStyle,
+                                colorStyle = prefs.iconColorStyle,
+                                renderStyle = prefs.iconRenderStyle,
+                                iconPackPackage = prefs.iconPackPackage,
+                                useBespokeVectors = prefs.useBespokeVectors,
+                                hasUnreadDot = state.notificationsByPackage.containsKey(app.packageName),
+                                railSide = railSide,
+                                onClick = { onLaunchApp(app) },
+                                onLongClick = { actionMenuAppId = if (showActions) null else app.id }
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = app.label,
+                                    color = rowInk,
+                                    fontSize = if (isTopMatch) 15.5.sp else 14.sp,
+                                    fontWeight = if (isTopMatch) FontWeight.SemiBold else FontWeight.Normal,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                if (isTopMatch) {
+                                    Text(
+                                        text = "Top match · Tap to launch",
+                                        color = rowSub,
+                                        fontSize = 11.sp
+                                    )
+                                } else if (t9Digits.isEmpty() && idx == bottomUpMatches.lastIndex) {
+                                    Text(
+                                        text = "Most frequent",
+                                        color = rowSub,
+                                        fontSize = 10.5.sp
+                                    )
+                                }
+                            }
+
+                            if (showActions) {
+                                IconButton(
+                                    onClick = {
+                                        actionMenuAppId = null
+                                        onOpenAppInfo(app.packageName)
+                                    },
+                                    modifier = Modifier.size(34.dp)
+                                ) {
+                                    Icon(Icons.Outlined.Info, "App Info", tint = rowInk, modifier = Modifier.size(18.dp))
+                                }
+                                IconButton(
+                                    onClick = {
+                                        actionMenuAppId = null
+                                        onHideApp(app.id)
+                                    },
+                                    modifier = Modifier.size(34.dp)
+                                ) {
+                                    Icon(Icons.Outlined.VisibilityOff, "Hide App", tint = rowInk, modifier = Modifier.size(18.dp))
+                                }
+                            } else if (isTopMatch) {
+                                Text(
+                                    text = "↵",
+                                    color = rowInk,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.padding(end = 4.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Dial Readout Bar + 1-Tap QWERTY Universal Search Toggle
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            val readoutShape = RoundedCornerShape(999.dp)
+            Box(
+                modifier = Modifier
+                    .clip(readoutShape)
+                    .background(palette.glassSurface)
+                    .border(0.75.dp, palette.glassBorder, readoutShape)
+                    .padding(horizontal = 14.dp, vertical = 7.dp)
+            ) {
+                Text(
+                    text = if (t9Digits.isNotEmpty()) "T9: $t9Digits" else "Tap keys (e.g. 7-7, 2-2, 6-6)",
+                    color = if (t9Digits.isNotEmpty()) palette.ink else palette.inkMuted,
+                    fontSize = 12.sp,
+                    fontWeight = if (t9Digits.isNotEmpty()) FontWeight.SemiBold else FontWeight.Normal,
+                    letterSpacing = if (t9Digits.isNotEmpty()) 1.5.sp else 0.sp
+                )
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                modifier = Modifier
+                    .clip(readoutShape)
+                    .background(palette.glassSurface)
+                    .border(0.75.dp, palette.glassBorder, readoutShape)
+                    .clickable {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onSwitchToAZ(true)
+                    }
+                    .padding(horizontal = 12.dp, vertical = 7.dp)
+            ) {
+                Icon(Icons.Outlined.Keyboard, "QWERTY Search", tint = palette.ink, modifier = Modifier.size(14.dp))
+                Text("QWERTY", color = palette.ink, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
+            }
+        }
+
+        // 3×4 Translucent Frosted Glass T9 Thumb Keypad
+        val keypadRows = listOf(
+            listOf("1" to "★ FAV", "2" to "ABC", "3" to "DEF"),
+            listOf("4" to "GHI", "5" to "JKL", "6" to "MNO"),
+            listOf("7" to "PQRS", "8" to "TUV", "9" to "WXYZ"),
+            listOf("CLR" to "", "0" to "SPACE", "BACK" to "")
+        )
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            keypadRows.forEach { rowKeys ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    rowKeys.forEach { (primary, sub) ->
+                        val keyShape = RoundedCornerShape(18.dp)
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(58.dp)
+                                .clip(keyShape)
+                                .background(palette.glassSurface)
+                                .border(0.9.dp, palette.glassBorder, keyShape)
+                                .combinedClickable(
+                                    onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        when (primary) {
+                                            "CLR" -> onDigitsChange("")
+                                            "BACK" -> if (t9Digits.isNotEmpty()) onDigitsChange(t9Digits.dropLast(1))
+                                            "1" -> {
+                                                // Tapping 1 ★ shows Favorites (clears filter) unless typing a digit-app
+                                                if (t9Digits.isNotEmpty()) onDigitsChange("")
+                                                else onDigitsChange("1")
+                                            }
+                                            else -> if (t9Digits.length < 8) onDigitsChange(t9Digits + primary)
+                                        }
+                                    },
+                                    onLongClick = {
+                                        if (primary == "BACK" || primary == "CLR") {
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            onDigitsChange("")
+                                        }
+                                    }
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            when (primary) {
+                                "BACK" -> {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Outlined.Backspace,
+                                        contentDescription = "Backspace",
+                                        tint = palette.ink,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                                "CLR" -> {
+                                    Text(
+                                        text = "CLR",
+                                        color = palette.inkMuted,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        letterSpacing = 1.sp
+                                    )
+                                }
+                                else -> {
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Text(
+                                            text = primary,
+                                            color = palette.ink,
+                                            fontSize = 20.sp,
+                                            fontWeight = FontWeight.Light,
+                                            lineHeight = 22.sp
+                                        )
+                                        if (sub.isNotEmpty()) {
+                                            Text(
+                                                text = sub,
+                                                color = palette.inkMuted,
+                                                fontSize = 9.5.sp,
+                                                letterSpacing = 1.2.sp,
+                                                fontWeight = FontWeight.Medium
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun AZBrowseDrawerContent(
+    state: LauncherUiState,
+    iconCache: MonochromeIconCache,
+    autoFocusSearch: Boolean,
+    onSearchFocused: () -> Unit,
+    onSwitchToT9: () -> Unit,
+    onLaunchApp: (AppEntry) -> Unit,
+    onLaunchShortcut: (ShortcutSearchResult) -> Unit,
+    onDialContact: (String) -> Unit,
+    onMessageContact: (String) -> Unit,
+    onLaunchWebSearch: (String) -> Unit,
+    onOpenAppInfo: (String) -> Unit,
+    onHideApp: (String) -> Unit,
+    onQueryChange: (String) -> Unit,
+    onSelectLetter: (Char) -> Unit,
+    onClose: () -> Unit
+) {
+    val palette = LocalSpinePalette.current
+    val haptic = LocalHapticFeedback.current
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val prefs = state.prefs
     val railSide = prefs.railSide
+    val searchFocusRequester = remember { FocusRequester() }
 
     var actionMenuAppId by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(autoFocusSearch) {
+        if (autoFocusSearch) {
+            runCatching { searchFocusRequester.requestFocus() }
+            onSearchFocused()
+        }
+    }
 
     val rows: List<DrawerRowItem> = remember(state.filteredDrawerApps, state.searchQuery) {
         if (state.searchQuery.isNotBlank()) {
@@ -147,14 +627,7 @@ fun SpineDrawerScreen(
         }
     }
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(palette.drawerScrim)
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .imePadding()
-    ) {
+    Box(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -165,7 +638,7 @@ fun SpineDrawerScreen(
                     bottom = 14.dp
                 )
         ) {
-            // Top bar: Frequent / Search + Close
+            // Top bar: Frequent / Search + T9 Toggle + Close
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -178,20 +651,38 @@ fun SpineDrawerScreen(
                     letterSpacing = 1.8.sp,
                     fontWeight = FontWeight.Medium
                 )
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(palette.glassSurface)
-                        .border(0.75.dp, palette.glassBorder, RoundedCornerShape(10.dp))
-                        .clickable(onClick = onClose)
-                        .padding(horizontal = 12.dp, vertical = 5.dp)
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "Close",
-                        color = palette.ink,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Normal
-                    )
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(palette.glassSurface)
+                            .border(0.75.dp, palette.glassBorder, RoundedCornerShape(10.dp))
+                            .clickable {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onSwitchToT9()
+                            }
+                            .padding(horizontal = 11.dp, vertical = 5.dp)
+                    ) {
+                        Text("T9", color = palette.ink, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                    }
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(palette.glassSurface)
+                            .border(0.75.dp, palette.glassBorder, RoundedCornerShape(10.dp))
+                            .clickable(onClick = onClose)
+                            .padding(horizontal = 11.dp, vertical = 5.dp)
+                    ) {
+                        Text(
+                            text = "Close",
+                            color = palette.ink,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Normal
+                        )
+                    }
                 }
             }
 
@@ -530,7 +1021,7 @@ fun SpineDrawerScreen(
                 }
             }
 
-            // Universal Search Pill (Revealed only inside Drawer)
+            // Universal Search Pill (Revealed inside A-Z / QWERTY mode)
             val searchShape = RoundedCornerShape(999.dp)
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -576,7 +1067,9 @@ fun SpineDrawerScreen(
                                 else if (state.searchQuery.isNotBlank()) onLaunchWebSearch(state.searchQuery)
                             }
                         ),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(searchFocusRequester)
                     )
                 }
                 if (state.searchQuery.isNotEmpty()) {
@@ -662,7 +1155,7 @@ private fun AlphabetScrubberPill(
                 modifier = Modifier
                     .size(20.dp)
                     .clip(CircleShape)
-                    .background(if (isActive) palette.scrubberActiveBg else androidx.compose.ui.graphics.Color.Transparent)
+                    .background(if (isActive) palette.scrubberActiveBg else Color.Transparent)
                     .clickable { onScrubLetter(ch) },
                 contentAlignment = Alignment.Center
             ) {

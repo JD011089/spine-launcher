@@ -17,6 +17,7 @@ class PreferencesRepository(private val context: Context) {
     private object Keys {
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val RAIL_SIDE = stringPreferencesKey("rail_side")
+        val DRAWER_MODE = stringPreferencesKey("drawer_mode")
         val USE_SYSTEM_WALLPAPER = booleanPreferencesKey("use_system_wallpaper")
         val HIDE_STATUS_BAR = booleanPreferencesKey("hide_status_bar")
         val HAS_COMPLETED_ONBOARDING = booleanPreferencesKey("has_completed_onboarding")
@@ -64,6 +65,8 @@ class PreferencesRepository(private val context: Context) {
             .getOrDefault(ThemeMode.AUTO_WALLPAPER)
         val rail = runCatching { RailSide.valueOf(p[Keys.RAIL_SIDE] ?: RailSide.RIGHT.name) }
             .getOrDefault(RailSide.RIGHT)
+        val drawerMode = runCatching { DrawerMode.valueOf(p[Keys.DRAWER_MODE] ?: DrawerMode.T9_DIAL.name) }
+            .getOrDefault(DrawerMode.T9_DIAL)
         val iconShape = runCatching {
             IconShapeStyle.valueOf(p[Keys.ICON_SHAPE_STYLE] ?: IconShapeStyle.SCULPTED_LEAF.name)
         }.getOrDefault(IconShapeStyle.SCULPTED_LEAF)
@@ -99,6 +102,7 @@ class PreferencesRepository(private val context: Context) {
         LauncherPrefs(
             themeMode = theme,
             railSide = rail,
+            drawerMode = drawerMode,
             useSystemWallpaper = p[Keys.USE_SYSTEM_WALLPAPER] ?: true,
             hideStatusBar = p[Keys.HIDE_STATUS_BAR] ?: false,
             hasCompletedOnboarding = p[Keys.HAS_COMPLETED_ONBOARDING] ?: false,
@@ -142,6 +146,10 @@ class PreferencesRepository(private val context: Context) {
 
     suspend fun setRailSide(side: RailSide) {
         context.spineDataStore.edit { it[Keys.RAIL_SIDE] = side.name }
+    }
+
+    suspend fun setDrawerMode(mode: DrawerMode) {
+        context.spineDataStore.edit { it[Keys.DRAWER_MODE] = mode.name }
     }
 
     suspend fun setUseSystemWallpaper(useSystem: Boolean) {
@@ -289,6 +297,7 @@ class PreferencesRepository(private val context: Context) {
         context.spineDataStore.edit { p ->
             p[Keys.THEME_MODE] = restored.themeMode.name
             p[Keys.RAIL_SIDE] = restored.railSide.name
+            p[Keys.DRAWER_MODE] = restored.drawerMode.name
             p[Keys.USE_SYSTEM_WALLPAPER] = restored.useSystemWallpaper
             p[Keys.HIDE_STATUS_BAR] = restored.hideStatusBar
             p[Keys.ACTIVE_DECK] = restored.activeDeckIndex.coerceIn(0, 2)

@@ -33,6 +33,7 @@ object SpineBackupCodec {
         addNum("formatVersion", FORMAT_VERSION)
         addStr("themeMode", prefs.themeMode.name)
         addStr("railSide", prefs.railSide.name)
+        addStr("drawerMode", prefs.drawerMode.name)
         addBool("useSystemWallpaper", prefs.useSystemWallpaper)
         addBool("hideStatusBar", prefs.hideStatusBar)
         addNum("activeDeckIndex", prefs.activeDeckIndex)
@@ -99,6 +100,7 @@ object SpineBackupCodec {
 
         val theme = str("themeMode")?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: fallback.themeMode
         val rail = str("railSide")?.let { runCatching { RailSide.valueOf(it) }.getOrNull() } ?: fallback.railSide
+        val drawer = str("drawerMode")?.let { runCatching { DrawerMode.valueOf(it) }.getOrNull() } ?: fallback.drawerMode
         val shape = str("iconShapeStyle")?.let { runCatching { IconShapeStyle.valueOf(it) }.getOrNull() } ?: fallback.iconShapeStyle
         val color = str("iconColorStyle")?.let { runCatching { IconColorStyle.valueOf(it) }.getOrNull() } ?: fallback.iconColorStyle
         val render = str("iconRenderStyle")?.let { runCatching { IconRenderStyle.valueOf(it) }.getOrNull() } ?: fallback.iconRenderStyle
@@ -120,6 +122,7 @@ object SpineBackupCodec {
         return fallback.copy(
             themeMode = theme,
             railSide = rail,
+            drawerMode = drawer,
             useSystemWallpaper = bool("useSystemWallpaper", fallback.useSystemWallpaper),
             hideStatusBar = bool("hideStatusBar", fallback.hideStatusBar),
             activeDeckIndex = intVal("activeDeckIndex", fallback.activeDeckIndex).coerceIn(0, 2),

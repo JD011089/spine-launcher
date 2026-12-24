@@ -17,7 +17,7 @@ Spine clears away cluttered 5×6 icon grids and floats your 7 daily apps along y
   2. Horizontally scrollable **Action Shortcuts Strip**: Quick Note, live 15m Timer, real hardware Torch, Volume, Wi-Fi, Bluetooth, Alarms, and Camera.
 - **Quiet Alert Digest + Inline Quick Reply:** Tap the top unread alerts pill to read notifications in one calm frosted sheet and reply inline via native Android `RemoteInput`.
 - **Mindful "Breathe Pause" & Screen-Time Pulse:** Tag distraction apps to trigger a serene 3-second breathing ring showing today's open count and foreground minutes before launching.
-- **Gesture-Hidden Universal Search:** Swipe up anywhere on Home to morph the Spine into an **A–Z Scrubber** + fuzzy/acronym search, instant math evaluator (`(120 + 45) / 3`), offline unit conversions (`72f to c`, `10 km to mi`), Contacts (Call/SMS), App Shortcuts, and web search.
+- **Intentional Bottom-Up T9 Quick-Dial Drawer + Universal Search:** Swipe up anywhere on Home to open Spine's signature translucent **T9 thumb pad** — launch any app in 2 intentional taps with results stacked from the bottom up right above your thumb, plus 1-tap switches to **A–Z Scrubber** and **QWERTY Universal Search** (instant math, offline unit conversions, Contacts, App Shortcuts, and web search).
 - **Swipe Right → Google Discover:** Compact `G Feed` header pill + elastic pull-out pill when swiping right on empty canvas.
 - **Live Transparent Ergonomics Sliders:** Hold & drag Glass Frost, Icon Size, Rail Height, Clock Size, or Widget Height and watch Settings fade completely away so you tune live over your real wallpaper.
 - **1-Tap Studio Mood Presets, Hide Status Bar & JSON Backup:** Export/restore your entire setup as a portable `spine_backup.json` file.
