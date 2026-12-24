@@ -215,14 +215,75 @@ class MonochromeIconCache(private val context: Context) {
 
         val total = (w * h).toFloat()
         val opaqueRatio = opaqueCount / total
-        val hasSolidBackdrop = borderSamples > 0 && (borderOpaque.toFloat() / borderSamples > 0.55f || opaqueRatio > 0.78f)
-        val outPixels = IntArray(w * h)
+        var hasSolidBackdrop = borderSamples > 0 && (borderOpaque.toFloat() / borderSamples > 0.55f || opaqueRatio > 0.78f)
+        var refR = 0f
+        var refG = 0f
+        var refB = 0f
 
         if (hasSolidBackdrop && borderOpaque > 0) {
-            val avgR = (bgR / borderOpaque).toFloat()
-            val avgG = (bgG / borderOpaque).toFloat()
-            val avgB = (bgB / borderOpaque).toFloat()
+            refR = (bgR / borderOpaque).toFloat()
+            refG = (bgG / borderOpaque).toFloat()
+            refB = (bgB / borderOpaque).toFloat()
+        } else if (opaqueRatio > 0.28f) {
+            // Detect circular/squircle badge icons with transparent corners (e.g., Navy Federal, Chase):
+            // sample the first/last opaque rim pixels on rows to find the badge's dominant fill color.
+            var rimSamples = 0
+            var rimR = 0L
+            var rimG = 0L
+            var rimB = 0L
+            for (y in (h / 5) until (h * 4 / 5) step 2) {
+                var leftX = -1
+                var rightX = -1
+                for (x in 0 until w) {
+                    if (((pixels[y * w + x] ushr 24) and 0xFF) > 200) {
+                        if (leftX == -1) leftX = x
+                        rightX = x
+                    }
+                }
+                if (leftX >= 0 && rightX - leftX > w / 4) {
+                    val lx = (leftX + 3).coerceAtMost(w - 1)
+                    val rx = (rightX - 3).coerceAtLeast(0)
+                    for (sx in intArrayOf(lx, rx)) {
+                        val sp = pixels[y * w + sx]
+                        if (((sp ushr 24) and 0xFF) > 200) {
+                            rimSamples++
+                            rimR += (sp shr 16) and 0xFF
+                            rimG += (sp shr 8) and 0xFF
+                            rimB += sp and 0xFF
+                        }
+                    }
+                }
+            }
+            if (rimSamples >= 12) {
+                val candR = (rimR / rimSamples).toFloat()
+                val candG = (rimG / rimSamples).toFloat()
+                val candB = (rimB / rimSamples).toFloat()
+                // Check if there is genuine high-contrast artwork inside the badge (vs. a single-color glyph)
+                var highContrastPixels = 0
+                for (i in pixels.indices) {
+                    val p = pixels[i]
+                    if (((p ushr 24) and 0xFF) > 140) {
+                        val dr = ((p shr 16) and 0xFF) - candR
+                        val dg = ((p shr 8) and 0xFF) - candG
+                        val db = (p and 0xFF) - candB
+                        if (sqrt(dr * dr + dg * dg + db * db) > 58f) {
+                            highContrastPixels++
+                        }
+                    }
+                }
+                val contrastShare = highContrastPixels.toFloat() / opaqueCount.coerceAtLeast(1)
+                if (contrastShare in 0.04f..0.72f) {
+                    hasSolidBackdrop = true
+                    refR = candR
+                    refG = candG
+                    refB = candB
+                }
+            }
+        }
 
+        val outPixels = IntArray(w * h)
+
+        if (hasSolidBackdrop) {
             var maxDist = 1f
             val dists = FloatArray(w * h)
             for (i in pixels.indices) {
@@ -231,9 +292,9 @@ class MonochromeIconCache(private val context: Context) {
                 if (a < 40) {
                     dists[i] = 0f
                 } else {
-                    val dr = ((p shr 16) and 0xFF) - avgR
-                    val dg = ((p shr 8) and 0xFF) - avgG
-                    val db = (p and 0xFF) - avgB
+                    val dr = ((p shr 16) and 0xFF) - refR
+                    val dg = ((p shr 8) and 0xFF) - refG
+                    val db = (p and 0xFF) - refB
                     val d = sqrt(dr * dr + dg * dg + db * db)
                     dists[i] = d
                     if (d > maxDist) maxDist = d
@@ -250,8 +311,8 @@ class MonochromeIconCache(private val context: Context) {
                     val i = y * w + x
                     val srcA = ((pixels[i] ushr 24) and 0xFF) / 255f
                     val rel = dists[i] / maxDist
-                    // Suppress low-distance background gradient/shadows (< 0.36) and snap logo edges crisp
-                    val crispMask = ((rel - 0.36f) / 0.22f).coerceIn(0f, 1f)
+                    // Suppress low-distance background gradient/shadows (< 0.34) and snap logo edges crisp
+                    val crispMask = ((rel - 0.34f) / 0.22f).coerceIn(0f, 1f)
                     val radial = sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy))
                     val edgeMask = ((maxR - radial) / (w * 0.06f)).coerceIn(0f, 1f)
                     val outA = (crispMask * srcA * edgeMask * 255f).toInt().coerceIn(0, 255)
