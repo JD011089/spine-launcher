@@ -240,198 +240,205 @@ fun MonochromeGlassIcon(
 
     val glyphPadding = if (shapeStyle == IconShapeStyle.SOFT_HEX) size * 0.16f else size * 0.12f
 
+    // Outer unclipped wrapper so notification badges sit cleanly on the rim without colliding with inner glyphs
     Box(
         modifier = modifier
             .offset { IntOffset(visualOffsetX.roundToInt(), 0) }
             .size(size)
             .scale(scale)
             .alpha(tileAlpha)
-            .shadow(
-                elevation = if (isFocused) 12.dp else 5.dp,
-                shape = shape,
-                ambientColor = shadowColor,
-                spotColor = shadowColor
-            )
-            .clip(shape)
-            .background(brush = bgBrush)
-            .border(width = borderWidth, brush = borderBrush, shape = shape)
-            .then(dragModifier)
-            .combinedClickable(
-                onClick = onClick,
-                onLongClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    onLongClick?.invoke() ?: onSwipeInward?.invoke()
-                }
-            ),
-        contentAlignment = Alignment.Center
     ) {
-        val loaded = asset
-        when {
-            // 0. Full-color original app artwork clipped cleanly inside Spine's bespoke shape
-            colorStyle == IconColorStyle.ORIGINAL_COLOR && loaded != null -> {
-                Image(
-                    bitmap = loaded.originalColor,
-                    contentDescription = app.label,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .shadow(
+                    elevation = if (isFocused) 12.dp else 5.dp,
+                    shape = shape,
+                    ambientColor = shadowColor,
+                    spotColor = shadowColor
                 )
-            }
-            // 1. Razor-sharp bespoke architectural vector glyph (zero raster blur!)
-            bespokeVector != null && colorStyle != IconColorStyle.ORIGINAL_COLOR -> {
-                val vectorSize = size * 0.54f
-                if (colorStyle == IconColorStyle.VIVID_DUOTONE) {
-                    val duotoneBrush = Brush.linearGradient(
-                        colors = listOf(accents.duotoneStart, accents.duotoneEnd),
-                        start = Offset(0f, 0f),
-                        end = Offset(100f, 100f)
-                    )
-                    Icon(
-                        imageVector = bespokeVector,
-                        contentDescription = app.label,
-                        tint = Color.White,
-                        modifier = Modifier
-                            .size(vectorSize)
-                            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                            .drawWithContent {
-                                drawContent()
-                                drawRect(brush = duotoneBrush, blendMode = BlendMode.SrcIn)
-                            }
-                    )
-                } else {
-                    val tint = when (colorStyle) {
-                        IconColorStyle.STAINED_GLASS -> Color.White.copy(alpha = 0.98f)
-                        IconColorStyle.JEWEL_RIM -> jewelAccent
-                        else -> palette.ink
+                .clip(shape)
+                .background(brush = bgBrush)
+                .border(width = borderWidth, brush = borderBrush, shape = shape)
+                .then(dragModifier)
+                .combinedClickable(
+                    onClick = onClick,
+                    onLongClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onLongClick?.invoke() ?: onSwipeInward?.invoke()
                     }
-                    Icon(
-                        imageVector = bespokeVector,
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            val loaded = asset
+            when {
+                // 0. Full-color original app artwork clipped cleanly inside Spine's bespoke shape
+                colorStyle == IconColorStyle.ORIGINAL_COLOR && loaded != null -> {
+                    Image(
+                        bitmap = loaded.originalColor,
                         contentDescription = app.label,
-                        tint = tint,
-                        modifier = Modifier.size(vectorSize)
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
                     )
                 }
-            }
-            // 2. Crisp hard-cut silhouette / icon pack asset
-            loaded != null -> {
-                when (colorStyle) {
-                    IconColorStyle.ORIGINAL_COLOR -> {
-                        Image(
-                            bitmap = loaded.originalColor,
-                            contentDescription = app.label,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    }
-                    IconColorStyle.VIVID_DUOTONE -> {
+                // 1. Razor-sharp bespoke architectural vector glyph (zero raster blur!)
+                bespokeVector != null && colorStyle != IconColorStyle.ORIGINAL_COLOR -> {
+                    val vectorSize = size * 0.54f
+                    if (colorStyle == IconColorStyle.VIVID_DUOTONE) {
                         val duotoneBrush = Brush.linearGradient(
                             colors = listOf(accents.duotoneStart, accents.duotoneEnd),
                             start = Offset(0f, 0f),
-                            end = Offset(110f, 110f)
+                            end = Offset(100f, 100f)
                         )
-                        Image(
-                            bitmap = loaded.whiteSilhouette,
+                        Icon(
+                            imageVector = bespokeVector,
                             contentDescription = app.label,
-                            contentScale = ContentScale.Fit,
+                            tint = Color.White,
                             modifier = Modifier
-                                .fillMaxSize()
-                                .padding(glyphPadding)
+                                .size(vectorSize)
                                 .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                                 .drawWithContent {
                                     drawContent()
                                     drawRect(brush = duotoneBrush, blendMode = BlendMode.SrcIn)
                                 }
                         )
-                    }
-                    IconColorStyle.STAINED_GLASS -> {
-                        Image(
-                            bitmap = loaded.whiteSilhouette,
+                    } else {
+                        val tint = when (colorStyle) {
+                            IconColorStyle.STAINED_GLASS -> Color.White.copy(alpha = 0.98f)
+                            IconColorStyle.JEWEL_RIM -> jewelAccent
+                            else -> palette.ink
+                        }
+                        Icon(
+                            imageVector = bespokeVector,
                             contentDescription = app.label,
-                            contentScale = ContentScale.Fit,
-                            colorFilter = ColorFilter.tint(Color.White.copy(alpha = 0.98f)),
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(glyphPadding)
+                            tint = tint,
+                            modifier = Modifier.size(vectorSize)
                         )
                     }
-                    IconColorStyle.JEWEL_RIM -> {
-                        Image(
-                            bitmap = loaded.whiteSilhouette,
-                            contentDescription = app.label,
-                            contentScale = ContentScale.Fit,
-                            colorFilter = ColorFilter.tint(jewelAccent),
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(glyphPadding)
-                        )
-                    }
-                    IconColorStyle.MONOCHROME -> {
-                        if (renderStyle == IconRenderStyle.PURE_SILHOUETTE) {
+                }
+                // 2. Crisp hard-cut silhouette / icon pack asset
+                loaded != null -> {
+                    when (colorStyle) {
+                        IconColorStyle.ORIGINAL_COLOR -> {
+                            Image(
+                                bitmap = loaded.originalColor,
+                                contentDescription = app.label,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                        IconColorStyle.VIVID_DUOTONE -> {
+                            val duotoneBrush = Brush.linearGradient(
+                                colors = listOf(accents.duotoneStart, accents.duotoneEnd),
+                                start = Offset(0f, 0f),
+                                end = Offset(110f, 110f)
+                            )
                             Image(
                                 bitmap = loaded.whiteSilhouette,
                                 contentDescription = app.label,
                                 contentScale = ContentScale.Fit,
-                                colorFilter = ColorFilter.tint(palette.ink),
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .padding(glyphPadding)
+                                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                                    .drawWithContent {
+                                        drawContent()
+                                        drawRect(brush = duotoneBrush, blendMode = BlendMode.SrcIn)
+                                    }
                             )
-                        } else {
-                            val softBmp = if (palette.isLight) loaded.softMonochromeLight else loaded.softMonochromeDark
+                        }
+                        IconColorStyle.STAINED_GLASS -> {
                             Image(
-                                bitmap = softBmp,
+                                bitmap = loaded.whiteSilhouette,
                                 contentDescription = app.label,
                                 contentScale = ContentScale.Fit,
+                                colorFilter = ColorFilter.tint(Color.White.copy(alpha = 0.98f)),
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .padding(glyphPadding)
                             )
                         }
+                        IconColorStyle.JEWEL_RIM -> {
+                            Image(
+                                bitmap = loaded.whiteSilhouette,
+                                contentDescription = app.label,
+                                contentScale = ContentScale.Fit,
+                                colorFilter = ColorFilter.tint(jewelAccent),
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(glyphPadding)
+                            )
+                        }
+                        IconColorStyle.MONOCHROME -> {
+                            if (renderStyle == IconRenderStyle.PURE_SILHOUETTE) {
+                                Image(
+                                    bitmap = loaded.whiteSilhouette,
+                                    contentDescription = app.label,
+                                    contentScale = ContentScale.Fit,
+                                    colorFilter = ColorFilter.tint(palette.ink),
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(glyphPadding)
+                                )
+                            } else {
+                                val softBmp = if (palette.isLight) loaded.softMonochromeLight else loaded.softMonochromeDark
+                                Image(
+                                    bitmap = softBmp,
+                                    contentDescription = app.label,
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(glyphPadding)
+                                )
+                            }
+                        }
                     }
                 }
-            }
-            else -> {
-                val fallbackInk = if (colorStyle == IconColorStyle.STAINED_GLASS) Color.White else palette.ink
-                Text(
-                    text = app.label.take(1).uppercase(),
-                    color = fallbackInk,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Light
-                )
+                else -> {
+                    val fallbackInk = if (colorStyle == IconColorStyle.STAINED_GLASS) Color.White else palette.ink
+                    Text(
+                        text = app.label.take(1).uppercase(),
+                        color = fallbackInk,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Light
+                    )
+                }
             }
         }
 
         val effectiveCount = if (unreadCount > 0) unreadCount else if (hasUnreadDot) 1 else 0
         if (effectiveCount > 0 && badgeStyle != com.spinelauncher.data.NotificationBadgeStyle.OFF) {
-            val dotPad = if (shapeStyle == IconShapeStyle.SOFT_HEX) 7.dp else 4.dp
+            val cutoutColor = if (palette.isLight) Color(0xFFE2EAE3) else Color(0xFF101713)
+            val badgeRed = Color(0xFFFF4D4F)
             if (badgeStyle == com.spinelauncher.data.NotificationBadgeStyle.COUNT) {
                 val badgeText = if (effectiveCount > 9) "9+" else effectiveCount.toString()
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(dotPad)
-                        .size(width = if (effectiveCount > 9) 20.dp else 16.dp, height = 16.dp)
+                        .offset(x = 3.dp, y = (-3).dp)
+                        .size(width = if (effectiveCount > 9) 21.dp else 18.dp, height = 18.dp)
                         .clip(CircleShape)
-                        .background(palette.scrubberActiveBg)
-                        .border(0.75.dp, palette.glassBorder, CircleShape),
+                        .background(badgeRed)
+                        .border(1.5.dp, cutoutColor, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = badgeText,
-                        color = palette.scrubberActiveInk,
-                        fontSize = 9.sp,
+                        color = Color.White,
+                        fontSize = 9.5.sp,
                         fontWeight = FontWeight.Bold,
-                        lineHeight = 9.sp
+                        lineHeight = 9.5.sp
                     )
                 }
             } else {
-                val dotColor = if (colorStyle == IconColorStyle.STAINED_GLASS) Color.White else palette.ink
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(if (shapeStyle == IconShapeStyle.SOFT_HEX) 9.dp else 6.dp)
-                        .size(6.dp)
+                        .offset(x = 1.dp, y = (-1).dp)
+                        .size(9.dp)
                         .clip(CircleShape)
-                        .background(dotColor)
+                        .background(badgeRed)
+                        .border(1.5.dp, cutoutColor, CircleShape)
                 )
             }
         }

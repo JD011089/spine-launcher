@@ -146,38 +146,64 @@ private enum class ThumbDomeFace { T9_DIAL, MEDIA, TIMER, WEATHER }
 object ThumbArcGeometry {
     data class Metrics(
         val domeDiameterDp: Float,
-        val arcRadiusDp: Float,
+        val arcRadiusXDp: Float,
+        val arcRadiusYDp: Float,
         val iconSizeDp: Float,
+        val labelWidthDp: Float,
         val toolButtonSizeDp: Float,
         val toolSidePaddingDp: Float,
         val toolGapDp: Float,
         val domeBottomPadDp: Float,
         val containerHeightDp: Float
-    )
+    ) {
+        val arcRadiusDp: Float get() = arcRadiusXDp
+    }
 
-    fun computeMetrics(screenWidthDp: Float, requestedIconSizeDp: Float): Metrics {
-        val iconSize = requestedIconSizeDp.coerceIn(46f, 58f)
-        val domeDiameter = (screenWidthDp * 0.34f).coerceIn(124f, 146f)
+    fun computeMetrics(
+        screenWidthDp: Float,
+        requestedIconSizeDp: Float,
+        itemCount: Int = 6,
+        showLabels: Boolean = true
+    ): Metrics {
+        val count = itemCount.coerceIn(1, 6)
+        // Adaptively cap icon size on compact screens so 5-6 orbs + labels never collide
+        val maxIconForWidth = when {
+            count >= 6 && showLabels -> (screenWidthDp - 64f) / 5.75f
+            count == 5 && showLabels -> (screenWidthDp - 48f) / 5.25f
+            else -> 58f
+        }
+        val iconSize = requestedIconSizeDp.coerceAtMost(maxIconForWidth).coerceIn(44f, 58f)
+        val domeDiameter = (screenWidthDp * 0.325f).coerceIn(118f, 138f)
         val domeBottomPad = 14f
-        val sideSafeMargin = 20f
+        val sideSafeMargin = 12f
+        val labelWidth = iconSize + 10f
 
-        // Outermost arc angle is -158° / -22° -> cos(22°) ≈ 0.9272
-        val maxRadiusForWidth = ((screenWidthDp / 2f) - (iconSize / 2f) - sideSafeMargin) / 0.9272f
-        val minRadiusForDome = (domeDiameter / 2f) + (iconSize / 2f) + 34f
-        val targetRadius = (screenWidthDp * 0.385f).coerceIn(minRadiusForDome, 164f)
-        val arcRadius = minOf(targetRadius, maxRadiusForWidth).coerceAtLeast(minRadiusForDome)
+        val angles = arcAnglesDegrees(count)
+        val maxAbsCos = angles.maxOfOrNull { kotlin.math.abs(cos(it * PI / 180.0)).toFloat() }
+            ?.coerceAtLeast(0.01f) ?: 0.9613f
+
+        val halfItemX = (if (showLabels) labelWidth else iconSize) / 2f
+        val maxRadiusForWidth = ((screenWidthDp / 2f) - halfItemX - sideSafeMargin) / maxAbsCos
+        val minRadiusForDome = (domeDiameter / 2f) + (iconSize / 2f) + 32f
+        val targetRadius = (screenWidthDp * 0.425f).coerceIn(minRadiusForDome, 170f)
+        val arcRadiusX = minOf(targetRadius, maxRadiusForWidth).coerceAtLeast(minRadiusForDome)
+        // Gently taller vertical arch creates clean vertical stepping between outer and inner labels
+        val yStretch = if (showLabels && count >= 5) 1.20f else 1.08f
+        val arcRadiusY = arcRadiusX * yStretch
 
         val toolSize = if (screenWidthDp >= 385f) 42f else 38f
         val toolSidePad = if (screenWidthDp >= 385f) 18f else 14f
         val toolGap = if (screenWidthDp >= 385f) 8f else 6f
 
         val domeCenterFromBottom = domeBottomPad + domeDiameter / 2f
-        val containerHeight = domeCenterFromBottom + arcRadius + iconSize / 2f + 10f
+        val containerHeight = domeCenterFromBottom + arcRadiusY + iconSize / 2f + 10f
 
         return Metrics(
             domeDiameterDp = domeDiameter,
-            arcRadiusDp = arcRadius,
+            arcRadiusXDp = arcRadiusX,
+            arcRadiusYDp = arcRadiusY,
             iconSizeDp = iconSize,
+            labelWidthDp = labelWidth,
             toolButtonSizeDp = toolSize,
             toolSidePaddingDp = toolSidePad,
             toolGapDp = toolGap,
@@ -192,10 +218,10 @@ object ThumbArcGeometry {
         if (count == 1) return listOf(-90.0)
         val (start, end) = when (count) {
             2 -> -118.0 to -62.0
-            3 -> -136.0 to -44.0
-            4 -> -148.0 to -32.0
-            5 -> -156.0 to -24.0
-            else -> -158.0 to -22.0
+            3 -> -138.0 to -42.0
+            4 -> -150.0 to -30.0
+            5 -> -158.0 to -22.0
+            else -> -164.0 to -16.0
         }
         val step = (end - start) / (count - 1)
         return List(count) { i -> start + i * step }
@@ -782,25 +808,28 @@ fun ThumbArcHomeScreen(
                 Spacer(modifier = Modifier.height(10.dp))
 
                 // 3. Bottom Thumb Arc Zone: Ambient Glow + Half-Arc App Orbs + Glass T9 Dome + Flanking Quick Tools
+                val arcApps = state.activeDeckApps.take(6)
                 BoxWithConstraints(
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    val metrics = remember(maxWidth, prefs.iconSizeDp) {
+                    val metrics = remember(maxWidth, prefs.iconSizeDp, arcApps.size, prefs.showAppLabels) {
                         ThumbArcGeometry.computeMetrics(
                             screenWidthDp = maxWidth.value,
-                            requestedIconSizeDp = prefs.iconSizeDp
+                            requestedIconSizeDp = prefs.iconSizeDp,
+                            itemCount = arcApps.size,
+                            showLabels = prefs.showAppLabels
                         )
                     }
                     val containerW = maxWidth
                     val containerH = metrics.containerHeightDp.dp
                     val domeDiameter = metrics.domeDiameterDp.dp
-                    val arcRadius = metrics.arcRadiusDp.dp
+                    val arcRadiusX = metrics.arcRadiusXDp.dp
+                    val arcRadiusY = metrics.arcRadiusYDp.dp
                     val iconSize = metrics.iconSizeDp.dp
-                    val colWidth = iconSize + 24.dp
+                    val colWidth = metrics.labelWidthDp.dp
 
                     val cxDp = containerW / 2f
                     val cyDp = containerH - metrics.domeBottomPadDp.dp - (domeDiameter / 2f)
-                    val arcApps = state.activeDeckApps.take(6)
 
                     var arcSwipeAccumX by remember { mutableFloatStateOf(0f) }
                     var arcSwipedX by remember { mutableStateOf(false) }
@@ -846,7 +875,7 @@ fun ThumbArcHomeScreen(
                         Canvas(modifier = Modifier.fillMaxSize()) {
                             val cxPx = cxDp.toPx()
                             val cyPx = cyDp.toPx()
-                            val auraRadius = arcRadius.toPx() * 1.42f
+                            val auraRadius = maxOf(arcRadiusX.toPx(), arcRadiusY.toPx()) * 1.32f
                             val glowColor = if (prefs.haloRingEnabled) animatedHaloColor else palette.ink
 
                             drawCircle(
@@ -928,9 +957,10 @@ fun ThumbArcHomeScreen(
                                         horizontalAlignment = Alignment.CenterHorizontally,
                                         modifier = Modifier
                                             .offset {
-                                                val rPx = arcRadius.toPx()
-                                                val centerX = cxDp.toPx() + cos(angleRad) * rPx
-                                                val centerY = cyDp.toPx() + sin(angleRad) * rPx
+                                                val rxPx = arcRadiusX.toPx()
+                                                val ryPx = arcRadiusY.toPx()
+                                                val centerX = cxDp.toPx() + cos(angleRad) * rxPx
+                                                val centerY = cyDp.toPx() + sin(angleRad) * ryPx
                                                 IntOffset(
                                                     x = (centerX - colWidth.toPx() / 2f).roundToInt(),
                                                     y = (centerY - iconSize.toPx() / 2f).roundToInt()
@@ -955,12 +985,12 @@ fun ThumbArcHomeScreen(
                                             onLongClick = { onToggleSubTray(app) }
                                         )
                                         if (prefs.showAppLabels) {
-                                            Spacer(modifier = Modifier.height(5.dp))
+                                            Spacer(modifier = Modifier.height(3.dp))
                                             Text(
                                                 text = app.label,
                                                 color = if (isDimmed) palette.inkFaint else palette.ink,
-                                                fontSize = 11.sp,
-                                                lineHeight = 13.sp,
+                                                fontSize = 10.sp,
+                                                lineHeight = 12.sp,
                                                 fontWeight = FontWeight.Medium,
                                                 textAlign = TextAlign.Center,
                                                 maxLines = 1,

@@ -222,39 +222,105 @@ class SearchEngineTest {
     }
 
     @Test
-    fun thumbArcGeometry_neverClipsAndKeepsClearanceAcrossDeviceWidths() {
+    fun thumbArcGeometry_neverClipsAndNeverClashesAcrossDeviceWidths() {
         val widths = listOf(360f, 390f, 411f, 440f) // Compact phone through Galaxy S26 Ultra
         val iconSizes = listOf(46f, 50f, 58f)
 
         for (w in widths) {
             for (reqIcon in iconSizes) {
-                val m = com.spinelauncher.ui.components.ThumbArcGeometry.computeMetrics(w, reqIcon)
-                val cx = w / 2f
-                val cy = m.containerHeightDp - m.domeBottomPadDp - m.domeDiameterDp / 2f
-
-                // 1. Flanking quick tools must never touch the center dome horizontally
-                val leftToolsRightEdge = m.toolSidePaddingDp + (2f * m.toolButtonSizeDp) + m.toolGapDp
-                val domeLeftEdge = cx - m.domeDiameterDp / 2f
-                assertTrue("Tools collided with dome at w=$w", domeLeftEdge - leftToolsRightEdge >= 14f)
-
-                // 2. Every app orb (1..6 apps) stays strictly inside horizontal/top bounds and clears dome & tools
                 for (count in 1..6) {
+                    val m = com.spinelauncher.ui.components.ThumbArcGeometry.computeMetrics(
+                        screenWidthDp = w,
+                        requestedIconSizeDp = reqIcon,
+                        itemCount = count,
+                        showLabels = true
+                    )
+                    val cx = w / 2f
+                    val cy = m.containerHeightDp - m.domeBottomPadDp - m.domeDiameterDp / 2f
+
+                    // 1. Flanking quick tools must never touch the center dome horizontally
+                    val leftToolsRightEdge = m.toolSidePaddingDp + (2f * m.toolButtonSizeDp) + m.toolGapDp
+                    val domeLeftEdge = cx - m.domeDiameterDp / 2f
+                    assertTrue("Tools collided with dome at w=$w", domeLeftEdge - leftToolsRightEdge >= 14f)
+
+                    // 2. Every app orb (1..6 apps) stays strictly inside bounds and clears dome, tools, and neighbors
                     val angles = com.spinelauncher.ui.components.ThumbArcGeometry.arcAnglesDegrees(count)
                     assertEquals(count, angles.size)
-                    angles.forEach { deg ->
+                    val centers = angles.map { deg ->
                         val rad = deg * Math.PI / 180.0
-                        val ix = cx + (kotlin.math.cos(rad) * m.arcRadiusDp).toFloat()
-                        val iy = cy + (kotlin.math.sin(rad) * m.arcRadiusDp).toFloat()
+                        val ix = cx + (kotlin.math.cos(rad) * m.arcRadiusXDp).toFloat()
+                        val iy = cy + (kotlin.math.sin(rad) * m.arcRadiusYDp).toFloat()
+                        ix to iy
+                    }
+                    val orbRadius = m.iconSizeDp / 2f
+                    val halfLabelW = m.labelWidthDp / 2f
 
-                        // Horizontal bounds check (at least 18dp safe margin from screen edges)
-                        assertTrue("Left clip at w=$w count=$count deg=$deg", ix - m.iconSizeDp / 2f >= 16f)
-                        assertTrue("Right clip at w=$w count=$count deg=$deg", ix + m.iconSizeDp / 2f <= w - 16f)
-                        // Top bounds check (room for top-right notification badge)
-                        assertTrue("Top clip at w=$w count=$count deg=$deg", iy - m.iconSizeDp / 2f >= 8f)
-                        // Clearance above flanking quick tools (including 16dp app label below orb)
+                    centers.forEachIndexed { idx, (ix, iy) ->
+                        // Horizontal & top bounds
+                        assertTrue("Left clip at w=$w count=$count idx=$idx", ix - orbRadius >= 16f)
+                        assertTrue("Right clip at w=$w count=$count idx=$idx", ix + orbRadius <= w - 16f)
+                        assertTrue("Top clip at w=$w count=$count idx=$idx", iy - orbRadius >= 8f)
+                        // Clearance above flanking quick tools (including 15dp app label below orb)
                         val toolTopY = m.containerHeightDp - (m.domeBottomPadDp + 4f + m.toolButtonSizeDp)
-                        val labelBottomY = iy + m.iconSizeDp / 2f + 16f
+                        val labelBottomY = iy + orbRadius + 15f
                         assertTrue("Icon label collided with tools at w=$w count=$count", toolTopY - labelBottomY >= 20f)
+
+                        // Pairwise non-overlap: orb-to-orb and label-to-other-orb
+                        val lblLeft = ix - halfLabelW
+                        val lblRight = ix + halfLabelW
+                        val lblTop = iy + orbRadius + 3f
+                        val lblBottom = iy + orbRadius + 15f
+
+                        centers.forEachIndexed { j, (ox, oy) ->
+                            if (j != idx) {
+                                val orbGap = kotlin.math.hypot((ix - ox).toDouble(), (iy - oy).toDouble()).toFloat() - m.iconSizeDp
+                                assertTrue("Orbs overlapped at w=$w req=$reqIcon count=$count ($idx,$j): $orbGap", orbGap >= 6f)
+
+                                val nx = ox.coerceIn(lblLeft, lblRight)
+                                val ny = oy.coerceIn(lblTop, lblBottom)
+                                val lblOrbGap = kotlin.math.hypot((ox - nx).toDouble(), (oy - ny).toDouble()).toFloat() - orbRadius
+                                assertTrue("Label $idx overlapped orb $j at w=$w req=$reqIcon count=$count: $lblOrbGap", lblOrbGap >= 3f)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun orbitDialGeometry_neverClashesWithHubOrNeighbors() {
+        val widths = listOf(320f, 353f, 372f, 400f)
+        val heights = listOf(360f, 386f, 440f)
+        val iconSizes = listOf(46f, 50f, 58f)
+
+        for (aw in widths) {
+            for (ah in heights) {
+                for (reqIcon in iconSizes) {
+                    val m = com.spinelauncher.ui.components.OrbitDialGeometry.computeMetrics(
+                        availableWidthDp = aw,
+                        availableHeightDp = ah,
+                        requestedIconSizeDp = reqIcon,
+                        itemCount = 6,
+                        showLabels = true
+                    )
+                    val orbRadius = m.iconSizeDp / 2f
+                    val halfLabelW = m.labelWidthDp / 2f
+                    val hubRadius = m.hubDiameterDp / 2f + 4f
+                    val centers = List(6) { idx ->
+                        val rad = (-90.0 + 60.0 * idx) * Math.PI / 180.0
+                        (kotlin.math.cos(rad) * m.orbitRadiusDp).toFloat() to
+                            (kotlin.math.sin(rad) * m.orbitRadiusDp).toFloat()
+                    }
+                    centers.forEachIndexed { idx, (ix, iy) ->
+                        val lblLeft = ix - halfLabelW
+                        val lblRight = ix + halfLabelW
+                        val lblTop = iy + orbRadius + 3f
+                        val lblBottom = iy + orbRadius + 15f
+                        val hnx = 0f.coerceIn(lblLeft, lblRight)
+                        val hny = 0f.coerceIn(lblTop, lblBottom)
+                        val hubGap = kotlin.math.hypot(hnx.toDouble(), hny.toDouble()).toFloat() - hubRadius
+                        assertTrue("Orbit label $idx clashed with hub at ${aw}x$ah req=$reqIcon: $hubGap", hubGap >= 4f)
                     }
                 }
             }

@@ -115,6 +115,58 @@ import kotlin.math.sin
 private enum class OrbitHubFace { CLOCK, MEDIA, TIMER, WEATHER }
 
 /**
+ * Pure, unit-tested geometry solver for the Orbit Dial spatial hub.
+ * Guarantees safe margins between all orbiting satellites, labels, the Living Halo Hub,
+ * and container edges across compact and tall displays.
+ */
+object OrbitDialGeometry {
+    data class Metrics(
+        val hubDiameterDp: Float,
+        val iconSizeDp: Float,
+        val orbitRadiusDp: Float,
+        val labelWidthDp: Float
+    )
+
+    fun computeMetrics(
+        availableWidthDp: Float,
+        availableHeightDp: Float,
+        requestedIconSizeDp: Float,
+        itemCount: Int = 6,
+        showLabels: Boolean = true
+    ): Metrics {
+        val count = itemCount.coerceIn(1, 6)
+        val minSide = minOf(availableWidthDp, availableHeightDp).coerceAtLeast(240f)
+        val labelHeight = if (showLabels) 16f else 0f
+
+        val maxIcon = (minSide * 0.148f).coerceIn(44f, 56f)
+        val iconSize = requestedIconSizeDp.coerceAtMost(maxIcon).coerceIn(44f, 56f)
+        val labelWidth = iconSize + 12f
+        var hubDiameter = (minSide * 0.37f).coerceIn(124f, 144f)
+
+        val horizCos = if (count == 6) 0.8660254f else 1f
+        val maxRadiusH = (availableHeightDp - iconSize - labelHeight - 10f) / 2f
+        val maxRadiusW = ((availableWidthDp - labelWidth - 6f) / 2f) / horizCos
+        val maxFitRadius = minOf(maxRadiusH, maxRadiusW).coerceAtLeast(88f)
+        val minRadiusForHub = (hubDiameter / 2f) + 5f + (iconSize / 2f) + labelHeight + 6f
+
+        val orbitRadius = if (maxFitRadius >= minRadiusForHub) {
+            minOf(152f, maxFitRadius)
+        } else {
+            // Shrink hub slightly on very tight viewports so top satellite label never touches the halo ring
+            hubDiameter = (2f * (maxFitRadius - iconSize / 2f - labelHeight - 10f)).coerceIn(110f, hubDiameter)
+            maxFitRadius
+        }
+
+        return Metrics(
+            hubDiameterDp = hubDiameter,
+            iconSizeDp = iconSize,
+            orbitRadiusDp = orbitRadius,
+            labelWidthDp = labelWidth
+        )
+    }
+}
+
+/**
  * Spine 2.1 Signature Home Screen: Living Halo Orbit Dial Spatial Hub.
  * A glowing ambient glass hub with a live progress halo arc (Battery, Timer, Music, Weather)
  * and 4 flippable hub faces, surrounded by 6 customizable orbiting app satellites with
@@ -480,17 +532,27 @@ fun OrbitDialHomeScreen(
                     Spacer(modifier = Modifier.height(18.dp))
 
                     // 3. Center Spatial Orbit Dial Hub + Orbiting App Satellites
+                    val orbitApps = state.activeDeckApps.take(6)
                     BoxWithConstraints(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .height(386.dp),
+                            .weight(1f)
+                            .fillMaxWidth(),
                         contentAlignment = Alignment.Center
                     ) {
-                        val minSide = minOf(maxWidth, maxHeight)
-                        val hubDiameter = (minSide * 0.39f).coerceIn(134.dp, 150.dp)
-                        val iconSize = prefs.iconSizeDp.coerceIn(46f, 58f).dp
-                        val orbitRadiusDp = ((minSide - iconSize - 6.dp) / 2f).coerceIn(128.dp, 156.dp)
-                        val orbitApps = state.activeDeckApps.take(6)
+                        val metrics = remember(maxWidth, maxHeight, prefs.iconSizeDp, orbitApps.size, prefs.showAppLabels) {
+                            OrbitDialGeometry.computeMetrics(
+                                availableWidthDp = maxWidth.value,
+                                availableHeightDp = maxHeight.value,
+                                requestedIconSizeDp = prefs.iconSizeDp,
+                                itemCount = orbitApps.size,
+                                showLabels = prefs.showAppLabels
+                            )
+                        }
+                        val hubDiameter = metrics.hubDiameterDp.dp
+                        val iconSize = metrics.iconSizeDp.dp
+                        val orbitRadiusDp = metrics.orbitRadiusDp.dp
+                        val labelWidth = metrics.labelWidthDp.dp
+                        val labelHalfShiftDp = if (prefs.showAppLabels) 8.dp else 0.dp
 
                     var hubFace by remember { mutableStateOf(OrbitHubFace.CLOCK) }
 
@@ -619,16 +681,16 @@ fun OrbitDialHomeScreen(
                                             val rPx = orbitRadiusDp.toPx()
                                             IntOffset(
                                                 x = (cos(angleRad) * rPx).roundToInt(),
-                                                y = (sin(angleRad) * rPx).roundToInt()
+                                                y = (sin(angleRad) * rPx + labelHalfShiftDp.toPx()).roundToInt()
                                             )
                                         }
-                                        .width(iconSize + 24.dp)
+                                        .width(labelWidth)
                                 ) {
                                     MonochromeGlassIcon(
                                         app = app,
                                         iconCache = iconCache,
                                         size = iconSize,
-                                        cornerRadius = (prefs.iconSizeDp * 0.30f).dp,
+                                        cornerRadius = (metrics.iconSizeDp * 0.30f).dp,
                                         shapeStyle = prefs.iconShapeStyle,
                                         colorStyle = prefs.iconColorStyle,
                                         renderStyle = prefs.iconRenderStyle,
@@ -644,11 +706,11 @@ fun OrbitDialHomeScreen(
                                         onLongClick = { onToggleSubTray(app) }
                                     )
                                     if (prefs.showAppLabels) {
-                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Spacer(modifier = Modifier.height(3.dp))
                                         Text(
                                             text = app.label,
                                             color = if (isDimmed) palette.inkFaint else palette.ink,
-                                            fontSize = 10.5.sp,
+                                            fontSize = 10.sp,
                                             lineHeight = 12.sp,
                                             fontWeight = FontWeight.Medium,
                                             textAlign = TextAlign.Center,

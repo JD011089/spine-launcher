@@ -166,7 +166,7 @@ class MonochromeIconCache(private val context: Context) {
             if (mono != null) {
                 val output = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
                 val canvas = Canvas(output)
-                val inset = (-sizePx * 0.22f).toInt()
+                val inset = (-sizePx * 0.16f).toInt()
                 mono.setBounds(inset, inset, sizePx - inset, sizePx - inset)
                 mono.colorFilter = PorterDuffColorFilter(pureWhite, PorterDuff.Mode.SRC_IN)
                 mono.draw(canvas)
@@ -311,8 +311,8 @@ class MonochromeIconCache(private val context: Context) {
                     val i = y * w + x
                     val srcA = ((pixels[i] ushr 24) and 0xFF) / 255f
                     val rel = dists[i] / maxDist
-                    // Suppress low-distance background gradient/shadows (< 0.34) and snap logo edges crisp
-                    val crispMask = ((rel - 0.34f) / 0.22f).coerceIn(0f, 1f)
+                    // Suppress low-distance background gradient/shadows (< 0.36) and snap logo edges crisp
+                    val crispMask = ((rel - 0.36f) / 0.20f).coerceIn(0f, 1f)
                     val radial = sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy))
                     val edgeMask = ((maxR - radial) / (w * 0.06f)).coerceIn(0f, 1f)
                     val outA = (crispMask * srcA * edgeMask * 255f).toInt().coerceIn(0, 255)
@@ -320,10 +320,21 @@ class MonochromeIconCache(private val context: Context) {
                 }
             }
         } else {
-            // Transparent-backed foreground glyph: razor-sharp alpha threshold kills drop-shadow fog
+            // Transparent-backed foreground glyph: strip dark semi-transparent drop shadows
+            // (which otherwise become fuzzy white halos) and snap glyph edges razor-sharp.
             for (i in pixels.indices) {
-                val a = (pixels[i] ushr 24) and 0xFF
-                val crispA = if (a < 75) 0 else (((a - 75f) / 140f).coerceIn(0f, 1f) * 255f).toInt()
+                val p = pixels[i]
+                val a = (p ushr 24) and 0xFF
+                val r = (p shr 16) and 0xFF
+                val g = (p shr 8) and 0xFF
+                val b = p and 0xFF
+                val lum = (r * 30 + g * 59 + b * 11) / 100
+                val isDropShadow = a < 215 && lum < 55
+                val crispA = if (isDropShadow || a < 130) {
+                    0
+                } else {
+                    (((a - 130f) / 85f).coerceIn(0f, 1f) * 255f).toInt()
+                }
                 outPixels[i] = (crispA shl 24) or (tintR shl 16) or (tintG shl 8) or tintB
             }
         }

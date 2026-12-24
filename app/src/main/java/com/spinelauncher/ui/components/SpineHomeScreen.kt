@@ -24,6 +24,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -163,7 +164,7 @@ fun SpineHomeScreen(
             Modifier.statusBarsPadding()
         }
 
-        Box(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .then(topInsetModifier)
@@ -251,7 +252,26 @@ fun SpineHomeScreen(
                     )
                 }
         ) {
+            val totalRailSlots = (state.activeDeckUpperApps.size + state.pinnedAnchorApps.size).coerceAtLeast(1)
+            val dividerExtraDp = if (state.pinnedAnchorApps.isNotEmpty()) 22f else 0f
+            val labelExtraDp = if (prefs.showAppLabels) 15f else 0f
+            val headerReserveDp = (prefs.clockSizeSp + 116f).coerceIn(168f, 224f)
+            val availableRailHeightDp = (maxHeight.value - headerReserveDp - prefs.railBottomOffsetDp - dividerExtraDp)
+                .coerceAtLeast(220f)
+            val baseSpacingDp = if (prefs.showAppLabels) 7f else 10f
+            val maxSlotIconDp = ((availableRailHeightDp - baseSpacingDp * (totalRailSlots - 1)) / totalRailSlots) - labelExtraDp
+            val effectiveIconSizeDp = prefs.iconSizeDp.coerceAtMost(maxSlotIconDp).coerceIn(38f, 58f)
+            val effectiveSpacingDp = if (maxSlotIconDp < prefs.iconSizeDp) {
+                (baseSpacingDp - 2f).coerceAtLeast(4f)
+            } else {
+                baseSpacingDp
+            }
+
             // 1. Option C Top Header: Clock + Metadata + 1-Tap Deck Pills + "G Feed" Pill + Live Quiet Alert Digest
+            val railColumnWidthDp = effectiveIconSizeDp + 16f
+            val canvasRailClearance = (railColumnWidthDp + 44f).dp
+            val headerRailClearance = (railColumnWidthDp + 28f).dp
+
             TopDeckHeader(
                 clockBattery = state.clockBattery,
                 clockSizeSp = prefs.clockSizeSp,
@@ -267,13 +287,15 @@ fun SpineHomeScreen(
                 onOpenSettings = onOpenSettings,
                 modifier = Modifier
                     .align(if (railSide == RailSide.RIGHT) Alignment.TopStart else Alignment.TopEnd)
-                    .padding(horizontal = 24.dp, vertical = 22.dp)
+                    .padding(
+                        start = if (railSide == RailSide.RIGHT) 24.dp else headerRailClearance,
+                        end = if (railSide == RailSide.RIGHT) headerRailClearance else 24.dp,
+                        top = 22.dp,
+                        bottom = 22.dp
+                    )
             )
 
             // 2. Dual Independently-Scrollable Bottom Canvas (Strict horizontal clearance from labeled Spine rail!)
-            val railColumnWidthDp = prefs.iconSizeDp + 16f
-            val canvasRailClearance = (railColumnWidthDp + 44f).dp
-
             SpineLeftCanvas(
                 state = state,
                 widgetHostManager = widgetHostManager,
@@ -362,9 +384,9 @@ fun SpineHomeScreen(
                     )
                 }
 
-                val iconSize = prefs.iconSizeDp.dp
-                val corner = (prefs.iconSizeDp * 0.30f).dp
-                val itemSpacing = if (prefs.showAppLabels) 7.dp else 10.dp
+                val iconSize = effectiveIconSizeDp.dp
+                val corner = (effectiveIconSizeDp * 0.30f).dp
+                val itemSpacing = effectiveSpacingDp.dp
 
                 Column(
                     verticalArrangement = Arrangement.spacedBy(itemSpacing),
