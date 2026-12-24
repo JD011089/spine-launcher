@@ -46,7 +46,9 @@ import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -120,6 +122,7 @@ fun SpineHomeScreen(
     onCustomizeSubTray: (String) -> Unit,
     onDismissNotification: (String) -> Unit,
     onSelectDeck: (Int) -> Unit,
+    onEditDeckDirect: (Int) -> Unit,
     onCycleDeck: (Int) -> Unit,
     onOpenDrawer: () -> Unit,
     onExpandShade: () -> Unit,
@@ -268,8 +271,8 @@ fun SpineHomeScreen(
             // Keep bottom offset reasonable so lifting the rail never shoves icons into the top header
             val minNeededRailDp = totalRailSlots * (38f + labelExtraDp) + (totalRailSlots - 1) * 4f + dividerExtraDp
             val effectiveBottomOffsetDp = prefs.railBottomOffsetDp
-                .coerceAtMost((maxLowerBandDp - minNeededRailDp).coerceAtLeast(12f))
-                .coerceAtLeast(12f)
+                .coerceAtMost((maxLowerBandDp - minNeededRailDp).coerceAtLeast(22f))
+                .coerceAtLeast(22f)
             val availableRailHeightDp = (maxLowerBandDp - effectiveBottomOffsetDp - dividerExtraDp).coerceAtLeast(180f)
             val baseSpacingDp = if (prefs.showAppLabels) 6f else 9f
             val maxSlotIconDp = ((availableRailHeightDp - baseSpacingDp * (totalRailSlots - 1)) / totalRailSlots) - labelExtraDp
@@ -280,10 +283,10 @@ fun SpineHomeScreen(
                 baseSpacingDp
             }
 
-            // 1. Option C Top Header: Clock + Metadata + 1-Tap Deck Pills + "G Feed" Pill + Live Quiet Alert Digest
+            // 1. Clean Editorial Top Header: Clock + Title-Case Metadata + Single-Row Deck Pills
             val railColumnWidthDp = effectiveIconSizeDp + 16f
-            val canvasRailClearance = (railColumnWidthDp + 44f).dp
-            val headerRailClearance = (railColumnWidthDp + 28f).dp
+            val canvasRailClearance = (railColumnWidthDp + 38f).dp
+            val headerRailClearance = (railColumnWidthDp + 44f).dp
 
             TopDeckHeader(
                 clockBattery = state.clockBattery,
@@ -291,22 +294,95 @@ fun SpineHomeScreen(
                 weather = state.weather,
                 decks = state.decks,
                 activeDeckIndex = state.activeDeckIndex,
-                unreadCount = state.activeAlerts.size,
-                showGoogleFeedPill = prefs.swipeRightForGoogleFeed,
                 railSide = railSide,
                 onSelectDeck = onSelectDeck,
-                onOpenGoogleFeed = onOpenGoogleFeed,
-                onOpenLatestAlert = onOpenAlertDigest,
-                onOpenSettings = onOpenSettings,
+                onEditDeckDirect = onEditDeckDirect,
                 modifier = Modifier
                     .align(if (railSide == RailSide.RIGHT) Alignment.TopStart else Alignment.TopEnd)
                     .padding(
-                        start = if (railSide == RailSide.RIGHT) 24.dp else headerRailClearance,
-                        end = if (railSide == RailSide.RIGHT) headerRailClearance else 24.dp,
-                        top = 18.dp,
+                        start = if (railSide == RailSide.RIGHT) 20.dp else headerRailClearance,
+                        end = if (railSide == RailSide.RIGHT) headerRailClearance else 20.dp,
+                        top = 14.dp,
                         bottom = 12.dp
                     )
             )
+
+            // 1b. Discreet Opposite-Corner Utility Controls (G / Alerts / Settings — matches Thumb Arc & Orbit Dial)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .align(if (railSide == RailSide.RIGHT) Alignment.TopEnd else Alignment.TopStart)
+                    .padding(horizontal = 18.dp, vertical = 14.dp)
+            ) {
+                val pillShape = RoundedCornerShape(999.dp)
+                if (prefs.swipeRightForGoogleFeed && state.isGoogleAppInstalled) {
+                    Box(
+                        modifier = Modifier
+                            .size(30.dp)
+                            .clip(CircleShape)
+                            .background(palette.glassCard.copy(alpha = if (state.isLightMode) 0.78f else 0.56f))
+                            .border(0.85.dp, palette.glassBorder, CircleShape)
+                            .clickable {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onOpenGoogleFeed()
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("G", color = palette.ink, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+
+                if (state.activeAlerts.isNotEmpty()) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .height(30.dp)
+                            .clip(pillShape)
+                            .background(palette.glassCard.copy(alpha = if (state.isLightMode) 0.78f else 0.56f))
+                            .border(0.85.dp, palette.glassBorder, pillShape)
+                            .clickable {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onOpenAlertDigest()
+                            }
+                            .padding(horizontal = 10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.NotificationsNone,
+                            contentDescription = "Alerts",
+                            tint = palette.ink,
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Spacer(modifier = Modifier.width(3.dp))
+                        Text(
+                            text = "${state.activeAlerts.size}",
+                            color = palette.ink,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .size(30.dp)
+                        .clip(CircleShape)
+                        .background(palette.glassCard.copy(alpha = if (state.isLightMode) 0.78f else 0.56f))
+                        .border(0.85.dp, palette.glassBorder, CircleShape)
+                        .clickable {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onOpenSettings()
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Tune,
+                        contentDescription = "Settings",
+                        tint = palette.ink,
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
+            }
 
             // 2. Dual Independently-Scrollable Bottom Canvas (Strict clearance from Top Header & Spine rail!)
             SpineLeftCanvas(
@@ -333,11 +409,11 @@ fun SpineHomeScreen(
                 onClearWidget = onClearWidget,
                 modifier = Modifier
                     .align(if (railSide == RailSide.RIGHT) Alignment.BottomStart else Alignment.BottomEnd)
-                    .heightIn(max = (maxLowerBandDp - 32f).coerceAtLeast(180f).dp)
+                    .heightIn(max = (maxLowerBandDp - 24f).coerceAtLeast(180f).dp)
                     .padding(
-                        start = if (railSide == RailSide.RIGHT) 18.dp else canvasRailClearance,
-                        end = if (railSide == RailSide.RIGHT) canvasRailClearance else 18.dp,
-                        bottom = 36.dp
+                        start = if (railSide == RailSide.RIGHT) 16.dp else canvasRailClearance,
+                        end = if (railSide == RailSide.RIGHT) canvasRailClearance else 16.dp,
+                        bottom = 26.dp
                     )
             )
 

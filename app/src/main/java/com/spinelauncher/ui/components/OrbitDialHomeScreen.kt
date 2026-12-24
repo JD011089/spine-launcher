@@ -113,8 +113,6 @@ import com.spinelauncher.data.ShortcutSearchResult
 import com.spinelauncher.ui.theme.LocalSpinePalette
 import com.spinelauncher.ui.theme.WallpaperLegibilityVignette
 import com.spinelauncher.ui.theme.adaptiveTextShadow
-import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.cos
@@ -214,12 +212,7 @@ fun OrbitDialHomeScreen(
 ) {
     val palette = LocalSpinePalette.current
     val haptic = LocalHapticFeedback.current
-    val context = androidx.compose.ui.platform.LocalContext.current
     val prefs = state.prefs
-    val is24Hour = remember(context) { android.text.format.DateFormat.is24HourFormat(context) }
-    val timeFmt = remember(is24Hour) {
-        SimpleDateFormat(if (is24Hour) "HH:mm" else "h:mm a", Locale.getDefault())
-    }
 
     var verticalDragAccum by remember { mutableFloatStateOf(0f) }
     var verticalGestureFired by remember { mutableStateOf(false) }
@@ -347,156 +340,123 @@ fun OrbitDialHomeScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 20.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.SpaceBetween
+                    .padding(horizontal = 18.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.SpaceBetween,
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // 1. Minimal Top Bar: Date & Next Event + G Feed / Alerts / Settings
-                Row(
+                // 1. Discreet Top-Right Utility Controls (G / Alerts / Settings) + Unified Frosted Deck Pill Bar
+                Column(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.Top,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clickable { onOpenCalendarEvent(state.nextEvent?.startTimeMillis) }
-                    ) {
-                        Text(
-                            text = state.clockBattery.dateText,
-                            color = palette.ink,
-                            fontSize = 12.sp,
-                            letterSpacing = 1.6.sp,
-                            fontWeight = FontWeight.Medium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Spacer(modifier = Modifier.height(3.dp))
-                        val nextLine = state.nextEvent?.let { ev ->
-                            "Next: ${ev.title} · ${timeFmt.format(Date(ev.startTimeMillis))}"
-                        } ?: state.weather?.let { w ->
-                            "${w.condition}${if (w.locationName.isNotBlank()) " · ${w.locationName}" else ""}"
-                        } ?: "Clear schedule"
-                        Text(
-                            text = nextLine,
-                            color = palette.inkMuted,
-                            fontSize = 12.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.width(8.dp))
-
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         val pillShape = RoundedCornerShape(999.dp)
-                        if (prefs.swipeRightForGoogleFeed && state.isGoogleAppInstalled) {
-                            Box(
-                                modifier = Modifier
-                                    .clip(pillShape)
-                                    .background(palette.glassCard)
-                                    .border(1.dp, palette.glassBorder, pillShape)
-                                    .clickable {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        onOpenGoogleFeed()
-                                    }
-                                    .padding(horizontal = 10.dp, vertical = 6.dp)
-                            ) {
-                                Text("G", color = palette.ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                            }
-                        }
-
-                        if (state.activeAlerts.isNotEmpty()) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .clip(pillShape)
-                                    .background(palette.glassCard)
-                                    .border(1.dp, palette.glassBorder, pillShape)
-                                    .clickable {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        onOpenAlertDigest()
-                                    }
-                                    .padding(horizontal = 10.dp, vertical = 6.dp)
-                            ) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(7.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (prefs.swipeRightForGoogleFeed && state.isGoogleAppInstalled) {
                                 Box(
                                     modifier = Modifier
-                                        .size(6.dp)
+                                        .size(30.dp)
                                         .clip(CircleShape)
-                                        .background(palette.ink)
-                                )
-                                Spacer(modifier = Modifier.width(5.dp))
+                                        .background(palette.glassCard.copy(alpha = if (state.isLightMode) 0.78f else 0.56f))
+                                        .border(0.85.dp, palette.glassBorder, CircleShape)
+                                        .clickable {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            onOpenGoogleFeed()
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text("G", color = palette.ink, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+
+                            if (state.activeAlerts.isNotEmpty()) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier
+                                        .height(30.dp)
+                                        .clip(pillShape)
+                                        .background(palette.glassCard.copy(alpha = if (state.isLightMode) 0.78f else 0.56f))
+                                        .border(0.85.dp, palette.glassBorder, pillShape)
+                                        .clickable {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            onOpenAlertDigest()
+                                        }
+                                        .padding(horizontal = 10.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.NotificationsNone,
+                                        contentDescription = "Alerts",
+                                        tint = palette.ink,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(3.dp))
+                                    Text(
+                                        text = "${state.activeAlerts.size}",
+                                        color = palette.ink,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            }
+
+                            Box(
+                                modifier = Modifier
+                                    .size(30.dp)
+                                    .clip(CircleShape)
+                                    .background(palette.glassCard.copy(alpha = if (state.isLightMode) 0.78f else 0.56f))
+                                    .border(0.85.dp, palette.glassBorder, CircleShape)
+                                    .clickable {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onOpenSettings()
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
                                 Icon(
-                                    imageVector = Icons.Outlined.NotificationsNone,
-                                    contentDescription = "Alerts",
+                                    imageVector = Icons.Outlined.Tune,
+                                    contentDescription = "Settings",
                                     tint = palette.ink,
-                                    modifier = Modifier.size(13.dp)
-                                )
-                                Spacer(modifier = Modifier.width(3.dp))
-                                Text(
-                                    text = "${state.activeAlerts.size}",
-                                    color = palette.ink,
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.Medium
+                                    modifier = Modifier.size(14.dp)
                                 )
                             }
                         }
-
-                        Box(
-                            modifier = Modifier
-                                .size(32.dp)
-                                .clip(CircleShape)
-                                .background(palette.glassCard)
-                                .border(1.dp, palette.glassBorder, CircleShape)
-                                .clickable {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onOpenSettings()
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Tune,
-                                contentDescription = "Settings",
-                                tint = palette.ink,
-                                modifier = Modifier.size(15.dp)
-                            )
-                        }
                     }
-                }
 
-                // 2. Cohesive Spatial Centerpiece: Thumb-Reach Deck Pills + Living Halo Orbit Dial
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    // Centered 1-Tap Context Deck Pills right above the Orbit Dial (easy thumb reach!)
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    // Unified Frosted Material 3 Expressive Deck Switcher Capsule (long-press any tab to edit apps)
+                    val deckBarShape = RoundedCornerShape(999.dp)
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth(0.92f)
+                            .shadow(
+                                elevation = 10.dp,
+                                shape = deckBarShape,
+                                ambientColor = palette.glassDropHalo,
+                                spotColor = palette.glassDropHalo
+                            )
+                            .clip(deckBarShape)
+                            .background(palette.glassCard.copy(alpha = if (state.isLightMode) 0.90f else 0.72f))
+                            .border(0.9.dp, palette.glassBorder, deckBarShape)
+                            .padding(horizontal = 5.dp, vertical = 5.dp)
                     ) {
                         state.decks.forEachIndexed { idx, deck ->
                             val isSelected = idx == state.activeDeckIndex
-                            val pillShape = RoundedCornerShape(999.dp)
+                            val tabShape = RoundedCornerShape(999.dp)
                             Box(
+                                contentAlignment = Alignment.Center,
                                 modifier = Modifier
-                                    .shadow(
-                                        elevation = if (isSelected) 8.dp else 0.dp,
-                                        shape = pillShape,
-                                        ambientColor = palette.glassDropHalo,
-                                        spotColor = palette.glassDropHalo
-                                    )
-                                    .clip(pillShape)
-                                    .background(if (isSelected) palette.scrubberActiveBg else palette.glassCard)
-                                    .border(
-                                        width = 1.dp,
-                                        color = if (isSelected) palette.scrubberActiveBg else palette.glassBorder,
-                                        shape = pillShape
-                                    )
+                                    .weight(1f)
+                                    .clip(tabShape)
+                                    .background(if (isSelected) palette.accentContainer else Color.Transparent)
                                     .combinedClickable(
                                         onClick = {
                                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -507,63 +467,43 @@ fun OrbitDialHomeScreen(
                                             onEditDeckDirect(idx)
                                         }
                                     )
-                                    .padding(horizontal = 16.dp, vertical = 7.dp)
+                                    .padding(vertical = 8.dp)
                             ) {
                                 Text(
                                     text = deck.name,
-                                    color = if (isSelected) palette.scrubberActiveInk else palette.ink,
-                                    fontSize = 12.sp,
-                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
+                                    color = if (isSelected) palette.onAccentContainer else palette.inkMuted,
+                                    fontSize = 13.sp,
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
-
-                        // Instant 1-tap "Edit Apps" button for the active deck (Daily / Work / Chill)
-                        Box(
-                            modifier = Modifier
-                                .size(31.dp)
-                                .clip(CircleShape)
-                                .background(palette.glassCard)
-                                .border(0.75.dp, palette.glassBorder, CircleShape)
-                                .clickable {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onEditDeckDirect(state.activeDeckIndex)
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Edit,
-                                contentDescription = "Customize Deck Apps",
-                                tint = palette.inkMuted,
-                                modifier = Modifier.size(13.dp)
-                            )
-                        }
                     }
+                }
 
-                    Spacer(modifier = Modifier.height(18.dp))
-
-                    // 3. Center Spatial Orbit Dial Hub + Orbiting App Satellites
-                    val orbitApps = state.activeDeckApps.take(6)
-                    BoxWithConstraints(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        val metrics = remember(maxWidth, maxHeight, prefs.iconSizeDp, orbitApps.size, prefs.showAppLabels) {
-                            OrbitDialGeometry.computeMetrics(
-                                availableWidthDp = maxWidth.value,
-                                availableHeightDp = maxHeight.value,
-                                requestedIconSizeDp = prefs.iconSizeDp,
-                                itemCount = orbitApps.size,
-                                showLabels = prefs.showAppLabels
-                            )
-                        }
-                        val hubDiameter = metrics.hubDiameterDp.dp
-                        val iconSize = metrics.iconSizeDp.dp
-                        val orbitRadiusDp = metrics.orbitRadiusDp.dp
-                        val labelWidth = metrics.labelWidthDp.dp
-                        val labelHalfShiftDp = if (prefs.showAppLabels) 8.dp else 0.dp
+                // 2. Center Spatial Orbit Dial Hub + Orbiting App Satellites
+                val orbitApps = state.activeDeckApps.take(6)
+                BoxWithConstraints(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    val metrics = remember(maxWidth, maxHeight, prefs.iconSizeDp, orbitApps.size, prefs.showAppLabels) {
+                        OrbitDialGeometry.computeMetrics(
+                            availableWidthDp = maxWidth.value,
+                            availableHeightDp = maxHeight.value,
+                            requestedIconSizeDp = prefs.iconSizeDp,
+                            itemCount = orbitApps.size,
+                            showLabels = prefs.showAppLabels
+                        )
+                    }
+                    val hubDiameter = metrics.hubDiameterDp.dp
+                    val iconSize = metrics.iconSizeDp.dp
+                    val orbitRadiusDp = metrics.orbitRadiusDp.dp
+                    val labelWidth = metrics.labelWidthDp.dp
+                    val labelHalfShiftDp = if (prefs.showAppLabels) 8.dp else 0.dp
 
                     var hubFace by remember { mutableStateOf(OrbitHubFace.CLOCK) }
 
@@ -585,7 +525,7 @@ fun OrbitDialHomeScreen(
                         hubFace == OrbitHubFace.WEATHER -> Color(0xFF38BDF8) // Sky Cyan
                         state.clockBattery.isCharging -> Color(0xFF34D399) // Charging Emerald
                         state.clockBattery.batteryPercent <= 20 -> Color(0xFFFBBF24) // Low Battery Gold
-                        else -> Color(0xFF60A5FA) // Ambient Glacial Blue
+                        else -> palette.accent // Material You Dynamic Halo Accent
                     }
                     val animatedHaloProgress by animateFloatAsState(
                         targetValue = targetHaloProgress,
@@ -874,42 +814,45 @@ fun OrbitDialHomeScreen(
                             ) {
                                 when (face) {
                                     OrbitHubFace.CLOCK -> {
-                                        val clockSp = (prefs.clockSizeSp * 0.60f).coerceIn(28f, 44f)
+                                        val clockSp = (prefs.clockSizeSp * 0.62f).coerceIn(30f, 44f)
                                         Text(
                                             text = state.clockBattery.timeText,
                                             color = palette.ink,
                                             fontSize = clockSp.sp,
-                                            fontWeight = FontWeight.ExtraLight,
-                                            letterSpacing = (-1.2).sp,
-                                            maxLines = 1
+                                            fontWeight = FontWeight.Light,
+                                            letterSpacing = (-1.5).sp,
+                                            maxLines = 1,
+                                            softWrap = false
                                         )
-                                        Spacer(modifier = Modifier.height(2.dp))
+                                        Spacer(modifier = Modifier.height(3.dp))
+                                        val cleanDate = remember(state.clockBattery.dateText) {
+                                            val parts = state.clockBattery.dateText.trim().split(Regex("\\s+"))
+                                            if (parts.size >= 3) {
+                                                val day = parts[0].lowercase().replaceFirstChar { it.uppercase() }.trimEnd(',', '·')
+                                                val mon = parts[1].lowercase().replaceFirstChar { it.uppercase() }
+                                                "$day, $mon ${parts[2]}"
+                                            } else {
+                                                state.clockBattery.dateText
+                                            }
+                                        }
                                         val subInfo = buildString {
-                                            state.weather?.let { append("${it.tempDisplay}°  •  ") }
-                                            append("${state.clockBattery.batteryPercent}%")
-                                            if (state.clockBattery.isCharging) append(" ⚡")
+                                            append(cleanDate)
+                                            val w = state.weather
+                                            if (w != null) {
+                                                append(" • ${w.tempDisplay}°")
+                                            } else {
+                                                append(" • ${state.clockBattery.batteryPercent}%")
+                                                if (state.clockBattery.isCharging) append(" ⚡")
+                                            }
                                         }
                                         Text(
                                             text = subInfo,
                                             color = palette.inkMuted,
                                             fontSize = 11.sp,
-                                            maxLines = 1
+                                            fontWeight = FontWeight.Medium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
-                                        Spacer(modifier = Modifier.height(7.dp))
-                                        Box(
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(999.dp))
-                                                .background(palette.scrubberActiveBg)
-                                                .padding(horizontal = 10.dp, vertical = 3.5.dp)
-                                        ) {
-                                            Text(
-                                                text = "TAP FOR T9",
-                                                color = palette.scrubberActiveInk,
-                                                fontSize = 9.sp,
-                                                letterSpacing = 1.sp,
-                                                fontWeight = FontWeight.SemiBold
-                                            )
-                                        }
                                     }
 
                                     OrbitHubFace.MEDIA -> {
@@ -960,7 +903,7 @@ fun OrbitDialHomeScreen(
                                                 modifier = Modifier
                                                     .size(30.dp)
                                                     .clip(CircleShape)
-                                                    .background(palette.scrubberActiveBg)
+                                                    .background(palette.accentContainer)
                                                     .clickable {
                                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                         onMediaPlayPause()
@@ -970,7 +913,7 @@ fun OrbitDialHomeScreen(
                                                 Icon(
                                                     imageVector = if (nowPlaying?.isPlaying == true) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
                                                     contentDescription = "Play Pause",
-                                                    tint = palette.scrubberActiveInk,
+                                                    tint = palette.onAccentContainer,
                                                     modifier = Modifier.size(16.dp)
                                                 )
                                             }
@@ -1082,6 +1025,7 @@ fun OrbitDialHomeScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
+                                .padding(bottom = 2.dp)
                                 .clip(RoundedCornerShape(999.dp))
                                 .clickable {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -1093,13 +1037,12 @@ fun OrbitDialHomeScreen(
                                 val active = dotFace == hubFace
                                 Box(
                                     modifier = Modifier
-                                        .size(if (active) 6.dp else 4.dp)
+                                        .size(if (active) 5.5.dp else 4.dp)
                                         .clip(CircleShape)
                                         .background(if (active) animatedHaloColor else palette.inkFaint)
                                 )
                             }
                         }
-                    }
                     }
                 }
 
@@ -1192,40 +1135,51 @@ private fun OrbitQuickActionsRow(
     val palette = LocalSpinePalette.current
     val haptic = LocalHapticFeedback.current
     val prefs = state.prefs
-    val dockShape = RoundedCornerShape(22.dp)
-    val itemShape = RoundedCornerShape(15.dp)
+    val dockShape = RoundedCornerShape(999.dp)
+    val itemShape = RoundedCornerShape(999.dp)
     val appsById = remember(state.allApps) { state.allApps.associateBy { it.id } }
+    val orderedActions = remember(prefs.enabledQuickActions) {
+        val preferred = listOf(
+            QuickActionType.TIMER,
+            QuickActionType.TORCH,
+            QuickActionType.WIFI,
+            QuickActionType.CAMERA
+        ).filter { it in prefs.enabledQuickActions }
+        preferred + prefs.enabledQuickActions.filter { it !in preferred }
+    }
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(8.dp, dockShape, ambientColor = palette.glassDropHalo, spotColor = palette.glassDropHalo)
+            .shadow(10.dp, dockShape, ambientColor = palette.glassDropHalo, spotColor = palette.glassDropHalo)
             .clip(dockShape)
-            .background(palette.glassCard.copy(alpha = if (palette.isLight) 0.84f else 0.70f))
+            .background(palette.glassCard.copy(alpha = if (palette.isLight) 0.88f else 0.74f))
             .border(0.9.dp, palette.glassBorder, dockShape)
             .padding(vertical = 6.dp)
     ) {
         LazyRow(
-            contentPadding = PaddingValues(horizontal = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(horizontal = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                 .drawWithContent {
                     drawContent()
-                    val fadePx = 16.dp.toPx().coerceAtMost(size.width * 0.12f)
-                    drawRect(
-                        brush = Brush.horizontalGradient(
-                            0f to Color.Transparent,
-                            (fadePx / size.width) to Color.Black,
-                            (1f - fadePx / size.width) to Color.Black,
-                            1f to Color.Transparent
-                        ),
-                        blendMode = BlendMode.DstIn
-                    )
+                    val fadePx = 14.dp.toPx().coerceAtMost(size.width * 0.10f)
+                    if (size.width > 0f && fadePx > 0f) {
+                        drawRect(
+                            brush = Brush.horizontalGradient(
+                                0f to Color.Transparent,
+                                (fadePx / size.width) to Color.Black,
+                                (1f - fadePx / size.width) to Color.Black,
+                                1f to Color.Transparent
+                            ),
+                            blendMode = BlendMode.DstIn
+                        )
+                    }
                 }
         ) {
-            itemsIndexed(prefs.enabledQuickActions, key = { idx, a -> "orbit_dock_${idx}_${a.name}" }) { idx, defaultAction ->
+            itemsIndexed(orderedActions, key = { idx, a -> "orbit_dock_${idx}_${a.name}" }) { idx, defaultAction ->
                 val slotKey = "dock_$idx"
                 val target = DockSlotTarget.decode(prefs.customDockSlots[slotKey])
                     ?: DockSlotTarget.Action(defaultAction)
@@ -1236,8 +1190,8 @@ private fun OrbitQuickActionsRow(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .clip(itemShape)
-                            .background(palette.glassSurface)
-                            .border(0.8.dp, palette.glassBorder, itemShape)
+                            .background(palette.glassSurface.copy(alpha = if (palette.isLight) 0.82f else 0.56f))
+                            .border(0.75.dp, palette.glassBorder, itemShape)
                             .combinedClickable(
                                 onClick = {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -1248,12 +1202,12 @@ private fun OrbitQuickActionsRow(
                                     onCustomizeDockSlot(slotKey)
                                 }
                             )
-                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                            .padding(horizontal = 10.dp, vertical = 7.dp)
                     ) {
                         MonochromeGlassIcon(
                             app = customApp,
                             iconCache = iconCache,
-                            size = 20.dp,
+                            size = 18.dp,
                             cornerRadius = 6.dp,
                             shapeStyle = IconShapeStyle.SQUIRCLE,
                             colorStyle = prefs.iconColorStyle,
@@ -1288,7 +1242,8 @@ private fun OrbitQuickActionsRow(
                                 String.format(Locale.US, "%d:%02d", state.timerSecondsRemaining / 60, state.timerSecondsRemaining % 60)
                             } else "Timer"
                         }
-                        QuickActionType.TORCH -> if (state.isTorchOn) "Torch On" else "Torch"
+                        QuickActionType.TORCH -> if (state.isTorchOn) "Torch" else "Torch"
+                        QuickActionType.CAMERA -> "Cam"
                         else -> action.label
                     }
                     val icon: ImageVector = when (action) {
@@ -1301,17 +1256,22 @@ private fun OrbitQuickActionsRow(
                         QuickActionType.ALARMS -> Icons.Outlined.Alarm
                         QuickActionType.CAMERA -> Icons.Outlined.PhotoCamera
                     }
-                    val inverted = (action == QuickActionType.TORCH && state.isTorchOn) ||
+                    val highlighted = (action == QuickActionType.TORCH && state.isTorchOn) ||
                         (action == QuickActionType.TIMER && state.isTimerRunning)
-                    val bg = if (inverted) palette.scrubberActiveBg else if (isActive) palette.glassCard else palette.glassSurface
-                    val fg = if (inverted) palette.scrubberActiveInk else palette.ink
+                    val bg = when {
+                        highlighted -> palette.accentContainer
+                        isActive -> palette.glassCard
+                        else -> palette.glassSurface.copy(alpha = if (palette.isLight) 0.80f else 0.56f)
+                    }
+                    val fg = if (highlighted) palette.onAccentContainer else palette.ink
+                    val borderColor = if (highlighted) palette.accent.copy(alpha = 0.50f) else palette.glassBorder
 
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .clip(itemShape)
                             .background(bg)
-                            .border(0.8.dp, if (inverted) palette.scrubberActiveBg else palette.glassBorder, itemShape)
+                            .border(if (highlighted) 1.dp else 0.75.dp, borderColor, itemShape)
                             .combinedClickable(
                                 onClick = {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -1324,9 +1284,15 @@ private fun OrbitQuickActionsRow(
                             )
                             .padding(horizontal = 12.dp, vertical = 7.dp)
                     ) {
-                        Icon(icon, action.label, tint = fg, modifier = Modifier.size(15.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(labelText, color = fg, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                        Icon(icon, action.label, tint = fg, modifier = Modifier.size(14.5.dp))
+                        Spacer(modifier = Modifier.width(5.5.dp))
+                        Text(
+                            text = labelText,
+                            color = fg,
+                            fontSize = 11.5.sp,
+                            fontWeight = if (highlighted) FontWeight.SemiBold else FontWeight.Medium,
+                            maxLines = 1
+                        )
                     }
                 }
             }

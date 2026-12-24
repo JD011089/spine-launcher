@@ -413,6 +413,10 @@ private fun SpineLauncherRoot(
                             onCustomizeSubTray = viewModel::openSubTrayCustomizer,
                             onDismissNotification = viewModel::dismissNotification,
                             onSelectDeck = viewModel::selectDeck,
+                            onEditDeckDirect = { idx ->
+                                viewModel.setSettingsOpen(true)
+                                viewModel.setEditingDeck(idx)
+                            },
                             onCycleDeck = viewModel::cycleDeck,
                             onOpenDrawer = { viewModel.setDrawerOpen(true) },
                             onExpandShade = viewModel::expandNotificationShade,

@@ -250,7 +250,7 @@ fun SpineLeftCanvas(
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(start = 4.dp)
+                    modifier = Modifier.padding(start = 6.dp)
                 ) {
                     for (i in activePages.indices) {
                         Box(
@@ -258,13 +258,13 @@ fun SpineLeftCanvas(
                                 .height(4.dp)
                                 .width(if (i == pageIdx) 14.dp else 5.dp)
                                 .clip(CircleShape)
-                                .background(if (i == pageIdx) palette.ink else palette.inkFaint)
+                                .background(if (i == pageIdx) palette.accent else palette.inkFaint)
                         )
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(10.dp))
         }
 
         // LAYER 2: Seamless Frosted Horizontally Scrollable Shortcut Dock (long-press any slot to customize!)
@@ -288,126 +288,122 @@ private fun QuietDayTimelineCard(
 ) {
     val palette = LocalSpinePalette.current
     val timeFmt = remember { SimpleDateFormat("h:mm a", Locale.getDefault()) }
+    val cardShape = RoundedCornerShape(22.dp)
 
     Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(8.dp, cardShape, ambientColor = palette.glassDropHalo, spotColor = palette.glassDropHalo)
+            .clip(cardShape)
+            .background(palette.glassCard.copy(alpha = if (palette.isLight) 0.88f else 0.74f))
+            .border(0.9.dp, palette.glassBorder, cardShape)
+            .padding(14.dp)
     ) {
-        Box(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
-            Box(
-                modifier = Modifier
-                    .padding(start = 5.dp, top = 6.dp, bottom = 6.dp)
-                    .width(1.dp)
-                    .height(if (events.isEmpty()) 38.dp else (events.size * 50).dp)
-                    .background(palette.divider)
+        // Primary Day Timeline area
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(10.dp))
+                .clickable { onOpenCalendarEvent(events.firstOrNull()?.startTimeMillis) }
+        ) {
+            Text(
+                text = "DAY TIMELINE",
+                color = palette.accent,
+                fontSize = 10.sp,
+                letterSpacing = 1.4.sp,
+                fontWeight = FontWeight.SemiBold
             )
+            Spacer(modifier = Modifier.height(5.dp))
 
-            Column(
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                if (events.isEmpty()) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable { onOpenCalendarEvent(null) }
-                            .padding(vertical = 4.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(10.dp)
-                                .clip(CircleShape)
-                                .background(palette.ink)
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column {
-                            Text(
-                                text = "CLEAR SCHEDULE",
-                                color = palette.inkMuted,
-                                fontSize = 10.sp,
-                                letterSpacing = 1.4.sp
-                            )
-                            Text(
-                                text = "Tap to open Calendar",
-                                color = palette.ink,
-                                fontSize = 13.sp
-                            )
-                        }
-                    }
-                } else {
-                    events.take(3).forEachIndexed { idx, event ->
-                        val isNext = idx == 0
-                        val mins = max(0L, (event.startTimeMillis - System.currentTimeMillis()) / 60_000L)
-                        val timeLabel = if (isNext && mins < 60) {
-                            "${timeFmt.format(Date(event.startTimeMillis))} · IN ${max(1L, mins)}M"
-                        } else {
-                            timeFmt.format(Date(event.startTimeMillis))
-                        }
+            if (events.isEmpty()) {
+                Text(
+                    text = "Clear schedule",
+                    color = palette.ink,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = "Tap to open Calendar",
+                    color = palette.inkMuted,
+                    fontSize = 11.5.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            } else {
+                val primary = events.first()
+                val mins = max(0L, (primary.startTimeMillis - System.currentTimeMillis()) / 60_000L)
+                val subtitle = buildString {
+                    append(timeFmt.format(Date(primary.startTimeMillis)))
+                    if (mins in 1..59) append(" · in ${mins}m")
+                    if (!primary.location.isNullOrBlank()) append("  •  ${primary.location}")
+                }
+                Text(
+                    text = primary.title,
+                    color = palette.ink,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    color = palette.inkMuted,
+                    fontSize = 11.5.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
 
-                        Row(
-                            verticalAlignment = Alignment.Top,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .clickable { onOpenCalendarEvent(event.startTimeMillis) }
-                                .padding(vertical = 2.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .padding(top = 3.dp, start = if (isNext) 0.dp else 1.5.dp)
-                                    .size(if (isNext) 10.dp else 7.dp)
-                                    .clip(CircleShape)
-                                    .background(if (isNext) palette.ink else palette.inkMuted)
-                            )
-                            Spacer(modifier = Modifier.width(if (isNext) 12.dp else 13.5.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = timeLabel.uppercase(),
-                                    color = if (isNext) palette.ink else palette.inkMuted,
-                                    fontSize = 10.sp,
-                                    letterSpacing = 1.2.sp,
-                                    fontWeight = if (isNext) FontWeight.Medium else FontWeight.Normal
-                                )
-                                Text(
-                                    text = if (event.location != null) "${event.title} · ${event.location}" else event.title,
-                                    color = if (isNext) palette.ink else palette.inkMuted,
-                                    fontSize = 13.sp,
-                                    fontWeight = if (isNext) FontWeight.Medium else FontWeight.Normal,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                    }
+                val second = events.getOrNull(1)
+                if (second != null) {
+                    Spacer(modifier = Modifier.height(5.dp))
+                    Text(
+                        text = "${timeFmt.format(Date(second.startTimeMillis))}  •  ${second.title}",
+                        color = palette.inkMuted.copy(alpha = 0.85f),
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }
 
-        // Only display pinned note preview if the user has actually written a note (zero duplicate placeholder!)
-        if (savedQuickNote.isNotBlank()) {
-            val shape = RoundedCornerShape(14.dp)
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(shape)
-                    .background(palette.glassSurface)
-                    .border(0.75.dp, palette.glassBorder, shape)
-                    .clickable(onClick = onOpenQuickNoteEditor)
-                    .padding(horizontal = 12.dp, vertical = 8.dp)
-            ) {
-                Icon(Icons.Outlined.Edit, "Note", tint = palette.inkMuted, modifier = Modifier.size(13.dp))
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = savedQuickNote,
-                    color = palette.ink,
-                    fontSize = 12.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
+        // Hairline divider + inline Quick Note row (matches Slide 2 Spine Rail card)
+        Spacer(modifier = Modifier.height(10.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(0.75.dp)
+                .background(palette.divider)
+        )
+        Spacer(modifier = Modifier.height(9.dp))
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(8.dp))
+                .clickable(onClick = onOpenQuickNoteEditor)
+                .padding(vertical = 1.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Edit,
+                contentDescription = "Quick Note",
+                tint = if (savedQuickNote.isNotBlank()) palette.accent else palette.inkMuted,
+                modifier = Modifier.size(13.dp)
+            )
+            Spacer(modifier = Modifier.width(7.dp))
+            Text(
+                text = savedQuickNote.ifBlank { "Add a quick note…" },
+                color = if (savedQuickNote.isNotBlank()) palette.ink else palette.inkMuted,
+                fontSize = 12.sp,
+                fontWeight = if (savedQuickNote.isNotBlank()) FontWeight.Medium else FontWeight.Normal,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }
@@ -423,15 +419,15 @@ private fun ExpandedMediaCard(
 ) {
     val palette = LocalSpinePalette.current
     val haptic = LocalHapticFeedback.current
-    val cardShape = RoundedCornerShape(20.dp)
+    val cardShape = RoundedCornerShape(22.dp)
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(5.dp, cardShape, ambientColor = palette.glassDropHalo, spotColor = palette.glassDropHalo)
+            .shadow(8.dp, cardShape, ambientColor = palette.glassDropHalo, spotColor = palette.glassDropHalo)
             .clip(cardShape)
-            .background(palette.glassSurface)
-            .border(1.dp, palette.glassBorder, cardShape)
+            .background(palette.glassCard.copy(alpha = if (palette.isLight) 0.88f else 0.74f))
+            .border(0.9.dp, palette.glassBorder, cardShape)
             .clickable {
                 val pkg = nowPlaying?.packageName
                 if (pkg != null) onOpenPackage(pkg) else onOpenMusicFallback()
@@ -439,12 +435,12 @@ private fun ExpandedMediaCard(
             .padding(14.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            val artShape = RoundedCornerShape(10.dp)
+            val artShape = RoundedCornerShape(12.dp)
             Box(
                 modifier = Modifier
                     .size(40.dp)
                     .clip(artShape)
-                    .background(palette.glassCard)
+                    .background(palette.glassSurface)
                     .border(0.75.dp, palette.glassBorder, artShape),
                 contentAlignment = Alignment.Center
             ) {
@@ -457,7 +453,7 @@ private fun ExpandedMediaCard(
                         modifier = Modifier.fillMaxSize()
                     )
                 } else {
-                    Icon(Icons.Outlined.GraphicEq, "Media", tint = palette.ink, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Outlined.GraphicEq, "Media", tint = palette.accent, modifier = Modifier.size(18.dp))
                 }
             }
             Spacer(modifier = Modifier.width(10.dp))
@@ -465,15 +461,15 @@ private fun ExpandedMediaCard(
                 Text(
                     text = nowPlaying?.title ?: "Media Stage",
                     color = palette.ink,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = nowPlaying?.artist?.ifBlank { "Now Playing" } ?: "Tap to open music",
                     color = palette.inkMuted,
-                    fontSize = 11.sp,
+                    fontSize = 11.5.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -503,7 +499,7 @@ private fun ExpandedMediaCard(
                     modifier = Modifier
                         .size(36.dp)
                         .clip(CircleShape)
-                        .background(palette.glassCard)
+                        .background(palette.accentContainer)
                         .clickable {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onMediaPlayPause()
@@ -513,7 +509,7 @@ private fun ExpandedMediaCard(
                     Icon(
                         if (nowPlaying.isPlaying) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
                         "Play Pause",
-                        tint = palette.ink,
+                        tint = palette.onAccentContainer,
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -543,15 +539,15 @@ private fun FocusChecklistCard(
 ) {
     val palette = LocalSpinePalette.current
     val haptic = LocalHapticFeedback.current
-    val cardShape = RoundedCornerShape(20.dp)
+    val cardShape = RoundedCornerShape(22.dp)
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(5.dp, cardShape, ambientColor = palette.glassDropHalo, spotColor = palette.glassDropHalo)
+            .shadow(8.dp, cardShape, ambientColor = palette.glassDropHalo, spotColor = palette.glassDropHalo)
             .clip(cardShape)
-            .background(palette.glassSurface)
-            .border(1.dp, palette.glassBorder, cardShape)
+            .background(palette.glassCard.copy(alpha = if (palette.isLight) 0.88f else 0.74f))
+            .border(0.9.dp, palette.glassBorder, cardShape)
             .padding(14.dp)
     ) {
         Row(
@@ -561,20 +557,20 @@ private fun FocusChecklistCard(
         ) {
             Text(
                 text = "TODAY'S FOCUS",
-                color = palette.inkMuted,
+                color = palette.accent,
                 fontSize = 10.sp,
-                letterSpacing = 1.5.sp,
-                fontWeight = FontWeight.Medium
+                letterSpacing = 1.4.sp,
+                fontWeight = FontWeight.SemiBold
             )
             Box(
                 modifier = Modifier
                     .size(24.dp)
                     .clip(CircleShape)
-                    .background(palette.glassCard)
+                    .background(palette.accentContainer)
                     .clickable(onClick = onOpenAddTaskDialog),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Outlined.Add, "Add Focus Task", tint = palette.ink, modifier = Modifier.size(15.dp))
+                Icon(Icons.Outlined.Add, "Add Focus Task", tint = palette.onAccentContainer, modifier = Modifier.size(15.dp))
             }
         }
 
@@ -644,15 +640,15 @@ private fun HourlyWeatherCard(
     onRefreshWeatherOrSettings: () -> Unit
 ) {
     val palette = LocalSpinePalette.current
-    val cardShape = RoundedCornerShape(20.dp)
+    val cardShape = RoundedCornerShape(22.dp)
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(5.dp, cardShape, ambientColor = palette.glassDropHalo, spotColor = palette.glassDropHalo)
+            .shadow(8.dp, cardShape, ambientColor = palette.glassDropHalo, spotColor = palette.glassDropHalo)
             .clip(cardShape)
-            .background(palette.glassSurface)
-            .border(1.dp, palette.glassBorder, cardShape)
+            .background(palette.glassCard.copy(alpha = if (palette.isLight) 0.88f else 0.74f))
+            .border(0.9.dp, palette.glassBorder, cardShape)
             .clickable(onClick = onRefreshWeatherOrSettings)
             .padding(14.dp)
     ) {
@@ -664,9 +660,10 @@ private fun HourlyWeatherCard(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "NEXT 6 HOURS",
-                    color = palette.inkMuted,
+                    color = palette.accent,
                     fontSize = 10.sp,
-                    letterSpacing = 1.4.sp
+                    letterSpacing = 1.4.sp,
+                    fontWeight = FontWeight.SemiBold
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
@@ -676,7 +673,7 @@ private fun HourlyWeatherCard(
                         "Tap to set weather",
                     color = palette.ink,
                     fontSize = 14.sp,
-                    fontWeight = FontWeight.Medium,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -687,7 +684,7 @@ private fun HourlyWeatherCard(
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     val stroke = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
                     drawArc(color = palette.divider, startAngle = -90f, sweepAngle = 360f, useCenter = false, style = stroke)
-                    drawArc(color = palette.ink, startAngle = -90f, sweepAngle = 360f * dayFraction, useCenter = false, style = stroke)
+                    drawArc(color = palette.accent, startAngle = -90f, sweepAngle = 360f * dayFraction, useCenter = false, style = stroke)
                 }
                 Text("$batteryPercent%", color = palette.ink, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
             }
@@ -715,10 +712,10 @@ private fun HourlyWeatherCard(
                         cubicTo(midX, prev.y, midX, curr.y, curr.x, curr.y)
                     }
                 }
-                drawPath(path = path, color = palette.ink, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round))
+                drawPath(path = path, color = palette.accent, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round))
                 coords.forEachIndexed { idx, c ->
                     drawCircle(
-                        color = if (idx == 0) palette.ink else palette.inkMuted,
+                        color = if (idx == 0) palette.accent else palette.inkMuted,
                         radius = if (idx == 0) 3.5.dp.toPx() else 2.5.dp.toPx(),
                         center = c
                     )
@@ -746,17 +743,17 @@ private fun AndroidWidgetCanvasCard(
     onClearWidget: () -> Unit
 ) {
     val palette = LocalSpinePalette.current
-    val cardShape = RoundedCornerShape(20.dp)
+    val cardShape = RoundedCornerShape(22.dp)
     val providerInfo = remember(widgetId) { widgetHostManager.getProviderInfo(widgetId) }
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(5.dp, cardShape, ambientColor = palette.glassDropHalo, spotColor = palette.glassDropHalo)
+            .shadow(8.dp, cardShape, ambientColor = palette.glassDropHalo, spotColor = palette.glassDropHalo)
             .clip(cardShape)
-            .background(palette.glassSurface)
-            .border(1.dp, palette.glassBorder, cardShape)
-            .padding(12.dp)
+            .background(palette.glassCard.copy(alpha = if (palette.isLight) 0.88f else 0.74f))
+            .border(0.9.dp, palette.glassBorder, cardShape)
+            .padding(14.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -765,10 +762,10 @@ private fun AndroidWidgetCanvasCard(
         ) {
             Text(
                 text = "ANDROID WIDGET",
-                color = palette.inkMuted,
+                color = palette.accent,
                 fontSize = 10.sp,
                 letterSpacing = 1.4.sp,
-                fontWeight = FontWeight.Medium
+                fontWeight = FontWeight.SemiBold
             )
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -826,13 +823,13 @@ private fun AndroidWidgetCanvasCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp))
-                    .background(palette.glassCard)
+                    .background(palette.glassSurface)
                     .border(0.75.dp, palette.glassBorder, RoundedCornerShape(14.dp))
                     .clickable(onClick = onPickWidget)
                     .padding(horizontal = 14.dp, vertical = 18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Icon(Icons.Outlined.Add, "Add Widget", tint = palette.ink, modifier = Modifier.size(22.dp))
+                Icon(Icons.Outlined.Add, "Add Widget", tint = palette.accent, modifier = Modifier.size(22.dp))
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     text = "Tap to host any Android widget",
@@ -865,13 +862,22 @@ private fun ScrollableQuickActionsStrip(
     val dockShape = RoundedCornerShape(22.dp)
     val itemShape = RoundedCornerShape(15.dp)
     val appsById = remember(state.allApps) { state.allApps.associateBy { it.id } }
+    val orderedActions = remember(prefs.enabledQuickActions) {
+        val preferred = listOf(
+            QuickActionType.TIMER,
+            QuickActionType.TORCH,
+            QuickActionType.WIFI,
+            QuickActionType.CAMERA
+        ).filter { it in prefs.enabledQuickActions }
+        preferred + prefs.enabledQuickActions.filter { it !in preferred }
+    }
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .shadow(8.dp, dockShape, ambientColor = palette.glassDropHalo, spotColor = palette.glassDropHalo)
             .clip(dockShape)
-            .background(palette.glassCard.copy(alpha = if (palette.isLight) 0.84f else 0.72f))
+            .background(palette.glassCard.copy(alpha = if (palette.isLight) 0.88f else 0.74f))
             .border(0.9.dp, palette.glassBorder, dockShape)
             .padding(vertical = 6.dp)
     ) {
@@ -881,7 +887,7 @@ private fun ScrollableQuickActionsStrip(
                 .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                 .drawWithContent {
                     drawContent()
-                    val fadePx = 16.dp.toPx().coerceAtMost(size.width * 0.14f)
+                    val fadePx = 14.dp.toPx().coerceAtMost(size.width * 0.12f)
                     if (size.width > 0f && fadePx > 0f) {
                         drawRect(
                             brush = Brush.horizontalGradient(
@@ -894,10 +900,10 @@ private fun ScrollableQuickActionsStrip(
                         )
                     }
                 },
-            contentPadding = PaddingValues(horizontal = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            contentPadding = PaddingValues(horizontal = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(7.dp)
         ) {
-            itemsIndexed(prefs.enabledQuickActions, key = { idx, a -> "spine_dock_${idx}_${a.name}" }) { idx, defaultAction ->
+            itemsIndexed(orderedActions, key = { idx, a -> "spine_dock_${idx}_${a.name}" }) { idx, defaultAction ->
                 val slotKey = "dock_$idx"
                 val target = DockSlotTarget.decode(prefs.customDockSlots[slotKey])
                     ?: DockSlotTarget.Action(defaultAction)
@@ -910,8 +916,8 @@ private fun ScrollableQuickActionsStrip(
                         modifier = Modifier
                             .width(68.dp)
                             .clip(itemShape)
-                            .background(palette.glassSurface)
-                            .border(0.8.dp, palette.glassBorder, itemShape)
+                            .background(palette.glassSurface.copy(alpha = if (palette.isLight) 0.82f else 0.56f))
+                            .border(0.75.dp, palette.glassBorder, itemShape)
                             .combinedClickable(
                                 onClick = {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -978,16 +984,16 @@ private fun ScrollableQuickActionsStrip(
                         QuickActionType.CAMERA -> Icons.Outlined.PhotoCamera
                     }
 
-                    val useInverted = (action == QuickActionType.TORCH && state.isTorchOn) ||
+                    val highlighted = (action == QuickActionType.TORCH && state.isTorchOn) ||
                         (action == QuickActionType.TIMER && state.isTimerRunning)
                     val bgColor = when {
-                        useInverted -> palette.scrubberActiveBg
+                        highlighted -> palette.accentContainer
                         isActive -> palette.glassCard
-                        else -> palette.glassSurface
+                        else -> palette.glassSurface.copy(alpha = if (palette.isLight) 0.80f else 0.56f)
                     }
-                    val fgColor = if (useInverted) palette.scrubberActiveInk else palette.ink
+                    val fgColor = if (highlighted) palette.onAccentContainer else palette.ink
                     val borderColor = when {
-                        useInverted -> palette.scrubberActiveBg
+                        highlighted -> palette.accent.copy(alpha = 0.50f)
                         isActive -> palette.glassActiveBorder
                         else -> palette.glassBorder
                     }
@@ -999,7 +1005,7 @@ private fun ScrollableQuickActionsStrip(
                             .width(68.dp)
                             .clip(itemShape)
                             .background(bgColor)
-                            .border(width = if (isActive) 1.1.dp else 0.8.dp, color = borderColor, shape = itemShape)
+                            .border(width = if (highlighted) 1.dp else 0.75.dp, color = borderColor, shape = itemShape)
                             .combinedClickable(
                                 onClick = {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -1018,7 +1024,7 @@ private fun ScrollableQuickActionsStrip(
                             text = labelText,
                             color = fgColor,
                             fontSize = 10.5.sp,
-                            fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Medium,
+                            fontWeight = if (highlighted) FontWeight.SemiBold else FontWeight.Medium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
