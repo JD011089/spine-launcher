@@ -1,0 +1,201 @@
+package com.spinelauncher.data
+
+import android.content.ComponentName
+import android.content.pm.ShortcutInfo
+import android.graphics.Bitmap
+import android.os.UserHandle
+
+enum class ThemeMode {
+    AUTO_WALLPAPER,
+    DARK,
+    LIGHT
+}
+
+enum class RailSide {
+    RIGHT,
+    LEFT
+}
+
+enum class IconRenderStyle {
+    PURE_SILHOUETTE,
+    SOFT_MONOCHROME
+}
+
+enum class IconShapeStyle {
+    CHAMFERED,
+    SCULPTED_LEAF,
+    SOFT_HEX,
+    SQUIRCLE
+}
+
+enum class IconColorStyle {
+    STAINED_GLASS,
+    JEWEL_RIM,
+    VIVID_DUOTONE,
+    MONOCHROME,
+    ORIGINAL_COLOR
+}
+
+enum class TempUnit {
+    FAHRENHEIT,
+    CELSIUS
+}
+
+enum class CanvasMode {
+    TIMELINE,
+    MEDIA,
+    FOCUS,
+    WEATHER,
+    WIDGET,
+    CLEAN
+}
+
+enum class QuickActionType(val label: String) {
+    NOTE("Note"),
+    TIMER("15m"),
+    TORCH("Torch"),
+    VOLUME("Volume"),
+    WIFI("Wi-Fi"),
+    BLUETOOTH("Bluetooth"),
+    ALARMS("Alarms"),
+    CAMERA("Camera")
+}
+
+data class FocusTask(
+    val id: String,
+    val text: String,
+    val done: Boolean = false
+)
+
+data class HourlyTempPoint(
+    val hourLabel: String,
+    val tempDisplay: Int
+)
+
+data class AppEntry(
+    val packageName: String,
+    val activityName: String,
+    val label: String,
+    val userHandle: UserHandle,
+    val originalLabel: String = label,
+) {
+    val id: String get() = "$packageName/$activityName"
+    val componentName: ComponentName get() = ComponentName(packageName, activityName)
+    val firstLetter: Char
+        get() {
+            val ch = label.trim().firstOrNull()?.uppercaseChar() ?: '#'
+            return if (ch in 'A'..'Z') ch else '#'
+        }
+}
+
+data class IconPackInfo(
+    val packageName: String,
+    val label: String
+)
+
+data class DeckConfig(
+    val id: String,
+    val name: String,
+    val appIds: List<String>
+)
+
+data class LauncherPrefs(
+    val themeMode: ThemeMode = ThemeMode.AUTO_WALLPAPER,
+    val railSide: RailSide = RailSide.RIGHT,
+    val useSystemWallpaper: Boolean = true,
+    val hideStatusBar: Boolean = false,
+    val hasCompletedOnboarding: Boolean = false,
+    val activeDeckIndex: Int = 0,
+    val customDecks: Map<String, List<String>> = emptyMap(),
+    val customSubTrays: Map<String, List<String>> = emptyMap(),
+    val pinnedAnchorIds: List<String> = emptyList(),
+    val appNicknames: Map<String, String> = emptyMap(),
+    val mindfulAppIds: Set<String> = emptySet(),
+    val hiddenAppIds: Set<String> = emptySet(),
+    val launchCounts: Map<String, Int> = emptyMap(),
+    // Visual polish controls
+    val iconShapeStyle: IconShapeStyle = IconShapeStyle.SCULPTED_LEAF,
+    val iconColorStyle: IconColorStyle = IconColorStyle.STAINED_GLASS,
+    val iconRenderStyle: IconRenderStyle = IconRenderStyle.PURE_SILHOUETTE,
+    val iconPackPackage: String? = null,
+    val useBespokeVectors: Boolean = true,
+    val showAppLabels: Boolean = true,
+    val iconSizeDp: Float = 50f,
+    val railBottomOffsetDp: Float = 38f,
+    val clockSizeSp: Float = 60f,
+    val glassStrength: Float = 0.65f,
+    val wallpaperVignette: Boolean = true,
+    // Left Canvas mode & home productivity data
+    val canvasMode: CanvasMode = CanvasMode.TIMELINE,
+    val canvasWidgetId: Int = 0,
+    val canvasWidgetHeightDp: Float = 152f,
+    val enabledQuickActions: List<QuickActionType> = QuickActionType.entries.toList(),
+    val quickNote: String = "",
+    val focusTasks: List<FocusTask> = emptyList(),
+    // Smart features & gestures
+    val smartAutoDecks: Boolean = false,
+    val doubleTapToSleep: Boolean = true,
+    val swipeDownForShade: Boolean = true,
+    val swipeRightForGoogleFeed: Boolean = true,
+    // Weather preferences
+    val weatherCity: String = "",
+    val tempUnit: TempUnit = TempUnit.FAHRENHEIT,
+)
+
+data class NotificationPeekItem(
+    val key: String,
+    val packageName: String,
+    val title: String,
+    val text: String,
+    val postTimeMillis: Long,
+    val isClearable: Boolean,
+    val canReply: Boolean = false,
+    val replyHint: String? = null
+)
+
+data class MindfulPauseRequest(
+    val app: AppEntry,
+    val opensToday: Int,
+    val minutesToday: Int,
+    val hasUsageAccess: Boolean
+)
+
+data class NowPlayingInfo(
+    val title: String,
+    val artist: String,
+    val packageName: String,
+    val isPlaying: Boolean,
+    val albumArt: Bitmap? = null
+)
+
+data class CalendarEventGlance(
+    val title: String,
+    val startTimeMillis: Long,
+    val location: String?
+)
+
+data class WeatherGlance(
+    val tempDisplay: Int,
+    val highDisplay: Int,
+    val lowDisplay: Int,
+    val condition: String,
+    val locationName: String,
+    val unitSymbol: String,
+    val wmoCode: Int,
+    val updatedAtMillis: Long,
+    val hourlyPoints: List<HourlyTempPoint> = emptyList()
+)
+
+data class ContactSearchResult(
+    val id: String,
+    val name: String,
+    val phoneNumber: String
+)
+
+data class ShortcutSearchResult(
+    val id: String,
+    val packageName: String,
+    val label: String,
+    val appLabel: String,
+    val shortcutInfo: ShortcutInfo
+)

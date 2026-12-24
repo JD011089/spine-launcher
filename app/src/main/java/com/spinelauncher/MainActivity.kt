@@ -1,0 +1,583 @@
+package com.spinelauncher
+
+import android.Manifest
+import android.app.Activity
+import android.appwidget.AppWidgetManager
+import android.content.Intent
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.spinelauncher.ui.components.AlertDigestOverlay
+import com.spinelauncher.ui.components.BreathePauseOverlay
+import com.spinelauncher.ui.components.InlineTextPromptOverlay
+import com.spinelauncher.ui.components.SpineDrawerScreen
+import com.spinelauncher.ui.components.SpineHomeScreen
+import com.spinelauncher.ui.components.SpineSettingsSheet
+import com.spinelauncher.ui.theme.LocalSpinePalette
+import com.spinelauncher.ui.theme.SpineArchitecturalBackdrop
+import com.spinelauncher.ui.theme.SpineTheme
+
+class MainActivity : ComponentActivity() {
+
+    private val viewModel: LauncherViewModel by viewModels()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+
+        setContent {
+            val state by viewModel.uiState.collectAsStateWithLifecycle()
+            SpineLauncherRoot(
+                state = state,
+                viewModel = viewModel
+            )
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        viewModel.widgetHostManager.startListening()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        viewModel.widgetHostManager.stopListening()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        viewModel.refreshGlances()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        viewModel.setDrawerOpen(false)
+        viewModel.setSettingsOpen(false)
+        viewModel.setAlertDigestOpen(false)
+        viewModel.dismissMindfulPause()
+        viewModel.setEditingQuickNote(false)
+        viewModel.setAddingFocusTask(false)
+        viewModel.setRenamingApp(null)
+        viewModel.closeSubTray()
+    }
+}
+
+@Composable
+private fun SpineLauncherRoot(
+    state: LauncherUiState,
+    viewModel: LauncherViewModel
+) {
+    val view = LocalView.current
+    val context = LocalContext.current
+
+    SideEffect {
+        val window = (view.context as? ComponentActivity)?.window ?: return@SideEffect
+        val controller = WindowCompat.getInsetsController(window, view)
+        controller.isAppearanceLightStatusBars = state.isLightMode
+        controller.isAppearanceLightNavigationBars = state.isLightMode
+        controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        if (state.prefs.hideStatusBar) {
+            controller.hide(WindowInsetsCompat.Type.statusBars())
+        } else {
+            controller.show(WindowInsetsCompat.Type.statusBars())
+        }
+    }
+
+    val calendarPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) viewModel.refreshGlances()
+    }
+
+    val contactsPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { _ -> }
+
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) viewModel.refreshGlances(forceWeather = true)
+    }
+
+    // SAF JSON Backup Export / Import
+    val exportBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            val ok = runCatching {
+                val json = viewModel.exportBackupJson()
+                context.contentResolver.openOutputStream(uri)?.use { out ->
+                    out.write(json.toByteArray(Charsets.UTF_8))
+                }
+                true
+            }.getOrDefault(false)
+            viewModel.showStatusToast(if (ok) "Exported spine_backup.json ✓" else "Backup export failed")
+        }
+    }
+
+    val importBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            val content = runCatching {
+                context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+            }.getOrNull()
+            if (content != null) {
+                viewModel.importBackupJson(content)
+            } else {
+                viewModel.showStatusToast("Could not read backup file")
+            }
+        }
+    }
+
+    // Native Android AppWidget Picker + Optional Configuration Activity
+    var pendingWidgetId by remember { mutableIntStateOf(AppWidgetManager.INVALID_APPWIDGET_ID) }
+
+    val configureWidgetLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { res ->
+        val id = pendingWidgetId
+        pendingWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
+        if (res.resultCode == Activity.RESULT_OK && id > AppWidgetManager.INVALID_APPWIDGET_ID) {
+            viewModel.saveCanvasWidgetId(id)
+            viewModel.showStatusToast("Widget added to Canvas ✓")
+        } else if (id > AppWidgetManager.INVALID_APPWIDGET_ID) {
+            viewModel.widgetHostManager.deleteWidgetId(id)
+        }
+    }
+
+    val pickWidgetLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { res ->
+        val id = res.data?.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, pendingWidgetId) ?: pendingWidgetId
+        if (res.resultCode == Activity.RESULT_OK && id > AppWidgetManager.INVALID_APPWIDGET_ID) {
+            val info = viewModel.widgetHostManager.getProviderInfo(id)
+            val cfgIntent = info?.let { viewModel.widgetHostManager.buildConfigureIntent(id, it) }
+            if (cfgIntent != null) {
+                pendingWidgetId = id
+                runCatching { configureWidgetLauncher.launch(cfgIntent) }.onFailure {
+                    pendingWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
+                    viewModel.saveCanvasWidgetId(id)
+                }
+            } else {
+                pendingWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
+                viewModel.saveCanvasWidgetId(id)
+                viewModel.showStatusToast("Widget added to Canvas ✓")
+            }
+        } else {
+            if (pendingWidgetId > AppWidgetManager.INVALID_APPWIDGET_ID) {
+                viewModel.widgetHostManager.deleteWidgetId(pendingWidgetId)
+            }
+            pendingWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
+        }
+    }
+
+    fun launchWidgetPicker() {
+        val allocatedId = viewModel.widgetHostManager.allocateWidgetId()
+        if (allocatedId > AppWidgetManager.INVALID_APPWIDGET_ID) {
+            pendingWidgetId = allocatedId
+            val pickIntent = viewModel.widgetHostManager.buildPickIntent(allocatedId)
+            runCatching { pickWidgetLauncher.launch(pickIntent) }.onFailure {
+                viewModel.widgetHostManager.deleteWidgetId(allocatedId)
+                pendingWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
+                viewModel.showStatusToast("Widget picker unavailable")
+            }
+        }
+    }
+
+    var showAccessibilityDisclosure by remember { mutableStateOf(false) }
+
+    BackHandler(enabled = true) {
+        when {
+            showAccessibilityDisclosure -> showAccessibilityDisclosure = false
+            !state.prefs.hasCompletedOnboarding -> viewModel.completeOnboarding()
+            state.mindfulPauseRequest != null -> viewModel.dismissMindfulPause()
+            state.isAlertDigestOpen -> viewModel.setAlertDigestOpen(false)
+            state.renamingAppId != null -> viewModel.setRenamingApp(null)
+            state.isEditingQuickNote -> viewModel.setEditingQuickNote(false)
+            state.isAddingFocusTask -> viewModel.setAddingFocusTask(false)
+            state.editingSubTrayAppId != null -> viewModel.setEditingSubTray(null)
+            state.editingDeckIndex != null -> viewModel.setEditingDeck(null)
+            state.managingAnchors -> viewModel.setManagingAnchors(false)
+            state.managingMindfulApps -> viewModel.setManagingMindfulApps(false)
+            state.managingHiddenApps -> viewModel.setManagingHiddenApps(false)
+            state.isSettingsOpen -> viewModel.setSettingsOpen(false)
+            state.isDrawerOpen -> viewModel.setDrawerOpen(false)
+            state.expandedSubTrayAppId != null -> viewModel.closeSubTray()
+            else -> Unit
+        }
+    }
+
+    var isLivePreviewingSlider by remember { mutableStateOf(false) }
+    LaunchedEffect(state.isSettingsOpen) {
+        if (!state.isSettingsOpen) isLivePreviewingSlider = false
+    }
+
+    val hasModalOverlay = state.isDrawerOpen ||
+        (state.isSettingsOpen && !isLivePreviewingSlider) ||
+        !state.prefs.hasCompletedOnboarding ||
+        showAccessibilityDisclosure ||
+        state.isAlertDigestOpen ||
+        state.mindfulPauseRequest != null ||
+        state.isEditingQuickNote ||
+        state.isAddingFocusTask ||
+        state.renamingAppId != null
+    val blurRadius by animateDpAsState(
+        targetValue = if (hasModalOverlay) 16.dp else 0.dp,
+        animationSpec = tween(160),
+        label = "homeBlur"
+    )
+
+    SpineTheme(
+        isLight = state.isLightMode,
+        glassStrength = state.prefs.glassStrength
+    ) {
+        val palette = LocalSpinePalette.current
+
+        Box(modifier = Modifier.fillMaxSize()) {
+            if (!state.prefs.useSystemWallpaper) {
+                SpineArchitecturalBackdrop(
+                    isLight = state.isLightMode,
+                    modifier = Modifier.blur(blurRadius)
+                )
+            }
+
+            // Home Canvas
+            AnimatedVisibility(
+                visible = !state.isDrawerOpen,
+                enter = fadeIn(tween(240)),
+                exit = fadeOut(tween(180))
+            ) {
+                SpineHomeScreen(
+                    state = state,
+                    iconCache = viewModel.iconCache,
+                    widgetHostManager = viewModel.widgetHostManager,
+                    onLaunchApp = { app -> viewModel.launchApp(app) },
+                    onLaunchPackage = viewModel::launchByPackage,
+                    onLaunchShortcut = viewModel::launchShortcut,
+                    onOpenMusicFallback = viewModel::openMusicFallback,
+                    onOpenCalendarEvent = viewModel::openCalendarEvent,
+                    onRefreshWeatherOrSettings = viewModel::refreshWeatherOrOpenSettings,
+                    onOpenAlertDigest = { viewModel.setAlertDigestOpen(true) },
+                    onMediaPlayPause = viewModel::toggleMediaPlayPause,
+                    onMediaSkipNext = viewModel::skipMediaNext,
+                    onMediaSkipPrev = viewModel::skipMediaPrevious,
+                    onCycleCanvasMode = viewModel::cycleCanvasMode,
+                    onPickWidget = ::launchWidgetPicker,
+                    onClearWidget = viewModel::clearCanvasWidget,
+                    onOpenQuickNoteEditor = { viewModel.setEditingQuickNote(true) },
+                    onExecuteQuickAction = viewModel::executeQuickAction,
+                    onResetTimer = viewModel::resetTimer,
+                    onToggleTask = viewModel::toggleFocusTask,
+                    onDeleteTask = viewModel::deleteFocusTask,
+                    onOpenAddTaskDialog = { viewModel.setAddingFocusTask(true) },
+                    onToggleSubTray = viewModel::toggleSubTray,
+                    onCloseSubTray = viewModel::closeSubTray,
+                    onCustomizeSubTray = viewModel::openSubTrayCustomizer,
+                    onDismissNotification = viewModel::dismissNotification,
+                    onSelectDeck = viewModel::selectDeck,
+                    onCycleDeck = viewModel::cycleDeck,
+                    onOpenDrawer = { viewModel.setDrawerOpen(true) },
+                    onExpandShade = viewModel::expandNotificationShade,
+                    onDoubleTapSleep = viewModel::triggerDoubleTapSleep,
+                    onOpenGoogleFeed = viewModel::openGoogleDiscoverFeed,
+                    onOpenSettings = { viewModel.setSettingsOpen(true) },
+                    modifier = Modifier.blur(blurRadius)
+                )
+            }
+
+            // Morphed A-Z Drawer & Universal Search
+            AnimatedVisibility(
+                visible = state.isDrawerOpen,
+                enter = fadeIn(tween(220)) + slideInVertically(tween(260)) { it / 8 },
+                exit = fadeOut(tween(180)) + slideOutVertically(tween(210)) { it / 10 }
+            ) {
+                SpineDrawerScreen(
+                    state = state,
+                    iconCache = viewModel.iconCache,
+                    onLaunchApp = { app -> viewModel.launchApp(app) },
+                    onLaunchShortcut = viewModel::launchShortcut,
+                    onDialContact = viewModel::dialContact,
+                    onMessageContact = viewModel::messageContact,
+                    onLaunchWebSearch = viewModel::launchWebSearch,
+                    onOpenAppInfo = viewModel::openAppInfo,
+                    onHideApp = viewModel::toggleHiddenApp,
+                    onQueryChange = viewModel::updateSearchQuery,
+                    onSelectLetter = viewModel::selectScrubberLetter,
+                    onClose = { viewModel.setDrawerOpen(false) }
+                )
+            }
+
+            // Quiet Alert Digest & Inline Quick Reply Overlay
+            val appLabelsByPkg = remember(state.allApps) {
+                state.allApps.associate { it.packageName to it.label }
+            }
+            AnimatedVisibility(
+                visible = state.isAlertDigestOpen,
+                enter = fadeIn(tween(180)) + slideInVertically(tween(220)) { -it / 12 },
+                exit = fadeOut(tween(150)) + slideOutVertically(tween(170)) { -it / 14 }
+            ) {
+                AlertDigestOverlay(
+                    alerts = state.activeAlerts,
+                    appLabelsByPackage = appLabelsByPkg,
+                    notificationServiceConnected = state.notificationServiceConnected,
+                    onSendReply = viewModel::sendInlineReply,
+                    onOpenAlert = viewModel::openAlert,
+                    onDismissAlert = viewModel::dismissNotification,
+                    onClearAll = viewModel::clearAllAlerts,
+                    onOpenNotificationSettings = viewModel::openNotificationAccessSettings,
+                    onClose = { viewModel.setAlertDigestOpen(false) }
+                )
+            }
+
+            // Mindful "Breathe Pause" & Screen-Time Pulse Overlay
+            AnimatedVisibility(
+                visible = state.mindfulPauseRequest != null,
+                enter = fadeIn(tween(220)),
+                exit = fadeOut(tween(160))
+            ) {
+                state.mindfulPauseRequest?.let { req ->
+                    BreathePauseOverlay(
+                        request = req,
+                        onStayHome = viewModel::dismissMindfulPause,
+                        onContinueToApp = viewModel::confirmMindfulLaunch,
+                        onOpenUsageAccessSettings = {
+                            viewModel.dismissMindfulPause()
+                            viewModel.openUsageAccessSettings()
+                        }
+                    )
+                }
+            }
+
+            // Inline Quick Note Editor Overlay
+            AnimatedVisibility(
+                visible = state.isEditingQuickNote,
+                enter = fadeIn(tween(180)),
+                exit = fadeOut(tween(140))
+            ) {
+                InlineTextPromptOverlay(
+                    title = "Quick Home Note",
+                    placeholder = "Jot a thought or reminder...",
+                    initialValue = state.prefs.quickNote,
+                    onSave = viewModel::saveQuickNote,
+                    onDismiss = { viewModel.setEditingQuickNote(false) }
+                )
+            }
+
+            // Inline Add Focus Task Overlay
+            AnimatedVisibility(
+                visible = state.isAddingFocusTask,
+                enter = fadeIn(tween(180)),
+                exit = fadeOut(tween(140))
+            ) {
+                InlineTextPromptOverlay(
+                    title = "Add Focus Task",
+                    placeholder = "What matters today?",
+                    initialValue = "",
+                    onSave = viewModel::addFocusTask,
+                    onDismiss = { viewModel.setAddingFocusTask(false) }
+                )
+            }
+
+            // Minimalist Settings, Mood Presets, Sliders & Customizers Overlay
+            AnimatedVisibility(
+                visible = state.isSettingsOpen,
+                enter = fadeIn(tween(200)) + slideInVertically(tween(250)) { it / 10 },
+                exit = fadeOut(tween(160)) + slideOutVertically(tween(200)) { it / 12 }
+            ) {
+                SpineSettingsSheet(
+                    state = state,
+                    iconCache = viewModel.iconCache,
+                    onLivePreviewChange = { isLivePreviewingSlider = it },
+                    onApplyMoodPreset = viewModel::applyMoodPreset,
+                    onSetThemeMode = viewModel::setThemeMode,
+                    onSetRailSide = viewModel::setRailSide,
+                    onSetUseSystemWallpaper = viewModel::setUseSystemWallpaper,
+                    onSetHideStatusBar = viewModel::setHideStatusBar,
+                    onSetCanvasMode = viewModel::setCanvasMode,
+                    onSetCanvasWidgetHeightDp = viewModel::setCanvasWidgetHeightDp,
+                    onPickWidget = {
+                        viewModel.setSettingsOpen(false)
+                        launchWidgetPicker()
+                    },
+                    onClearWidget = viewModel::clearCanvasWidget,
+                    onToggleQuickAction = viewModel::toggleQuickActionEnabled,
+                    onSetIconShapeStyle = viewModel::setIconShapeStyle,
+                    onSetIconColorStyle = viewModel::setIconColorStyle,
+                    onSetIconRenderStyle = viewModel::setIconRenderStyle,
+                    onSetIconPack = viewModel::setIconPackPackage,
+                    onSetUseBespokeVectors = viewModel::setUseBespokeVectors,
+                    onSetShowAppLabels = viewModel::setShowAppLabels,
+                    onSetIconSizeDp = viewModel::setIconSizeDp,
+                    onSetRailBottomOffsetDp = viewModel::setRailBottomOffsetDp,
+                    onSetClockSizeSp = viewModel::setClockSizeSp,
+                    onSetGlassStrength = viewModel::setGlassStrength,
+                    onSetWallpaperVignette = viewModel::setWallpaperVignette,
+                    onSetSmartAutoDecks = viewModel::setSmartAutoDecks,
+                    onSetDoubleTapToSleep = viewModel::setDoubleTapToSleep,
+                    onSetSwipeDownForShade = viewModel::setSwipeDownForShade,
+                    onSetSwipeRightForGoogleFeed = viewModel::setSwipeRightForGoogleFeed,
+                    onSetWeatherCity = viewModel::setWeatherCity,
+                    onSetTempUnit = viewModel::setTempUnit,
+                    onEditDeck = viewModel::setEditingDeck,
+                    onToggleAppInDeck = viewModel::toggleAppInDeck,
+                    onMoveAppInDeck = viewModel::moveAppInDeck,
+                    onEditSubTray = viewModel::setEditingSubTray,
+                    onToggleAppInSubTray = viewModel::toggleAppInSubTray,
+                    onResetSubTray = viewModel::resetSubTray,
+                    onRenameApp = viewModel::setRenamingApp,
+                    onManageAnchors = viewModel::setManagingAnchors,
+                    onTogglePinnedAnchor = viewModel::togglePinnedAnchor,
+                    onClearPinnedAnchors = viewModel::clearPinnedAnchors,
+                    onManageMindfulApps = viewModel::setManagingMindfulApps,
+                    onToggleMindfulApp = viewModel::toggleMindfulApp,
+                    onManageHiddenApps = viewModel::setManagingHiddenApps,
+                    onToggleHiddenApp = viewModel::toggleHiddenApp,
+                    onExportBackup = { exportBackupLauncher.launch("spine_backup.json") },
+                    onImportBackup = { importBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
+                    onReplayOnboarding = viewModel::replayOnboarding,
+                    onOpenNotificationAccess = viewModel::openNotificationAccessSettings,
+                    onOpenAccessibilitySettings = {
+                        if (state.accessibilityConnected) {
+                            viewModel.openAccessibilitySettings()
+                        } else {
+                            showAccessibilityDisclosure = true
+                        }
+                    },
+                    onOpenUsageAccessSettings = viewModel::openUsageAccessSettings,
+                    onRequestCalendarPermission = {
+                        calendarPermissionLauncher.launch(Manifest.permission.READ_CALENDAR)
+                    },
+                    onRequestContactsPermission = {
+                        contactsPermissionLauncher.launch(Manifest.permission.READ_CONTACTS)
+                    },
+                    onRequestLocationPermission = {
+                        locationPermissionLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+                    },
+                    onOpenDefaultLauncher = viewModel::openDefaultLauncherSettings,
+                    onClose = { viewModel.setSettingsOpen(false) }
+                )
+            }
+
+            // Explicit Prominent Disclosure before opening Android Accessibility Settings
+            AnimatedVisibility(
+                visible = showAccessibilityDisclosure,
+                enter = fadeIn(tween(180)),
+                exit = fadeOut(tween(140))
+            ) {
+                com.spinelauncher.ui.components.AccessibilityDisclosureOverlay(
+                    onAgreeAndContinue = {
+                        showAccessibilityDisclosure = false
+                        viewModel.openAccessibilitySettings()
+                    },
+                    onDecline = { showAccessibilityDisclosure = false }
+                )
+            }
+
+            // 3-Step Interactive First-Run Welcome Onboarding Tour
+            AnimatedVisibility(
+                visible = !state.prefs.hasCompletedOnboarding,
+                enter = fadeIn(tween(240)),
+                exit = fadeOut(tween(180))
+            ) {
+                com.spinelauncher.ui.components.WelcomeOnboardingOverlay(
+                    prefs = state.prefs,
+                    notificationServiceConnected = state.notificationServiceConnected,
+                    onSetRailSide = viewModel::setRailSide,
+                    onApplyMoodPreset = viewModel::applyMoodPreset,
+                    onOpenNotificationAccess = viewModel::openNotificationAccessSettings,
+                    onOpenDefaultLauncher = viewModel::openDefaultLauncherSettings,
+                    onFinish = viewModel::completeOnboarding
+                )
+            }
+
+            // Inline App Nickname Editor Overlay (above Settings!)
+            val renamingApp = state.renamingAppId?.let { id -> state.allApps.firstOrNull { it.id == id } }
+            AnimatedVisibility(
+                visible = renamingApp != null,
+                enter = fadeIn(tween(160)),
+                exit = fadeOut(tween(130))
+            ) {
+                if (renamingApp != null) {
+                    InlineTextPromptOverlay(
+                        title = "Rename ${renamingApp.originalLabel}",
+                        placeholder = "Leave blank to restore default name",
+                        initialValue = state.prefs.appNicknames[renamingApp.id] ?: renamingApp.label,
+                        onSave = { newName -> viewModel.saveAppNickname(renamingApp.id, newName) },
+                        onDismiss = { viewModel.setRenamingApp(null) }
+                    )
+                }
+            }
+
+            // Subtle Frosted Status Toast (Backup exported, Reply sent, Preset applied, Widget added)
+            AnimatedVisibility(
+                visible = state.statusMessage != null,
+                enter = fadeIn(tween(160)),
+                exit = fadeOut(tween(220)),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(bottom = 52.dp)
+            ) {
+                state.statusMessage?.let { msg ->
+                    val pillShape = RoundedCornerShape(999.dp)
+                    Box(
+                        modifier = Modifier
+                            .clip(pillShape)
+                            .background(palette.scrubberActiveBg)
+                            .border(1.dp, palette.glassBorder, pillShape)
+                            .padding(horizontal = 16.dp, vertical = 9.dp)
+                    ) {
+                        Text(
+                            text = msg,
+                            color = palette.scrubberActiveInk,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

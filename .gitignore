@@ -1,0 +1,25 @@
+# Gradle & build outputs
+.gradle/
+build/
+app/build/
+.kotlin/
+captures/
+*.apk
+*.aab
+*.ap_
+
+# IDE files
+.idea/
+*.iml
+.cxx/
+local.properties
+
+# Release signing secrets (NEVER commit!)
+keystore.properties
+*.jks
+*.keystore
+*.p12
+
+# OS clutter
+.DS_Store
+Thumbs.db

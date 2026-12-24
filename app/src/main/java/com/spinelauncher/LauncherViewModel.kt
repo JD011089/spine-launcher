@@ -1,0 +1,1032 @@
+package com.spinelauncher
+
+import android.app.Application
+import android.content.ContentUris
+import android.content.Intent
+import android.provider.CalendarContract
+import android.provider.Settings
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.spinelauncher.data.AppEntry
+import com.spinelauncher.data.AppRepository
+import com.spinelauncher.data.CalendarEventGlance
+import com.spinelauncher.data.CanvasMode
+import com.spinelauncher.data.ClockBatteryState
+import com.spinelauncher.data.ContactSearchResult
+import com.spinelauncher.data.DeckConfig
+import com.spinelauncher.data.DeckResolver
+import com.spinelauncher.data.FocusTask
+import com.spinelauncher.data.GlanceRepository
+import com.spinelauncher.data.IconColorStyle
+import com.spinelauncher.data.IconPackInfo
+import com.spinelauncher.data.IconRenderStyle
+import com.spinelauncher.data.IconShapeStyle
+import com.spinelauncher.data.LauncherPrefs
+import com.spinelauncher.data.MindfulPauseRequest
+import com.spinelauncher.data.MonochromeIconCache
+import com.spinelauncher.data.NotificationPeekItem
+import com.spinelauncher.data.NowPlayingInfo
+import com.spinelauncher.data.PreferencesRepository
+import com.spinelauncher.data.QuickActionType
+import com.spinelauncher.data.RailSide
+import com.spinelauncher.data.SearchEngine
+import com.spinelauncher.data.ShortcutSearchResult
+import com.spinelauncher.data.SmartDeckController
+import com.spinelauncher.data.SpineBackupCodec
+import com.spinelauncher.data.SpineWidgetHostManager
+import com.spinelauncher.data.StudioMoodPreset
+import com.spinelauncher.data.TempUnit
+import com.spinelauncher.data.ThemeMode
+import com.spinelauncher.data.TorchController
+import com.spinelauncher.data.UniversalSearchRepository
+import com.spinelauncher.data.UsagePulseRepository
+import com.spinelauncher.data.WeatherGlance
+import com.spinelauncher.data.WeatherRepository
+import com.spinelauncher.service.AccessibilityBridge
+import com.spinelauncher.service.NotificationStateHub
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import java.util.UUID
+
+data class LauncherUiState(
+    val allApps: List<AppEntry> = emptyList(),
+    val installedIconPacks: List<IconPackInfo> = emptyList(),
+    val decks: List<DeckConfig> = emptyList(),
+    val activeDeckIndex: Int = 0,
+    val activeDeckApps: List<AppEntry> = emptyList(),
+    val activeDeckUpperApps: List<AppEntry> = emptyList(),
+    val pinnedAnchorApps: List<AppEntry> = emptyList(),
+    val frequentApps: List<AppEntry> = emptyList(),
+    val prefs: LauncherPrefs = LauncherPrefs(),
+    val isLightMode: Boolean = false,
+    val clockBattery: ClockBatteryState = ClockBatteryState(),
+    val weather: WeatherGlance? = null,
+    val nowPlaying: NowPlayingInfo? = null,
+    val nextEvent: CalendarEventGlance? = null,
+    val upcomingEvents: List<CalendarEventGlance> = emptyList(),
+    val notificationsByPackage: Map<String, NotificationPeekItem> = emptyMap(),
+    val activeAlerts: List<NotificationPeekItem> = emptyList(),
+    val notificationServiceConnected: Boolean = false,
+    val accessibilityConnected: Boolean = false,
+    val usageAccessConnected: Boolean = false,
+    val bluetoothAudioConnected: Boolean = false,
+    val isTorchOn: Boolean = false,
+    val timerSecondsRemaining: Int = 15 * 60,
+    val isTimerRunning: Boolean = false,
+    val isEditingQuickNote: Boolean = false,
+    val isAddingFocusTask: Boolean = false,
+    val isAlertDigestOpen: Boolean = false,
+    val mindfulPauseRequest: MindfulPauseRequest? = null,
+    val expandedSubTrayAppId: String? = null,
+    val subTrayApps: List<AppEntry> = emptyList(),
+    val subTrayShortcuts: List<ShortcutSearchResult> = emptyList(),
+    val isDrawerOpen: Boolean = false,
+    val activeScrubberLetter: Char = 'A',
+    val searchQuery: String = "",
+    val filteredDrawerApps: List<AppEntry> = emptyList(),
+    val contactResults: List<ContactSearchResult> = emptyList(),
+    val shortcutResults: List<ShortcutSearchResult> = emptyList(),
+    val instantMathResult: String? = null,
+    val instantUnitResult: String? = null,
+    val isSettingsOpen: Boolean = false,
+    val editingDeckIndex: Int? = null,
+    val editingSubTrayAppId: String? = null,
+    val renamingAppId: String? = null,
+    val managingAnchors: Boolean = false,
+    val managingMindfulApps: Boolean = false,
+    val managingHiddenApps: Boolean = false,
+    val statusMessage: String? = null
+)
+
+private data class InteractionState(
+    val expandedSubTrayAppId: String? = null,
+    val isDrawerOpen: Boolean = false,
+    val activeScrubberLetter: Char = 'A',
+    val searchQuery: String = "",
+    val isSettingsOpen: Boolean = false,
+    val editingDeckIndex: Int? = null,
+    val editingSubTrayAppId: String? = null,
+    val renamingAppId: String? = null,
+    val managingAnchors: Boolean = false,
+    val managingMindfulApps: Boolean = false,
+    val managingHiddenApps: Boolean = false,
+    val isEditingQuickNote: Boolean = false,
+    val isAddingFocusTask: Boolean = false,
+    val isAlertDigestOpen: Boolean = false,
+    val mindfulPauseRequest: MindfulPauseRequest? = null,
+    val statusMessage: String? = null
+)
+
+private data class TimerState(
+    val secondsRemaining: Int = 15 * 60,
+    val isRunning: Boolean = false
+)
+
+private data class SearchExtras(
+    val contacts: List<ContactSearchResult> = emptyList(),
+    val shortcuts: List<ShortcutSearchResult> = emptyList(),
+    val subTrayShortcuts: List<ShortcutSearchResult> = emptyList()
+)
+
+class LauncherViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val appRepo = AppRepository(application, viewModelScope)
+    private val prefsRepo = PreferencesRepository(application)
+    private val glanceRepo = GlanceRepository(application, viewModelScope)
+    private val weatherRepo = WeatherRepository(application)
+    private val smartDeckController = SmartDeckController(application)
+    private val universalSearchRepo = UniversalSearchRepository(application)
+    private val torchController = TorchController(application)
+    private val usagePulseRepo = UsagePulseRepository(application)
+    val widgetHostManager = SpineWidgetHostManager(application)
+    val iconCache = MonochromeIconCache(application)
+
+    private val interaction = MutableStateFlow(InteractionState())
+    private val searchExtras = MutableStateFlow(SearchExtras())
+    private val installedPacks = MutableStateFlow<List<IconPackInfo>>(emptyList())
+    private val timerState = MutableStateFlow(TimerState())
+    private val usageAccessState = MutableStateFlow(usagePulseRepo.hasUsageAccess())
+    private var searchJob: Job? = null
+    private var subTrayShortcutJob: Job? = null
+    private var timerJob: Job? = null
+    private var statusToastJob: Job? = null
+    private var lastAutoSuggestedDeck: Int? = null
+
+    init {
+        viewModelScope.launch {
+            installedPacks.value = iconCache.discoverIconPacks()
+        }
+
+        viewModelScope.launch {
+            prefsRepo.prefs.collect { prefs ->
+                weatherRepo.refreshIfNeeded(prefs.weatherCity, prefs.tempUnit)
+            }
+        }
+
+        viewModelScope.launch {
+            combine(
+                prefsRepo.prefs,
+                smartDeckController.suggestedDeckIndex
+            ) { prefs, suggested -> prefs.smartAutoDecks to suggested }
+                .collect { (enabled, suggested) ->
+                    if (enabled && suggested != lastAutoSuggestedDeck) {
+                        lastAutoSuggestedDeck = suggested
+                        prefsRepo.setActiveDeckIndex(suggested)
+                    } else if (!enabled) {
+                        lastAutoSuggestedDeck = null
+                    }
+                }
+        }
+    }
+
+    private val coreDataFlow = combine(
+        appRepo.apps,
+        prefsRepo.prefs,
+        glanceRepo.clockBattery,
+        glanceRepo.upcomingEvents,
+        glanceRepo.wallpaperPrefersLightUi
+    ) { apps, prefs, clockBattery, upcomingEvents, wallpaperLight ->
+        CoreSnapshot(apps, prefs, clockBattery, upcomingEvents, wallpaperLight)
+    }
+
+    private val liveSignalsFlow = combine(
+        NotificationStateHub.notificationsByPackage,
+        NotificationStateHub.activeAlerts,
+        NotificationStateHub.nowPlaying,
+        NotificationStateHub.isConnected,
+        weatherRepo.weather
+    ) { notifs, activeAlerts, media, connected, weather ->
+        LiveSignals(notifs, activeAlerts, media, connected, weather)
+    }
+
+    private val hardwareFlow = combine(
+        torchController.isTorchOn,
+        timerState,
+        installedPacks,
+        AccessibilityBridge.isEnabled,
+        usageAccessState
+    ) { torchOn, timer, packs, accessibility, usageAccess ->
+        HardwareSignals(torchOn, timer, packs, accessibility, usageAccess)
+    }
+
+    val uiState: StateFlow<LauncherUiState> = combine(
+        coreDataFlow,
+        liveSignalsFlow,
+        interaction,
+        searchExtras,
+        hardwareFlow
+    ) { core, live, ui, extras, hw ->
+        // Apply custom app nicknames consistently everywhere while preserving originalLabel for search
+        val aliasedApps = core.apps
+            .map { app ->
+                val nick = core.prefs.appNicknames[app.id]?.trim()
+                if (!nick.isNullOrEmpty()) app.copy(label = nick, originalLabel = app.originalLabel) else app
+            }
+            .sortedBy { it.label.lowercase() }
+
+        val appsById = aliasedApps.associateBy { it.id }
+        val decks = DeckResolver.resolveDecks(aliasedApps, core.prefs.customDecks)
+        val deckIdx = core.prefs.activeDeckIndex.coerceIn(0, (decks.size - 1).coerceAtLeast(0))
+        val rawDeckIds = decks.getOrNull(deckIdx)?.appIds.orEmpty()
+        val (upperIds, anchorIds) = DeckResolver.partitionWithAnchors(
+            deckAppIds = rawDeckIds,
+            anchorIds = core.prefs.pinnedAnchorIds,
+            validAppIds = appsById.keys
+        )
+        val activeDeckUpperApps = upperIds.mapNotNull { appsById[it] }
+        val pinnedAnchorApps = anchorIds.mapNotNull { appsById[it] }
+        val activeDeckApps = activeDeckUpperApps + pinnedAnchorApps
+
+        val visibleApps = aliasedApps.filter { it.id !in core.prefs.hiddenAppIds }
+        val frequent = visibleApps
+            .sortedWith(compareByDescending<AppEntry> { core.prefs.launchCounts[it.id] ?: 0 }.thenBy { it.label.lowercase() })
+            .take(4)
+
+        val subTrayTarget = ui.expandedSubTrayAppId?.let { appsById[it] }
+        val subTrayApps = if (subTrayTarget != null) {
+            DeckResolver.resolveSubTray(subTrayTarget, aliasedApps, core.prefs.customSubTrays)
+        } else emptyList()
+
+        val isLight = when (core.prefs.themeMode) {
+            ThemeMode.LIGHT -> true
+            ThemeMode.DARK -> false
+            ThemeMode.AUTO_WALLPAPER -> core.wallpaperLight
+        }
+
+        val filtered = SearchEngine.filterApps(
+            apps = aliasedApps,
+            query = ui.searchQuery,
+            launchCounts = core.prefs.launchCounts,
+            hiddenAppIds = core.prefs.hiddenAppIds
+        )
+
+        LauncherUiState(
+            allApps = aliasedApps,
+            installedIconPacks = hw.packs,
+            decks = decks,
+            activeDeckIndex = deckIdx,
+            activeDeckApps = activeDeckApps,
+            activeDeckUpperApps = activeDeckUpperApps,
+            pinnedAnchorApps = pinnedAnchorApps,
+            frequentApps = frequent,
+            prefs = core.prefs,
+            isLightMode = isLight,
+            clockBattery = core.clockBattery,
+            weather = live.weather,
+            nowPlaying = live.nowPlaying,
+            nextEvent = core.upcomingEvents.firstOrNull(),
+            upcomingEvents = core.upcomingEvents,
+            notificationsByPackage = live.notifications,
+            activeAlerts = live.activeAlerts,
+            notificationServiceConnected = live.connected,
+            accessibilityConnected = hw.accessibility,
+            usageAccessConnected = hw.usageAccess,
+            bluetoothAudioConnected = smartDeckController.bluetoothAudioConnected.value,
+            isTorchOn = hw.torchOn,
+            timerSecondsRemaining = hw.timer.secondsRemaining,
+            isTimerRunning = hw.timer.isRunning,
+            isEditingQuickNote = ui.isEditingQuickNote,
+            isAddingFocusTask = ui.isAddingFocusTask,
+            isAlertDigestOpen = ui.isAlertDigestOpen,
+            mindfulPauseRequest = ui.mindfulPauseRequest,
+            expandedSubTrayAppId = ui.expandedSubTrayAppId,
+            subTrayApps = subTrayApps,
+            subTrayShortcuts = if (subTrayTarget != null) extras.subTrayShortcuts else emptyList(),
+            isDrawerOpen = ui.isDrawerOpen,
+            activeScrubberLetter = ui.activeScrubberLetter,
+            searchQuery = ui.searchQuery,
+            filteredDrawerApps = filtered,
+            contactResults = if (ui.searchQuery.isNotBlank()) extras.contacts else emptyList(),
+            shortcutResults = if (ui.searchQuery.isNotBlank()) extras.shortcuts else emptyList(),
+            instantMathResult = SearchEngine.evaluateMath(ui.searchQuery),
+            instantUnitResult = SearchEngine.evaluateUnitConversion(ui.searchQuery),
+            isSettingsOpen = ui.isSettingsOpen,
+            editingDeckIndex = ui.editingDeckIndex,
+            editingSubTrayAppId = ui.editingSubTrayAppId,
+            renamingAppId = ui.renamingAppId,
+            managingAnchors = ui.managingAnchors,
+            managingMindfulApps = ui.managingMindfulApps,
+            managingHiddenApps = ui.managingHiddenApps,
+            statusMessage = ui.statusMessage
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = LauncherUiState()
+    )
+
+    fun launchApp(app: AppEntry, bypassMindfulPause: Boolean = false) {
+        if (!bypassMindfulPause && app.id in uiState.value.prefs.mindfulAppIds) {
+            viewModelScope.launch {
+                val (opens, minutes, hasAccess) = usagePulseRepo.getTodayPulse(app.packageName)
+                usageAccessState.value = hasAccess
+                interaction.value = interaction.value.copy(
+                    mindfulPauseRequest = MindfulPauseRequest(
+                        app = app,
+                        opensToday = opens,
+                        minutesToday = minutes,
+                        hasUsageAccess = hasAccess
+                    ),
+                    expandedSubTrayAppId = null,
+                    isDrawerOpen = false,
+                    searchQuery = ""
+                )
+            }
+            return
+        }
+
+        if (appRepo.launchApp(app)) {
+            usagePulseRepo.recordLocalOpen(app.packageName)
+            viewModelScope.launch { prefsRepo.recordLaunch(app.id) }
+            interaction.value = interaction.value.copy(
+                expandedSubTrayAppId = null,
+                isDrawerOpen = false,
+                isAlertDigestOpen = false,
+                mindfulPauseRequest = null,
+                searchQuery = ""
+            )
+            searchExtras.value = SearchExtras()
+        }
+    }
+
+    fun confirmMindfulLaunch() {
+        val pending = interaction.value.mindfulPauseRequest?.app ?: return
+        interaction.value = interaction.value.copy(mindfulPauseRequest = null)
+        launchApp(pending, bypassMindfulPause = true)
+    }
+
+    fun dismissMindfulPause() {
+        interaction.value = interaction.value.copy(mindfulPauseRequest = null)
+    }
+
+    fun launchByPackage(packageName: String) {
+        uiState.value.allApps.firstOrNull { it.packageName == packageName }?.let { launchApp(it) }
+    }
+
+    fun openMusicFallback() {
+        val hints = listOf("spotify", "youtubemusic", "music", "tidal", "soundcloud", "podcasts")
+        val app = uiState.value.allApps.firstOrNull { entry ->
+            hints.any { h -> entry.packageName.lowercase().contains(h) || entry.label.lowercase().contains(h) }
+        }
+        if (app != null) launchApp(app) else setDrawerOpen(true)
+    }
+
+    fun openCalendarEvent(startTimeMillis: Long?) {
+        val ctx = getApplication<Application>()
+        val targetMillis = startTimeMillis ?: System.currentTimeMillis()
+        val opened = runCatching {
+            val uri = ContentUris.withAppendedId(CalendarContract.CONTENT_URI.buildUpon().appendPath("time").build(), targetMillis)
+            val intent = Intent(Intent.ACTION_VIEW, uri).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            ctx.startActivity(intent)
+            true
+        }.getOrDefault(false)
+
+        if (!opened) {
+            val calApp = uiState.value.allApps.firstOrNull {
+                it.packageName.lowercase().contains("calendar") || it.label.lowercase().contains("calendar")
+            }
+            if (calApp != null) launchApp(calApp)
+        }
+    }
+
+    fun refreshWeatherOrOpenSettings() {
+        val current = uiState.value
+        if (current.weather == null && current.prefs.weatherCity.isBlank()) {
+            setSettingsOpen(true)
+        } else {
+            refreshGlances(forceWeather = true)
+        }
+    }
+
+    fun toggleTorch() {
+        torchController.toggle()
+    }
+
+    fun toggleTimer() {
+        val cur = timerState.value
+        if (cur.isRunning) {
+            timerJob?.cancel()
+            timerState.value = cur.copy(isRunning = false)
+        } else {
+            val startSecs = if (cur.secondsRemaining <= 0) 15 * 60 else cur.secondsRemaining
+            timerState.value = TimerState(secondsRemaining = startSecs, isRunning = true)
+            timerJob?.cancel()
+            timerJob = viewModelScope.launch {
+                while (isActive && timerState.value.secondsRemaining > 0) {
+                    delay(1_000L)
+                    val next = (timerState.value.secondsRemaining - 1).coerceAtLeast(0)
+                    timerState.value = TimerState(secondsRemaining = next, isRunning = next > 0)
+                }
+            }
+        }
+    }
+
+    fun resetTimer() {
+        timerJob?.cancel()
+        timerState.value = TimerState(secondsRemaining = 15 * 60, isRunning = false)
+    }
+
+    fun setEditingQuickNote(editing: Boolean) {
+        interaction.value = interaction.value.copy(isEditingQuickNote = editing, isAddingFocusTask = false)
+    }
+
+    fun saveQuickNote(note: String) {
+        interaction.value = interaction.value.copy(isEditingQuickNote = false)
+        viewModelScope.launch { prefsRepo.setQuickNote(note.trim()) }
+    }
+
+    fun setAddingFocusTask(adding: Boolean) {
+        interaction.value = interaction.value.copy(isAddingFocusTask = adding, isEditingQuickNote = false)
+    }
+
+    fun addFocusTask(text: String) {
+        interaction.value = interaction.value.copy(isAddingFocusTask = false)
+        val trimmed = text.trim()
+        if (trimmed.isEmpty()) return
+        val updated = listOf(FocusTask(id = UUID.randomUUID().toString().take(8), text = trimmed)) +
+            uiState.value.prefs.focusTasks
+        viewModelScope.launch { prefsRepo.saveFocusTasks(updated.take(6)) }
+    }
+
+    fun toggleFocusTask(id: String) {
+        val updated = uiState.value.prefs.focusTasks.map { task ->
+            if (task.id == id) task.copy(done = !task.done) else task
+        }
+        viewModelScope.launch { prefsRepo.saveFocusTasks(updated) }
+    }
+
+    fun deleteFocusTask(id: String) {
+        val updated = uiState.value.prefs.focusTasks.filterNot { it.id == id }
+        viewModelScope.launch { prefsRepo.saveFocusTasks(updated) }
+    }
+
+    fun cycleCanvasMode(delta: Int) {
+        val pages = listOf(
+            CanvasMode.TIMELINE,
+            CanvasMode.MEDIA,
+            CanvasMode.FOCUS,
+            CanvasMode.WEATHER,
+            CanvasMode.WIDGET
+        )
+        val curIdx = pages.indexOf(uiState.value.prefs.canvasMode).coerceAtLeast(0)
+        val next = pages[(curIdx + delta + pages.size) % pages.size]
+        setCanvasMode(next)
+    }
+
+    fun setCanvasMode(mode: CanvasMode) = viewModelScope.launch { prefsRepo.setCanvasMode(mode) }
+
+    fun saveCanvasWidgetId(widgetId: Int) {
+        val oldId = uiState.value.prefs.canvasWidgetId
+        if (oldId > 0 && oldId != widgetId) {
+            widgetHostManager.deleteWidgetId(oldId)
+        }
+        viewModelScope.launch {
+            prefsRepo.setCanvasWidgetId(widgetId)
+            if (widgetId > 0) {
+                prefsRepo.setCanvasMode(CanvasMode.WIDGET)
+            }
+        }
+    }
+
+    fun clearCanvasWidget() {
+        val oldId = uiState.value.prefs.canvasWidgetId
+        if (oldId > 0) widgetHostManager.deleteWidgetId(oldId)
+        viewModelScope.launch { prefsRepo.setCanvasWidgetId(0) }
+    }
+
+    fun setShowAppLabels(show: Boolean) = viewModelScope.launch { prefsRepo.setShowAppLabels(show) }
+    fun setUseBespokeVectors(enabled: Boolean) = viewModelScope.launch { prefsRepo.setUseBespokeVectors(enabled) }
+    fun setHideStatusBar(hide: Boolean) = viewModelScope.launch { prefsRepo.setHideStatusBar(hide) }
+
+    fun applyMoodPreset(preset: StudioMoodPreset) {
+        viewModelScope.launch {
+            prefsRepo.applyMoodPreset(preset)
+            showStatusToast("Applied ${preset.title}")
+        }
+    }
+
+    fun exportBackupJson(): String = SpineBackupCodec.exportToJson(uiState.value.prefs)
+
+    fun importBackupJson(json: String): Boolean {
+        val restored = SpineBackupCodec.importFromJson(json, uiState.value.prefs) ?: run {
+            showStatusToast("Invalid Spine backup file")
+            return false
+        }
+        viewModelScope.launch {
+            prefsRepo.restoreFromBackup(restored)
+            showStatusToast("Backup restored ✓")
+        }
+        return true
+    }
+
+    fun showStatusToast(message: String) {
+        statusToastJob?.cancel()
+        interaction.value = interaction.value.copy(statusMessage = message)
+        statusToastJob = viewModelScope.launch {
+            delay(2_200L)
+            interaction.value = interaction.value.copy(statusMessage = null)
+        }
+    }
+
+    fun toggleQuickActionEnabled(action: QuickActionType) {
+        val current = uiState.value.prefs.enabledQuickActions.toMutableList()
+        if (action in current) {
+            if (current.size > 1) current.remove(action)
+        } else {
+            current.add(action)
+        }
+        viewModelScope.launch { prefsRepo.setEnabledQuickActions(current) }
+    }
+
+    fun executeQuickAction(action: QuickActionType) {
+        val ctx = getApplication<Application>()
+        when (action) {
+            QuickActionType.NOTE -> setEditingQuickNote(true)
+            QuickActionType.TIMER -> toggleTimer()
+            QuickActionType.TORCH -> toggleTorch()
+            QuickActionType.VOLUME -> {
+                runCatching {
+                    ctx.startActivity(Intent(Settings.Panel.ACTION_VOLUME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }.onFailure {
+                    runCatching {
+                        ctx.startActivity(Intent(Settings.ACTION_SOUND_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }
+                }
+            }
+            QuickActionType.WIFI -> {
+                runCatching {
+                    ctx.startActivity(Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }.onFailure {
+                    runCatching {
+                        ctx.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }
+                }
+            }
+            QuickActionType.BLUETOOTH -> {
+                runCatching {
+                    ctx.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }
+            }
+            QuickActionType.ALARMS -> {
+                val opened = runCatching {
+                    ctx.startActivity(Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    true
+                }.getOrDefault(false)
+                if (!opened) {
+                    uiState.value.allApps.firstOrNull { it.packageName.lowercase().contains("clock") }?.let { launchApp(it) }
+                }
+            }
+            QuickActionType.CAMERA -> {
+                val cam = uiState.value.allApps.firstOrNull {
+                    it.packageName.lowercase().contains("camera") || it.label.lowercase() == "camera"
+                }
+                if (cam != null) launchApp(cam)
+            }
+        }
+    }
+
+    // Quiet Alert Digest + Inline Quick Reply
+    fun setAlertDigestOpen(open: Boolean) {
+        interaction.value = interaction.value.copy(
+            isAlertDigestOpen = open,
+            expandedSubTrayAppId = null
+        )
+    }
+
+    fun sendInlineReply(key: String, replyText: String): Boolean {
+        val sent = NotificationStateHub.sendInlineReply(key, replyText)
+        if (sent) showStatusToast("Reply sent ✓")
+        return sent
+    }
+
+    fun openAlert(item: NotificationPeekItem) {
+        setAlertDigestOpen(false)
+        val launchedViaIntent = NotificationStateHub.openNotification(item.key)
+        if (!launchedViaIntent) {
+            launchByPackage(item.packageName)
+        }
+    }
+
+    fun clearAllAlerts() {
+        NotificationStateHub.dismissAllNotifications()
+        setAlertDigestOpen(false)
+    }
+
+    fun launchShortcut(shortcut: ShortcutSearchResult) {
+        if (universalSearchRepo.launchShortcut(shortcut)) {
+            setDrawerOpen(false)
+            closeSubTray()
+        }
+    }
+
+    fun dialContact(phone: String) {
+        universalSearchRepo.dialContact(phone)
+        setDrawerOpen(false)
+    }
+
+    fun messageContact(phone: String) {
+        universalSearchRepo.messageContact(phone)
+        setDrawerOpen(false)
+    }
+
+    fun launchWebSearch(query: String) {
+        if (query.isNotBlank()) {
+            universalSearchRepo.launchWebSearch(query)
+            setDrawerOpen(false)
+        }
+    }
+
+    fun openAppInfo(packageName: String) = appRepo.openAppInfo(packageName)
+
+    fun toggleSubTray(app: AppEntry) {
+        val current = interaction.value.expandedSubTrayAppId
+        val nextId = if (current == app.id) null else app.id
+        interaction.value = interaction.value.copy(expandedSubTrayAppId = nextId)
+        subTrayShortcutJob?.cancel()
+        if (nextId != null) {
+            subTrayShortcutJob = viewModelScope.launch {
+                val sc = universalSearchRepo.getShortcutsForPackage(app.packageName, app.label)
+                searchExtras.value = searchExtras.value.copy(subTrayShortcuts = sc)
+            }
+        } else {
+            searchExtras.value = searchExtras.value.copy(subTrayShortcuts = emptyList())
+        }
+    }
+
+    fun closeSubTray() {
+        if (interaction.value.expandedSubTrayAppId != null) {
+            subTrayShortcutJob?.cancel()
+            interaction.value = interaction.value.copy(expandedSubTrayAppId = null)
+            searchExtras.value = searchExtras.value.copy(subTrayShortcuts = emptyList())
+        }
+    }
+
+    fun openSubTrayCustomizer(appId: String) {
+        closeSubTray()
+        interaction.value = interaction.value.copy(
+            isSettingsOpen = true,
+            editingSubTrayAppId = appId,
+            editingDeckIndex = null,
+            managingAnchors = false,
+            managingMindfulApps = false,
+            managingHiddenApps = false
+        )
+    }
+
+    fun dismissNotification(key: String) = NotificationStateHub.dismissNotification(key)
+    fun toggleMediaPlayPause() = NotificationStateHub.toggleMediaPlayPause()
+    fun skipMediaNext() = NotificationStateHub.skipMediaNext()
+    fun skipMediaPrevious() = NotificationStateHub.skipMediaPrevious()
+
+    fun expandNotificationShade() {
+        if (uiState.value.prefs.swipeDownForShade) {
+            AccessibilityBridge.expandNotificationShade(getApplication())
+        }
+    }
+
+    fun triggerDoubleTapSleep() {
+        if (uiState.value.prefs.doubleTapToSleep) {
+            AccessibilityBridge.lockScreen()
+        }
+    }
+
+    fun openGoogleDiscoverFeed() {
+        if (!uiState.value.prefs.swipeRightForGoogleFeed) return
+        val ctx = getApplication<Application>()
+        val pm = ctx.packageManager
+        val googlePkg = "com.google.android.googlequicksearchbox"
+
+        val launched = runCatching {
+            val launchIntent = pm.getLaunchIntentForPackage(googlePkg)?.apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+            }
+            if (launchIntent != null) {
+                ctx.startActivity(launchIntent)
+                true
+            } else {
+                false
+            }
+        }.getOrDefault(false)
+
+        if (!launched) {
+            runCatching {
+                val fallback = Intent(Intent.ACTION_WEB_SEARCH).apply {
+                    setPackage(googlePkg)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                ctx.startActivity(fallback)
+            }.onFailure {
+                showStatusToast("Google App not installed")
+            }
+        }
+    }
+
+    fun selectDeck(index: Int) {
+        closeSubTray()
+        viewModelScope.launch { prefsRepo.setActiveDeckIndex(index.coerceIn(0, 2)) }
+    }
+
+    fun cycleDeck(delta: Int) {
+        selectDeck((uiState.value.activeDeckIndex + delta + 3) % 3)
+    }
+
+    fun setDrawerOpen(open: Boolean) {
+        interaction.value = interaction.value.copy(
+            isDrawerOpen = open,
+            expandedSubTrayAppId = null,
+            searchQuery = if (open) interaction.value.searchQuery else ""
+        )
+        if (!open) searchExtras.value = SearchExtras()
+    }
+
+    fun updateSearchQuery(query: String) {
+        interaction.value = interaction.value.copy(searchQuery = query)
+        searchJob?.cancel()
+        if (query.trim().length < 2) {
+            searchExtras.value = searchExtras.value.copy(contacts = emptyList(), shortcuts = emptyList())
+            return
+        }
+        searchJob = viewModelScope.launch {
+            delay(110)
+            val appsByPkg = uiState.value.allApps.associateBy { it.packageName }
+            val contacts = universalSearchRepo.searchContacts(query)
+            val shortcuts = universalSearchRepo.searchShortcuts(query, appsByPkg)
+            searchExtras.value = searchExtras.value.copy(contacts = contacts, shortcuts = shortcuts)
+        }
+    }
+
+    fun selectScrubberLetter(letter: Char) {
+        interaction.value = interaction.value.copy(
+            activeScrubberLetter = letter,
+            searchQuery = ""
+        )
+    }
+
+    fun setSettingsOpen(open: Boolean) {
+        interaction.value = interaction.value.copy(
+            isSettingsOpen = open,
+            editingDeckIndex = if (!open) null else interaction.value.editingDeckIndex,
+            editingSubTrayAppId = if (!open) null else interaction.value.editingSubTrayAppId,
+            renamingAppId = if (!open) null else interaction.value.renamingAppId,
+            managingAnchors = if (!open) false else interaction.value.managingAnchors,
+            managingMindfulApps = if (!open) false else interaction.value.managingMindfulApps,
+            managingHiddenApps = if (!open) false else interaction.value.managingHiddenApps
+        )
+        if (open) {
+            usageAccessState.value = usagePulseRepo.hasUsageAccess()
+            viewModelScope.launch {
+                installedPacks.value = iconCache.discoverIconPacks()
+            }
+        }
+    }
+
+    fun setEditingDeck(deckIndex: Int?) {
+        interaction.value = interaction.value.copy(
+            editingDeckIndex = deckIndex,
+            editingSubTrayAppId = null,
+            managingAnchors = false,
+            managingMindfulApps = false,
+            managingHiddenApps = false
+        )
+    }
+
+    fun setEditingSubTray(appId: String?) {
+        interaction.value = interaction.value.copy(
+            editingSubTrayAppId = appId,
+            managingAnchors = false,
+            managingMindfulApps = false,
+            managingHiddenApps = false
+        )
+    }
+
+    fun setRenamingApp(appId: String?) {
+        interaction.value = interaction.value.copy(renamingAppId = appId)
+    }
+
+    fun saveAppNickname(appId: String, nickname: String) {
+        interaction.value = interaction.value.copy(renamingAppId = null)
+        viewModelScope.launch { prefsRepo.setAppNickname(appId, nickname) }
+    }
+
+    fun setManagingAnchors(managing: Boolean) {
+        interaction.value = interaction.value.copy(
+            managingAnchors = managing,
+            editingDeckIndex = null,
+            editingSubTrayAppId = null,
+            managingMindfulApps = false,
+            managingHiddenApps = false
+        )
+    }
+
+    fun togglePinnedAnchor(appId: String) {
+        val current = uiState.value.prefs.pinnedAnchorIds.toMutableList()
+        if (appId in current) {
+            current.remove(appId)
+        } else if (current.size < 2) {
+            current.add(appId)
+        } else {
+            // Replace oldest anchor smoothly
+            current.removeAt(0)
+            current.add(appId)
+        }
+        viewModelScope.launch { prefsRepo.savePinnedAnchors(current) }
+    }
+
+    fun clearPinnedAnchors() {
+        viewModelScope.launch { prefsRepo.savePinnedAnchors(emptyList()) }
+    }
+
+    fun setManagingMindfulApps(managing: Boolean) {
+        interaction.value = interaction.value.copy(
+            managingMindfulApps = managing,
+            editingDeckIndex = null,
+            editingSubTrayAppId = null,
+            managingAnchors = false,
+            managingHiddenApps = false
+        )
+    }
+
+    fun toggleMindfulApp(appId: String) = viewModelScope.launch { prefsRepo.toggleMindfulApp(appId) }
+
+    fun setManagingHiddenApps(managing: Boolean) {
+        interaction.value = interaction.value.copy(
+            managingHiddenApps = managing,
+            editingDeckIndex = null,
+            editingSubTrayAppId = null,
+            managingAnchors = false,
+            managingMindfulApps = false
+        )
+    }
+
+    fun toggleHiddenApp(appId: String) = viewModelScope.launch { prefsRepo.toggleHiddenApp(appId) }
+
+    fun toggleAppInDeck(deckIndex: Int, appId: String) {
+        val deck = uiState.value.decks.getOrNull(deckIndex) ?: return
+        val updated = deck.appIds.toMutableList()
+        if (appId in updated) {
+            if (updated.size > 1) updated.remove(appId)
+        } else if (updated.size < 7) {
+            updated.add(appId)
+        }
+        viewModelScope.launch { prefsRepo.saveDeckApps(deck.id, updated) }
+    }
+
+    fun moveAppInDeck(deckIndex: Int, appId: String, delta: Int) {
+        val deck = uiState.value.decks.getOrNull(deckIndex) ?: return
+        val updated = deck.appIds.toMutableList()
+        val idx = updated.indexOf(appId)
+        if (idx < 0) return
+        val target = (idx + delta).coerceIn(0, updated.lastIndex)
+        if (target == idx) return
+        val item = updated.removeAt(idx)
+        updated.add(target, item)
+        viewModelScope.launch { prefsRepo.saveDeckApps(deck.id, updated) }
+    }
+
+    fun toggleAppInSubTray(primaryAppId: String, subAppId: String) {
+        if (primaryAppId == subAppId) return
+        val primary = uiState.value.allApps.firstOrNull { it.id == primaryAppId } ?: return
+        val resolvedCurrent = uiState.value.prefs.customSubTrays[primaryAppId]
+            ?: DeckResolver.resolveSubTray(primary, uiState.value.allApps, emptyMap()).map { it.id }
+        val updated = resolvedCurrent.toMutableList()
+        if (subAppId in updated) {
+            updated.remove(subAppId)
+        } else if (updated.size < 3) {
+            updated.add(subAppId)
+        } else {
+            updated.removeAt(0)
+            updated.add(subAppId)
+        }
+        viewModelScope.launch { prefsRepo.saveSubTray(primaryAppId, updated) }
+    }
+
+    fun resetSubTray(primaryAppId: String) {
+        viewModelScope.launch { prefsRepo.saveSubTray(primaryAppId, emptyList()) }
+    }
+
+    fun setThemeMode(mode: ThemeMode) = viewModelScope.launch { prefsRepo.setThemeMode(mode) }
+    fun setRailSide(side: RailSide) = viewModelScope.launch { prefsRepo.setRailSide(side) }
+    fun setUseSystemWallpaper(useSystem: Boolean) = viewModelScope.launch { prefsRepo.setUseSystemWallpaper(useSystem) }
+    fun setIconShapeStyle(shape: IconShapeStyle) = viewModelScope.launch { prefsRepo.setIconShapeStyle(shape) }
+    fun setIconColorStyle(style: IconColorStyle) = viewModelScope.launch { prefsRepo.setIconColorStyle(style) }
+    fun setIconRenderStyle(style: IconRenderStyle) = viewModelScope.launch { prefsRepo.setIconRenderStyle(style) }
+    fun setIconPackPackage(pkg: String?) = viewModelScope.launch { prefsRepo.setIconPackPackage(pkg) }
+    fun setIconSizeDp(sizeDp: Float) = viewModelScope.launch { prefsRepo.setIconSizeDp(sizeDp) }
+    fun setRailBottomOffsetDp(offsetDp: Float) = viewModelScope.launch { prefsRepo.setRailBottomOffsetDp(offsetDp) }
+    fun setClockSizeSp(sizeSp: Float) = viewModelScope.launch { prefsRepo.setClockSizeSp(sizeSp) }
+    fun setCanvasWidgetHeightDp(heightDp: Float) = viewModelScope.launch { prefsRepo.setCanvasWidgetHeightDp(heightDp) }
+    fun completeOnboarding() = viewModelScope.launch { prefsRepo.setHasCompletedOnboarding(true) }
+    fun replayOnboarding() {
+        setSettingsOpen(false)
+        viewModelScope.launch { prefsRepo.setHasCompletedOnboarding(false) }
+    }
+    fun setGlassStrength(strength: Float) = viewModelScope.launch { prefsRepo.setGlassStrength(strength) }
+    fun setWallpaperVignette(enabled: Boolean) = viewModelScope.launch { prefsRepo.setWallpaperVignette(enabled) }
+    fun setSmartAutoDecks(enabled: Boolean) = viewModelScope.launch { prefsRepo.setSmartAutoDecks(enabled) }
+    fun setDoubleTapToSleep(enabled: Boolean) = viewModelScope.launch { prefsRepo.setDoubleTapToSleep(enabled) }
+    fun setSwipeDownForShade(enabled: Boolean) = viewModelScope.launch { prefsRepo.setSwipeDownForShade(enabled) }
+    fun setSwipeRightForGoogleFeed(enabled: Boolean) = viewModelScope.launch { prefsRepo.setSwipeRightForGoogleFeed(enabled) }
+    fun setTempUnit(unit: TempUnit) = viewModelScope.launch { prefsRepo.setTempUnit(unit) }
+
+    fun setWeatherCity(city: String) {
+        viewModelScope.launch {
+            prefsRepo.setWeatherCity(city)
+            val current = prefsRepo.prefs.first()
+            weatherRepo.refreshIfNeeded(city, current.tempUnit, force = true)
+        }
+    }
+
+    fun openNotificationAccessSettings() {
+        runCatching {
+            val intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            getApplication<Application>().startActivity(intent)
+        }
+    }
+
+    fun openAccessibilitySettings() {
+        runCatching {
+            val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            getApplication<Application>().startActivity(intent)
+        }
+    }
+
+    fun openUsageAccessSettings() {
+        runCatching {
+            val intent = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            getApplication<Application>().startActivity(intent)
+        }
+    }
+
+    fun openDefaultLauncherSettings() {
+        runCatching {
+            val intent = Intent(Settings.ACTION_HOME_SETTINGS).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            getApplication<Application>().startActivity(intent)
+        }
+    }
+
+    fun refreshGlances(forceWeather: Boolean = false) {
+        glanceRepo.refreshNow()
+        appRepo.refresh()
+        smartDeckController.refresh()
+        usageAccessState.value = usagePulseRepo.hasUsageAccess()
+        viewModelScope.launch {
+            val current = prefsRepo.prefs.first()
+            weatherRepo.refreshIfNeeded(current.weatherCity, current.tempUnit, force = forceWeather)
+        }
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        timerJob?.cancel()
+        searchJob?.cancel()
+        subTrayShortcutJob?.cancel()
+        statusToastJob?.cancel()
+        appRepo.dispose()
+        glanceRepo.dispose()
+        smartDeckController.dispose()
+        torchController.dispose()
+        iconCache.clear()
+    }
+
+    private data class CoreSnapshot(
+        val apps: List<AppEntry>,
+        val prefs: LauncherPrefs,
+        val clockBattery: ClockBatteryState,
+        val upcomingEvents: List<CalendarEventGlance>,
+        val wallpaperLight: Boolean
+    )
+
+    private data class LiveSignals(
+        val notifications: Map<String, NotificationPeekItem>,
+        val activeAlerts: List<NotificationPeekItem>,
+        val nowPlaying: NowPlayingInfo?,
+        val connected: Boolean,
+        val weather: WeatherGlance?
+    )
+
+    private data class HardwareSignals(
+        val torchOn: Boolean,
+        val timer: TimerState,
+        val packs: List<IconPackInfo>,
+        val accessibility: Boolean,
+        val usageAccess: Boolean
+    )
+}

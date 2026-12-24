@@ -1,0 +1,922 @@
+package com.spinelauncher.ui.components
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.systemGestureExclusion
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.displayCutoutPadding
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.Bolt
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.spinelauncher.LauncherUiState
+import com.spinelauncher.data.AppEntry
+import com.spinelauncher.data.IconColorStyle
+import com.spinelauncher.data.IconRenderStyle
+import com.spinelauncher.data.IconShapeStyle
+import com.spinelauncher.data.MonochromeIconCache
+import com.spinelauncher.data.NotificationPeekItem
+import com.spinelauncher.data.QuickActionType
+import com.spinelauncher.data.RailSide
+import com.spinelauncher.data.ShortcutSearchResult
+import com.spinelauncher.data.SpineWidgetHostManager
+import com.spinelauncher.ui.theme.LocalSpinePalette
+import com.spinelauncher.ui.theme.WallpaperLegibilityVignette
+import kotlinx.coroutines.delay
+
+@Composable
+fun SpineHomeScreen(
+    state: LauncherUiState,
+    iconCache: MonochromeIconCache,
+    widgetHostManager: SpineWidgetHostManager,
+    onLaunchApp: (AppEntry) -> Unit,
+    onLaunchPackage: (String) -> Unit,
+    onLaunchShortcut: (ShortcutSearchResult) -> Unit,
+    onOpenMusicFallback: () -> Unit,
+    onOpenCalendarEvent: (Long?) -> Unit,
+    onRefreshWeatherOrSettings: () -> Unit,
+    onOpenAlertDigest: () -> Unit,
+    onMediaPlayPause: () -> Unit,
+    onMediaSkipNext: () -> Unit,
+    onMediaSkipPrev: () -> Unit,
+    onCycleCanvasMode: (Int) -> Unit,
+    onPickWidget: () -> Unit,
+    onClearWidget: () -> Unit,
+    onOpenQuickNoteEditor: () -> Unit,
+    onExecuteQuickAction: (QuickActionType) -> Unit,
+    onResetTimer: () -> Unit,
+    onToggleTask: (String) -> Unit,
+    onDeleteTask: (String) -> Unit,
+    onOpenAddTaskDialog: () -> Unit,
+    onToggleSubTray: (AppEntry) -> Unit,
+    onCloseSubTray: () -> Unit,
+    onCustomizeSubTray: (String) -> Unit,
+    onDismissNotification: (String) -> Unit,
+    onSelectDeck: (Int) -> Unit,
+    onCycleDeck: (Int) -> Unit,
+    onOpenDrawer: () -> Unit,
+    onExpandShade: () -> Unit,
+    onDoubleTapSleep: () -> Unit,
+    onOpenGoogleFeed: () -> Unit,
+    onOpenSettings: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalSpinePalette.current
+    val haptic = LocalHapticFeedback.current
+    val prefs = state.prefs
+    val railSide = prefs.railSide
+    val activeDeckName = state.decks.getOrNull(state.activeDeckIndex)?.name ?: "Daily"
+
+    var showDeckToast by remember { mutableStateOf(false) }
+    var lastDeckIdx by remember { mutableStateOf(state.activeDeckIndex) }
+    LaunchedEffect(state.activeDeckIndex) {
+        if (state.activeDeckIndex != lastDeckIdx) {
+            lastDeckIdx = state.activeDeckIndex
+            showDeckToast = true
+            delay(1100)
+            showDeckToast = false
+        }
+    }
+
+    var verticalDragAccum by remember { mutableFloatStateOf(0f) }
+    var verticalGestureFired by remember { mutableStateOf(false) }
+    var feedPullProgress by remember { mutableFloatStateOf(0f) }
+    var feedPullHapticTriggered by remember { mutableStateOf(false) }
+
+    val animatedFeedPull by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = feedPullProgress,
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "feedPull"
+    )
+
+    Box(modifier = modifier.fillMaxSize()) {
+        if (prefs.wallpaperVignette) {
+            WallpaperLegibilityVignette(
+                isLight = state.isLightMode,
+                railSide = railSide,
+                strength = prefs.glassStrength
+            )
+        }
+
+        val topInsetModifier = if (prefs.hideStatusBar) {
+            Modifier.displayCutoutPadding().padding(top = 6.dp)
+        } else {
+            Modifier.statusBarsPadding()
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(topInsetModifier)
+                .navigationBarsPadding()
+                .pointerInput(prefs.doubleTapToSleep) {
+                    detectTapGestures(
+                        onTap = { onCloseSubTray() },
+                        onDoubleTap = {
+                            if (prefs.doubleTapToSleep) {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onDoubleTapSleep()
+                            }
+                        },
+                        onLongPress = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onOpenSettings()
+                        }
+                    )
+                }
+                .pointerInput(prefs.swipeDownForShade) {
+                    detectVerticalDragGestures(
+                        onDragStart = {
+                            verticalDragAccum = 0f
+                            verticalGestureFired = false
+                        },
+                        onDragEnd = {
+                            verticalDragAccum = 0f
+                            verticalGestureFired = false
+                        },
+                        onDragCancel = {
+                            verticalDragAccum = 0f
+                            verticalGestureFired = false
+                        },
+                        onVerticalDrag = { _, dragAmount ->
+                            verticalDragAccum += dragAmount
+                            if (!verticalGestureFired) {
+                                if (verticalDragAccum < -42f) {
+                                    verticalGestureFired = true
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onOpenDrawer()
+                                } else if (verticalDragAccum > 46f && prefs.swipeDownForShade) {
+                                    verticalGestureFired = true
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onExpandShade()
+                                }
+                            }
+                        }
+                    )
+                }
+                .pointerInput(prefs.swipeRightForGoogleFeed) {
+                    val thresholdPx = 150.dp.toPx()
+                    var rawDragX = 0f
+                    detectHorizontalDragGestures(
+                        onDragStart = {
+                            rawDragX = 0f
+                            feedPullProgress = 0f
+                            feedPullHapticTriggered = false
+                        },
+                        onDragEnd = {
+                            val shouldLaunch = prefs.swipeRightForGoogleFeed && feedPullProgress >= 0.85f
+                            rawDragX = 0f
+                            feedPullProgress = 0f
+                            feedPullHapticTriggered = false
+                            if (shouldLaunch) {
+                                onOpenGoogleFeed()
+                            }
+                        },
+                        onDragCancel = {
+                            rawDragX = 0f
+                            feedPullProgress = 0f
+                            feedPullHapticTriggered = false
+                        },
+                        onHorizontalDrag = { _, dragAmount ->
+                            if (!prefs.swipeRightForGoogleFeed) return@detectHorizontalDragGestures
+                            rawDragX = (rawDragX + dragAmount).coerceAtLeast(0f)
+                            val next = (rawDragX / thresholdPx).coerceIn(0f, 1.1f)
+                            feedPullProgress = next
+                            if (next >= 0.85f && !feedPullHapticTriggered) {
+                                feedPullHapticTriggered = true
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            } else if (next < 0.72f) {
+                                feedPullHapticTriggered = false
+                            }
+                        }
+                    )
+                }
+        ) {
+            // 1. Option C Top Header: Clock + Metadata + 1-Tap Deck Pills + "G Feed" Pill + Live Quiet Alert Digest
+            TopDeckHeader(
+                clockBattery = state.clockBattery,
+                clockSizeSp = prefs.clockSizeSp,
+                weather = state.weather,
+                decks = state.decks,
+                activeDeckIndex = state.activeDeckIndex,
+                unreadCount = state.activeAlerts.size,
+                showGoogleFeedPill = prefs.swipeRightForGoogleFeed,
+                railSide = railSide,
+                onSelectDeck = onSelectDeck,
+                onOpenGoogleFeed = onOpenGoogleFeed,
+                onOpenLatestAlert = onOpenAlertDigest,
+                onOpenSettings = onOpenSettings,
+                modifier = Modifier
+                    .align(if (railSide == RailSide.RIGHT) Alignment.TopStart else Alignment.TopEnd)
+                    .padding(horizontal = 24.dp, vertical = 22.dp)
+            )
+
+            // 2. Dual Independently-Scrollable Bottom Canvas (Strict horizontal clearance from labeled Spine rail!)
+            val railColumnWidthDp = prefs.iconSizeDp + 16f
+            val canvasRailClearance = (railColumnWidthDp + 44f).dp
+
+            SpineLeftCanvas(
+                state = state,
+                widgetHostManager = widgetHostManager,
+                onCycleCanvasMode = onCycleCanvasMode,
+                onOpenCalendarEvent = onOpenCalendarEvent,
+                onOpenMusicFallback = onOpenMusicFallback,
+                onOpenQuickNoteEditor = onOpenQuickNoteEditor,
+                onExecuteQuickAction = onExecuteQuickAction,
+                onResetTimer = onResetTimer,
+                onToggleTask = onToggleTask,
+                onDeleteTask = onDeleteTask,
+                onOpenAddTaskDialog = onOpenAddTaskDialog,
+                onMediaPlayPause = onMediaPlayPause,
+                onMediaSkipNext = onMediaSkipNext,
+                onMediaSkipPrev = onMediaSkipPrev,
+                onOpenPackage = onLaunchPackage,
+                onRefreshWeatherOrSettings = onRefreshWeatherOrSettings,
+                onPickWidget = onPickWidget,
+                onClearWidget = onClearWidget,
+                modifier = Modifier
+                    .align(if (railSide == RailSide.RIGHT) Alignment.BottomStart else Alignment.BottomEnd)
+                    .padding(
+                        start = if (railSide == RailSide.RIGHT) 20.dp else canvasRailClearance,
+                        end = if (railSide == RailSide.RIGHT) canvasRailClearance else 20.dp,
+                        bottom = 42.dp
+                    )
+            )
+
+            // 3. Whisper Deck Switch Toast
+            AnimatedVisibility(
+                visible = showDeckToast,
+                enter = fadeIn(tween(160)),
+                exit = fadeOut(tween(240)),
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 6.dp)
+            ) {
+                Text(
+                    text = "${activeDeckName.uppercase()} DECK",
+                    color = palette.inkMuted,
+                    fontSize = 10.sp,
+                    letterSpacing = 2.sp,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+
+            // 4. Right/Left Icon Spine: Morphing Upper Deck + Stationary Pinned Anchor Slots at Bottom!
+            val railAlignment = if (railSide == RailSide.RIGHT) Alignment.BottomEnd else Alignment.BottomStart
+            var railSwipeAccum by remember { mutableFloatStateOf(0f) }
+            var railSwiped by remember { mutableStateOf(false) }
+
+            Row(
+                modifier = Modifier
+                    .align(railAlignment)
+                    .padding(
+                        start = if (railSide == RailSide.LEFT) 4.dp else 0.dp,
+                        end = if (railSide == RailSide.RIGHT) 4.dp else 0.dp,
+                        bottom = prefs.railBottomOffsetDp.dp
+                    )
+                    .systemGestureExclusion { layoutCoords ->
+                        // Android caps edge exclusion at 200dp per side; prioritize the bottom thumb zone
+                        val h = layoutCoords.size.height.toFloat()
+                        val w = layoutCoords.size.width.toFloat()
+                        val band = minOf(h, 580f)
+                        androidx.compose.ui.geometry.Rect(
+                            left = 0f,
+                            top = (h - band).coerceAtLeast(0f),
+                            right = w,
+                            bottom = h
+                        )
+                    },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                if (railSide == RailSide.LEFT) {
+                    DeckEdgeBars(
+                        activeIndex = state.activeDeckIndex,
+                        onSelectDeck = { idx ->
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onSelectDeck(idx)
+                        },
+                        onSwipeDeck = { delta ->
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onCycleDeck(delta)
+                        }
+                    )
+                }
+
+                val iconSize = prefs.iconSizeDp.dp
+                val corner = (prefs.iconSizeDp * 0.30f).dp
+                val itemSpacing = if (prefs.showAppLabels) 7.dp else 10.dp
+
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(itemSpacing),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.pointerInput(state.activeDeckIndex) {
+                        detectVerticalDragGestures(
+                            onDragStart = {
+                                railSwipeAccum = 0f
+                                railSwiped = false
+                            },
+                            onDragEnd = {
+                                railSwipeAccum = 0f
+                                railSwiped = false
+                            },
+                            onVerticalDrag = { _, dy ->
+                                railSwipeAccum += dy
+                                if (!railSwiped) {
+                                    if (railSwipeAccum < -44f) {
+                                        railSwiped = true
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onCycleDeck(1)
+                                    } else if (railSwipeAccum > 44f) {
+                                        railSwiped = true
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onCycleDeck(-1)
+                                    }
+                                }
+                            }
+                        )
+                    }
+                ) {
+                    // Morphing upper deck slots
+                    AnimatedContent(
+                        targetState = state.activeDeckIndex to state.activeDeckUpperApps,
+                        transitionSpec = {
+                            (fadeIn(tween(220)) + slideInVertically(
+                                animationSpec = spring(
+                                    dampingRatio = Spring.DampingRatioLowBouncy,
+                                    stiffness = Spring.StiffnessMediumLow
+                                )
+                            ) { it / 10 }) togetherWith (fadeOut(tween(140)) + slideOutVertically { -it / 12 })
+                        },
+                        label = "spineDeckSwitch"
+                    ) { (_, upperApps) ->
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(itemSpacing),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            upperApps.forEach { app ->
+                                SpineRailAppItem(
+                                    app = app,
+                                    state = state,
+                                    iconCache = iconCache,
+                                    railColumnWidthDp = railColumnWidthDp,
+                                    iconSize = iconSize,
+                                    corner = corner,
+                                    onLaunchApp = onLaunchApp,
+                                    onToggleSubTray = onToggleSubTray
+                                )
+                            }
+                        }
+                    }
+
+                    // Hairline separator + stationary bottom Pinned Anchors
+                    if (state.pinnedAnchorApps.isNotEmpty()) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier
+                                .width(railColumnWidthDp.dp - 12.dp)
+                                .padding(vertical = 1.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(0.75.dp)
+                                    .background(palette.inkFaint)
+                            )
+                            Icon(
+                                imageVector = Icons.Outlined.PushPin,
+                                contentDescription = "Pinned Anchors",
+                                tint = palette.inkFaint,
+                                modifier = Modifier.size(9.dp)
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(0.75.dp)
+                                    .background(palette.inkFaint)
+                            )
+                        }
+
+                        state.pinnedAnchorApps.forEach { anchorApp ->
+                            SpineRailAppItem(
+                                app = anchorApp,
+                                state = state,
+                                iconCache = iconCache,
+                                railColumnWidthDp = railColumnWidthDp,
+                                iconSize = iconSize,
+                                corner = corner,
+                                onLaunchApp = onLaunchApp,
+                                onToggleSubTray = onToggleSubTray
+                            )
+                        }
+                    }
+                }
+
+                if (railSide == RailSide.RIGHT) {
+                    DeckEdgeBars(
+                        activeIndex = state.activeDeckIndex,
+                        onSelectDeck = { idx ->
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onSelectDeck(idx)
+                        },
+                        onSwipeDeck = { delta ->
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onCycleDeck(delta)
+                        }
+                    )
+                }
+            }
+
+            // 5. Swipe-Out Sub-Tray, App Shortcuts & Live Notification Peek Card
+            val focusedApp = state.activeDeckApps.firstOrNull { it.id == state.expandedSubTrayAppId }
+            val activeNotif = focusedApp?.let { state.notificationsByPackage[it.packageName] }
+            val trayEdgePad = (railColumnWidthDp + 34f).dp
+
+            AnimatedVisibility(
+                visible = focusedApp != null,
+                enter = fadeIn(tween(190)) +
+                    scaleIn(initialScale = 0.94f, animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) +
+                    slideInHorizontally { if (railSide == RailSide.RIGHT) 44 else -44 },
+                exit = fadeOut(tween(140)) +
+                    scaleOut(targetScale = 0.95f) +
+                    slideOutHorizontally { if (railSide == RailSide.RIGHT) 36 else -36 },
+                modifier = Modifier
+                    .align(if (railSide == RailSide.RIGHT) Alignment.CenterEnd else Alignment.CenterStart)
+                    .padding(
+                        start = if (railSide == RailSide.LEFT) trayEdgePad else 18.dp,
+                        end = if (railSide == RailSide.RIGHT) trayEdgePad else 18.dp,
+                        top = 72.dp
+                    )
+            ) {
+                if (focusedApp != null) {
+                    SubTrayPeekCard(
+                        primaryApp = focusedApp,
+                        subApps = state.subTrayApps,
+                        shortcuts = state.subTrayShortcuts,
+                        notification = activeNotif,
+                        iconCache = iconCache,
+                        shapeStyle = prefs.iconShapeStyle,
+                        colorStyle = prefs.iconColorStyle,
+                        renderStyle = prefs.iconRenderStyle,
+                        iconPackPackage = prefs.iconPackPackage,
+                        useBespokeVectors = prefs.useBespokeVectors,
+                        railSide = railSide,
+                        onLaunchApp = onLaunchApp,
+                        onLaunchShortcut = onLaunchShortcut,
+                        onCustomizeSubTray = { onCustomizeSubTray(focusedApp.id) },
+                        onDismissNotification = onDismissNotification,
+                        onClose = onCloseSubTray
+                    )
+                }
+            }
+
+            // 5b. Live Elastic Pull-Out Pill while swiping right for Google Discover
+            if (animatedFeedPull > 0.03f) {
+                val ready = animatedFeedPull >= 0.85f
+                val pillShape = RoundedCornerShape(999.dp)
+                val pillBg = if (ready) palette.scrubberActiveBg else palette.glassCard
+                val pillFg = if (ready) palette.scrubberActiveInk else palette.ink
+                val pillSub = if (ready) palette.scrubberActiveInk.copy(alpha = 0.78f) else palette.inkMuted
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .padding(start = (12f + animatedFeedPull * 28f).dp)
+                        .shadow(12.dp, pillShape, ambientColor = palette.glassDropHalo, spotColor = palette.glassDropHalo)
+                        .clip(pillShape)
+                        .background(pillBg)
+                        .border(1.dp, if (ready) palette.scrubberActiveBg else palette.glassBorder, pillShape)
+                        .padding(start = 10.dp, end = 16.dp, top = 9.dp, bottom = 9.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .border(1.5.dp, pillFg.copy(alpha = if (ready) 0.9f else 0.45f), CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "G",
+                            color = pillFg,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Column {
+                        Text(
+                            text = "Google Discover",
+                            color = pillFg,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = if (ready) "Release to open ✓" else "Keep swiping →",
+                            color = pillSub,
+                            fontSize = 10.5.sp
+                        )
+                    }
+                }
+            }
+
+            // 6. Spotless Bottom Edge: Whisper-Thin Gesture Handle
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth(0.55f)
+                    .height(34.dp)
+                    .clickable(onClick = onOpenDrawer),
+                contentAlignment = Alignment.BottomCenter
+            ) {
+                Box(
+                    modifier = Modifier
+                        .padding(bottom = 10.dp)
+                        .width(72.dp)
+                        .height(3.5.dp)
+                        .clip(CircleShape)
+                        .background(palette.inkFaint)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SpineRailAppItem(
+    app: AppEntry,
+    state: LauncherUiState,
+    iconCache: MonochromeIconCache,
+    railColumnWidthDp: Float,
+    iconSize: androidx.compose.ui.unit.Dp,
+    corner: androidx.compose.ui.unit.Dp,
+    onLaunchApp: (AppEntry) -> Unit,
+    onToggleSubTray: (AppEntry) -> Unit
+) {
+    val palette = LocalSpinePalette.current
+    val prefs = state.prefs
+    val hasUnread = state.notificationsByPackage.containsKey(app.packageName)
+    val isFocused = state.expandedSubTrayAppId == app.id
+    val isDimmed = state.expandedSubTrayAppId != null && !isFocused
+
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.width(railColumnWidthDp.dp)
+    ) {
+        MonochromeGlassIcon(
+            app = app,
+            iconCache = iconCache,
+            size = iconSize,
+            cornerRadius = corner,
+            shapeStyle = prefs.iconShapeStyle,
+            colorStyle = prefs.iconColorStyle,
+            renderStyle = prefs.iconRenderStyle,
+            iconPackPackage = prefs.iconPackPackage,
+            useBespokeVectors = prefs.useBespokeVectors,
+            hasUnreadDot = hasUnread,
+            isFocused = isFocused,
+            isDimmed = isDimmed,
+            railSide = prefs.railSide,
+            onClick = { onLaunchApp(app) },
+            onSwipeInward = { onToggleSubTray(app) },
+            onLongClick = { onToggleSubTray(app) }
+        )
+        if (prefs.showAppLabels) {
+            Spacer(modifier = Modifier.height(3.dp))
+            Text(
+                text = app.label,
+                color = if (isDimmed) palette.inkFaint else palette.ink,
+                fontSize = 9.5.sp,
+                lineHeight = 11.sp,
+                fontWeight = FontWeight.Normal,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
+}
+
+@Composable
+private fun DeckEdgeBars(
+    activeIndex: Int,
+    onSelectDeck: (Int) -> Unit,
+    onSwipeDeck: (Int) -> Unit
+) {
+    val palette = LocalSpinePalette.current
+    var dragAccum by remember { mutableFloatStateOf(0f) }
+    var swiped by remember { mutableStateOf(false) }
+
+    Column(
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .width(24.dp)
+            .padding(vertical = 22.dp)
+            .pointerInput(Unit) {
+                detectVerticalDragGestures(
+                    onDragStart = {
+                        dragAccum = 0f
+                        swiped = false
+                    },
+                    onDragEnd = {
+                        dragAccum = 0f
+                        swiped = false
+                    },
+                    onVerticalDrag = { _, dy ->
+                        dragAccum += dy
+                        if (!swiped) {
+                            if (dragAccum < -22f) {
+                                swiped = true
+                                onSwipeDeck(1)
+                            } else if (dragAccum > 22f) {
+                                swiped = true
+                                onSwipeDeck(-1)
+                            }
+                        }
+                    }
+                )
+            }
+    ) {
+        for (i in 0..2) {
+            val isActive = i == activeIndex
+            val barHeight by animateDpAsState(
+                targetValue = if (isActive) 30.dp else 15.dp,
+                animationSpec = spring(stiffness = Spring.StiffnessMedium),
+                label = "deckBarHeight"
+            )
+            Box(
+                modifier = Modifier
+                    .width(22.dp)
+                    .height(barHeight + 8.dp)
+                    .clickable { onSelectDeck(i) },
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(3.5.dp)
+                        .height(barHeight)
+                        .clip(CircleShape)
+                        .background(if (isActive) palette.deckBarActive else palette.deckBarInactive)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SubTrayPeekCard(
+    primaryApp: AppEntry,
+    subApps: List<AppEntry>,
+    shortcuts: List<ShortcutSearchResult>,
+    notification: NotificationPeekItem?,
+    iconCache: MonochromeIconCache,
+    shapeStyle: IconShapeStyle,
+    colorStyle: IconColorStyle,
+    renderStyle: IconRenderStyle,
+    iconPackPackage: String?,
+    useBespokeVectors: Boolean,
+    railSide: RailSide,
+    onLaunchApp: (AppEntry) -> Unit,
+    onLaunchShortcut: (ShortcutSearchResult) -> Unit,
+    onCustomizeSubTray: () -> Unit,
+    onDismissNotification: (String) -> Unit,
+    onClose: () -> Unit
+) {
+    val palette = LocalSpinePalette.current
+    val shape = RoundedCornerShape(22.dp)
+
+    Column(
+        modifier = Modifier
+            .width(244.dp)
+            .shadow(12.dp, shape, ambientColor = palette.glassDropHalo, spotColor = palette.glassDropHalo)
+            .clip(shape)
+            .background(palette.glassCard)
+            .border(1.dp, palette.glassBorder, shape)
+            .padding(14.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = primaryApp.label.uppercase(),
+                color = palette.inkMuted,
+                fontSize = 11.sp,
+                letterSpacing = 1.4.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Icon(
+                imageVector = Icons.Outlined.Edit,
+                contentDescription = "Customize Sub-Tray",
+                tint = palette.inkMuted,
+                modifier = Modifier
+                    .size(15.dp)
+                    .clickable(onClick = onCustomizeSubTray)
+            )
+            Spacer(modifier = Modifier.width(10.dp))
+            Icon(
+                imageVector = Icons.Outlined.Close,
+                contentDescription = "Close",
+                tint = palette.inkMuted,
+                modifier = Modifier
+                    .size(16.dp)
+                    .clickable(onClick = onClose)
+            )
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            subApps.forEach { subApp ->
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(62.dp)) {
+                    MonochromeGlassIcon(
+                        app = subApp,
+                        iconCache = iconCache,
+                        size = 46.dp,
+                        cornerRadius = 14.dp,
+                        shapeStyle = shapeStyle,
+                        colorStyle = colorStyle,
+                        renderStyle = renderStyle,
+                        iconPackPackage = iconPackPackage,
+                        useBespokeVectors = useBespokeVectors,
+                        railSide = railSide,
+                        onClick = { onLaunchApp(subApp) }
+                    )
+                    Spacer(modifier = Modifier.height(3.dp))
+                    Text(
+                        text = subApp.label,
+                        color = palette.inkMuted,
+                        fontSize = 9.5.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+        }
+
+        // Real Android App Shortcuts for the focused app
+        if (shortcuts.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(10.dp))
+            HorizontalDivider(thickness = 0.75.dp, color = palette.divider)
+            Spacer(modifier = Modifier.height(8.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                shortcuts.take(3).forEach { sc ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(palette.glassSurface)
+                            .clickable { onLaunchShortcut(sc) }
+                            .padding(horizontal = 10.dp, vertical = 7.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Bolt,
+                            contentDescription = null,
+                            tint = palette.inkMuted,
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Spacer(modifier = Modifier.width(7.dp))
+                        Text(
+                            text = sc.label,
+                            color = palette.ink,
+                            fontSize = 11.5.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+        }
+
+        if (notification != null) {
+            Spacer(modifier = Modifier.height(12.dp))
+            HorizontalDivider(thickness = 0.75.dp, color = palette.divider)
+            Spacer(modifier = Modifier.height(10.dp))
+
+            val ageMins = ((System.currentTimeMillis() - notification.postTimeMillis) / 60_000L).coerceAtLeast(0L)
+            val ageText = if (ageMins < 1) "now" else "${ageMins}m"
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "${notification.title}  •  $ageText",
+                        color = palette.ink,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = notification.text,
+                        color = palette.inkMuted,
+                        fontSize = 12.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                IconButton(
+                    onClick = { onLaunchApp(primaryApp) },
+                    modifier = Modifier.size(32.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
+                        contentDescription = "Open",
+                        tint = palette.ink,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+
+                if (notification.isClearable) {
+                    IconButton(
+                        onClick = { onDismissNotification(notification.key) },
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Check,
+                            contentDescription = "Dismiss",
+                            tint = palette.ink,
+                            modifier = Modifier.size(17.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

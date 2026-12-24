@@ -1,0 +1,63 @@
+name: Android CI & Release
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main ]
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Decode release keystore (if configured)
+        if: ${{ secrets.SPINE_KEYSTORE_BASE64 != '' }}
+        env:
+          KEYSTORE_B64: ${{ secrets.SPINE_KEYSTORE_BASE64 }}
+        run: |
+          echo "$KEYSTORE_B64" | base64 --decode > release.keystore
+
+      - name: Run JVM unit tests
+        run: ./gradlew testDebugUnitTest
+
+      - name: Build Debug & Minified Release APKs
+        env:
+          SPINE_KEYSTORE_FILE: ${{ secrets.SPINE_KEYSTORE_BASE64 != '' && 'release.keystore' || '' }}
+          SPINE_KEYSTORE_PASSWORD: ${{ secrets.SPINE_KEYSTORE_PASSWORD }}
+          SPINE_KEY_ALIAS: ${{ secrets.SPINE_KEY_ALIAS }}
+          SPINE_KEY_PASSWORD: ${{ secrets.SPINE_KEY_PASSWORD }}
+        run: ./gradlew assembleDebug assembleRelease
+
+      - name: Upload APK build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: spine-launcher-apks
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/release/*.apk
+
+      - name: Publish GitHub Release on version tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            app/build/outputs/apk/release/app-release.apk
+            app/build/outputs/apk/debug/app-debug.apk

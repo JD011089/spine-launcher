@@ -1,0 +1,275 @@
+package com.spinelauncher.data
+
+/**
+ * Pure-Kotlin JSON backup & restore codec for LauncherPrefs.
+ * Works identically on Android and JVM unit tests with zero third-party JSON dependencies.
+ */
+object SpineBackupCodec {
+
+    private const val FORMAT_VERSION = 1
+
+    fun exportToJson(prefs: LauncherPrefs): String {
+        val sb = StringBuilder(1024)
+        sb.append("{\n")
+        val fields = mutableListOf<String>()
+
+        fun addStr(k: String, v: String) = fields.add("  ${quote(k)}: ${quote(v)}")
+        fun addBool(k: String, v: Boolean) = fields.add("  ${quote(k)}: $v")
+        fun addNum(k: String, v: Number) = fields.add("  ${quote(k)}: $v")
+        fun addStrList(k: String, list: List<String>) {
+            fields.add("  ${quote(k)}: [${list.joinToString(", ") { quote(it) }}]")
+        }
+        fun addStrMap(k: String, map: Map<String, String>) {
+            val entries = map.entries.joinToString(", ") { "${quote(it.key)}: ${quote(it.value)}" }
+            fields.add("  ${quote(k)}: {$entries}")
+        }
+        fun addMapOfLists(k: String, map: Map<String, List<String>>) {
+            val entries = map.entries.joinToString(", ") { (mk, mv) ->
+                "${quote(mk)}: [${mv.joinToString(", ") { quote(it) }}]"
+            }
+            fields.add("  ${quote(k)}: {$entries}")
+        }
+
+        addNum("formatVersion", FORMAT_VERSION)
+        addStr("themeMode", prefs.themeMode.name)
+        addStr("railSide", prefs.railSide.name)
+        addBool("useSystemWallpaper", prefs.useSystemWallpaper)
+        addBool("hideStatusBar", prefs.hideStatusBar)
+        addNum("activeDeckIndex", prefs.activeDeckIndex)
+        addMapOfLists("customDecks", prefs.customDecks)
+        addMapOfLists("customSubTrays", prefs.customSubTrays)
+        addStrList("pinnedAnchorIds", prefs.pinnedAnchorIds)
+        addStrMap("appNicknames", prefs.appNicknames)
+        addStrList("mindfulAppIds", prefs.mindfulAppIds.toList())
+        addStrList("hiddenAppIds", prefs.hiddenAppIds.toList())
+        addStr("iconShapeStyle", prefs.iconShapeStyle.name)
+        addStr("iconColorStyle", prefs.iconColorStyle.name)
+        addStr("iconRenderStyle", prefs.iconRenderStyle.name)
+        addStr("iconPackPackage", prefs.iconPackPackage.orEmpty())
+        addBool("useBespokeVectors", prefs.useBespokeVectors)
+        addBool("showAppLabels", prefs.showAppLabels)
+        addNum("iconSizeDp", prefs.iconSizeDp)
+        addNum("railBottomOffsetDp", prefs.railBottomOffsetDp)
+        addNum("clockSizeSp", prefs.clockSizeSp)
+        addNum("glassStrength", prefs.glassStrength)
+        addBool("wallpaperVignette", prefs.wallpaperVignette)
+        addStr("canvasMode", prefs.canvasMode.name)
+        addNum("canvasWidgetHeightDp", prefs.canvasWidgetHeightDp)
+        addStrList("enabledQuickActions", prefs.enabledQuickActions.map { it.name })
+        addStr("quickNote", prefs.quickNote)
+        val taskEntries = prefs.focusTasks.joinToString(", ") { t ->
+            "{${quote("id")}: ${quote(t.id)}, ${quote("text")}: ${quote(t.text)}, ${quote("done")}: ${t.done}}"
+        }
+        fields.add("  ${quote("focusTasks")}: [$taskEntries]")
+        addBool("smartAutoDecks", prefs.smartAutoDecks)
+        addBool("doubleTapToSleep", prefs.doubleTapToSleep)
+        addBool("swipeDownForShade", prefs.swipeDownForShade)
+        addBool("swipeRightForGoogleFeed", prefs.swipeRightForGoogleFeed)
+        addStr("weatherCity", prefs.weatherCity)
+        addStr("tempUnit", prefs.tempUnit.name)
+
+        sb.append(fields.joinToString(",\n"))
+        sb.append("\n}")
+        return sb.toString()
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    fun importFromJson(json: String, fallback: LauncherPrefs = LauncherPrefs()): LauncherPrefs? {
+        val root = runCatching { MiniJsonParser(json).parseValue() as? Map<String, Any?> }.getOrNull()
+            ?: return null
+        if (root.isEmpty()) return null
+
+        fun str(k: String): String? = root[k] as? String
+        fun bool(k: String, default: Boolean): Boolean = (root[k] as? Boolean) ?: default
+        fun floatVal(k: String, default: Float): Float = (root[k] as? Number)?.toFloat() ?: default
+        fun intVal(k: String, default: Int): Int = (root[k] as? Number)?.toInt() ?: default
+        fun strList(k: String): List<String>? = (root[k] as? List<*>)?.mapNotNull { it as? String }
+        fun strMap(k: String): Map<String, String>? =
+            (root[k] as? Map<*, *>)?.entries?.mapNotNull { (mk, mv) ->
+                val ks = mk as? String
+                val vs = mv as? String
+                if (ks != null && vs != null) ks to vs else null
+            }?.toMap()
+        fun mapOfLists(k: String): Map<String, List<String>>? =
+            (root[k] as? Map<*, *>)?.entries?.mapNotNull { (mk, mv) ->
+                val ks = mk as? String
+                val vl = (mv as? List<*>)?.mapNotNull { it as? String }
+                if (ks != null && vl != null) ks to vl else null
+            }?.toMap()
+
+        val theme = str("themeMode")?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: fallback.themeMode
+        val rail = str("railSide")?.let { runCatching { RailSide.valueOf(it) }.getOrNull() } ?: fallback.railSide
+        val shape = str("iconShapeStyle")?.let { runCatching { IconShapeStyle.valueOf(it) }.getOrNull() } ?: fallback.iconShapeStyle
+        val color = str("iconColorStyle")?.let { runCatching { IconColorStyle.valueOf(it) }.getOrNull() } ?: fallback.iconColorStyle
+        val render = str("iconRenderStyle")?.let { runCatching { IconRenderStyle.valueOf(it) }.getOrNull() } ?: fallback.iconRenderStyle
+        val canvas = str("canvasMode")?.let { runCatching { CanvasMode.valueOf(it) }.getOrNull() } ?: fallback.canvasMode
+        val tempUnit = str("tempUnit")?.let { runCatching { TempUnit.valueOf(it) }.getOrNull() } ?: fallback.tempUnit
+        val actions = strList("enabledQuickActions")
+            ?.mapNotNull { runCatching { QuickActionType.valueOf(it) }.getOrNull() }
+            ?.takeIf { it.isNotEmpty() }
+            ?: fallback.enabledQuickActions
+
+        val tasks = (root["focusTasks"] as? List<*>)?.mapNotNull { entry ->
+            val m = entry as? Map<*, *> ?: return@mapNotNull null
+            val id = m["id"] as? String ?: return@mapNotNull null
+            val text = m["text"] as? String ?: return@mapNotNull null
+            val done = (m["done"] as? Boolean) ?: false
+            if (text.isBlank()) null else FocusTask(id = id, text = text, done = done)
+        }?.take(6) ?: fallback.focusTasks
+
+        return fallback.copy(
+            themeMode = theme,
+            railSide = rail,
+            useSystemWallpaper = bool("useSystemWallpaper", fallback.useSystemWallpaper),
+            hideStatusBar = bool("hideStatusBar", fallback.hideStatusBar),
+            activeDeckIndex = intVal("activeDeckIndex", fallback.activeDeckIndex).coerceIn(0, 2),
+            customDecks = mapOfLists("customDecks") ?: fallback.customDecks,
+            customSubTrays = mapOfLists("customSubTrays") ?: fallback.customSubTrays,
+            pinnedAnchorIds = (strList("pinnedAnchorIds") ?: fallback.pinnedAnchorIds).take(2),
+            appNicknames = strMap("appNicknames") ?: fallback.appNicknames,
+            mindfulAppIds = (strList("mindfulAppIds") ?: fallback.mindfulAppIds.toList()).toSet(),
+            hiddenAppIds = (strList("hiddenAppIds") ?: fallback.hiddenAppIds.toList()).toSet(),
+            iconShapeStyle = shape,
+            iconColorStyle = color,
+            iconRenderStyle = render,
+            iconPackPackage = str("iconPackPackage")?.takeIf { it.isNotBlank() },
+            useBespokeVectors = bool("useBespokeVectors", fallback.useBespokeVectors),
+            showAppLabels = bool("showAppLabels", fallback.showAppLabels),
+            iconSizeDp = floatVal("iconSizeDp", fallback.iconSizeDp).coerceIn(44f, 64f),
+            railBottomOffsetDp = floatVal("railBottomOffsetDp", fallback.railBottomOffsetDp).coerceIn(12f, 150f),
+            clockSizeSp = floatVal("clockSizeSp", fallback.clockSizeSp).coerceIn(46f, 80f),
+            glassStrength = floatVal("glassStrength", fallback.glassStrength).coerceIn(0.2f, 1f),
+            wallpaperVignette = bool("wallpaperVignette", fallback.wallpaperVignette),
+            canvasMode = canvas,
+            canvasWidgetHeightDp = floatVal("canvasWidgetHeightDp", fallback.canvasWidgetHeightDp).coerceIn(110f, 260f),
+            enabledQuickActions = actions,
+            quickNote = (str("quickNote") ?: fallback.quickNote).take(180),
+            focusTasks = tasks,
+            smartAutoDecks = bool("smartAutoDecks", fallback.smartAutoDecks),
+            doubleTapToSleep = bool("doubleTapToSleep", fallback.doubleTapToSleep),
+            swipeDownForShade = bool("swipeDownForShade", fallback.swipeDownForShade),
+            swipeRightForGoogleFeed = bool("swipeRightForGoogleFeed", fallback.swipeRightForGoogleFeed),
+            weatherCity = (str("weatherCity") ?: fallback.weatherCity).trim(),
+            tempUnit = tempUnit
+        )
+    }
+
+    private fun quote(s: String): String {
+        val sb = StringBuilder(s.length + 2)
+        sb.append('"')
+        for (c in s) {
+            when (c) {
+                '\\' -> sb.append("\\\\")
+                '"' -> sb.append("\\\"")
+                '\n' -> sb.append("\\n")
+                '\r' -> sb.append("\\r")
+                '\t' -> sb.append("\\t")
+                else -> if (c.code < 0x20) sb.append(String.format("\\u%04x", c.code)) else sb.append(c)
+            }
+        }
+        sb.append('"')
+        return sb.toString()
+    }
+
+    private class MiniJsonParser(private val src: String) {
+        private var i = 0
+
+        fun parseValue(): Any? {
+            skipWs()
+            if (i >= src.length) error("Unexpected EOF")
+            return when (src[i]) {
+                '{' -> parseObject()
+                '[' -> parseArray()
+                '"' -> parseString()
+                't' -> { expect("true"); true }
+                'f' -> { expect("false"); false }
+                'n' -> { expect("null"); null }
+                else -> parseNumber()
+            }
+        }
+
+        private fun parseObject(): Map<String, Any?> {
+            i++ // '{'
+            val map = LinkedHashMap<String, Any?>()
+            skipWs()
+            if (i < src.length && src[i] == '}') { i++; return map }
+            while (i < src.length) {
+                skipWs()
+                val key = parseString()
+                skipWs()
+                if (i >= src.length || src[i] != ':') error("Expected ':'")
+                i++
+                map[key] = parseValue()
+                skipWs()
+                if (i < src.length && src[i] == ',') { i++; continue }
+                if (i < src.length && src[i] == '}') { i++; return map }
+                error("Expected ',' or '}'")
+            }
+            error("Unterminated object")
+        }
+
+        private fun parseArray(): List<Any?> {
+            i++ // '['
+            val list = mutableListOf<Any?>()
+            skipWs()
+            if (i < src.length && src[i] == ']') { i++; return list }
+            while (i < src.length) {
+                list.add(parseValue())
+                skipWs()
+                if (i < src.length && src[i] == ',') { i++; continue }
+                if (i < src.length && src[i] == ']') { i++; return list }
+                error("Expected ',' or ']'")
+            }
+            error("Unterminated array")
+        }
+
+        private fun parseString(): String {
+            if (src[i] != '"') error("Expected '\"'")
+            i++
+            val sb = StringBuilder()
+            while (i < src.length) {
+                val c = src[i++]
+                if (c == '"') return sb.toString()
+                if (c == '\\') {
+                    if (i >= src.length) error("Unterminated escape")
+                    when (val esc = src[i++]) {
+                        '"' -> sb.append('"')
+                        '\\' -> sb.append('\\')
+                        '/' -> sb.append('/')
+                        'n' -> sb.append('\n')
+                        'r' -> sb.append('\r')
+                        't' -> sb.append('\t')
+                        'b' -> sb.append('\b')
+                        'f' -> sb.append('\u000C')
+                        'u' -> {
+                            val hex = src.substring(i, i + 4)
+                            sb.append(hex.toInt(16).toChar())
+                            i += 4
+                        }
+                        else -> sb.append(esc)
+                    }
+                } else {
+                    sb.append(c)
+                }
+            }
+            error("Unterminated string")
+        }
+
+        private fun parseNumber(): Number {
+            val start = i
+            if (i < src.length && src[i] == '-') i++
+            while (i < src.length && (src[i].isDigit() || src[i] in ".eE+-")) i++
+            val token = src.substring(start, i)
+            return if ('.' in token || 'e' in token || 'E' in token) token.toDouble() else token.toLong()
+        }
+
+        private fun expect(lit: String) {
+            if (!src.startsWith(lit, i)) error("Expected $lit")
+            i += lit.length
+        }
+
+        private fun skipWs() {
+            while (i < src.length && src[i].isWhitespace()) i++
+        }
+    }
+}
