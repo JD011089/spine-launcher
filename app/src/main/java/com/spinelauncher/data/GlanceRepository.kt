@@ -27,7 +27,8 @@ import java.util.Locale
 data class ClockBatteryState(
     val timeText: String = "10:42",
     val dateText: String = "WED DEC 23",
-    val batteryPercent: Int = 100
+    val batteryPercent: Int = 100,
+    val isCharging: Boolean = false
 )
 
 /**
@@ -62,9 +63,15 @@ class GlanceRepository(
         override fun onReceive(ctx: Context?, intent: Intent?) {
             val level = intent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
             val scale = intent?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
+            val status = intent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
+            val charging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
+                status == BatteryManager.BATTERY_STATUS_FULL
             if (level >= 0 && scale > 0) {
                 val pct = (level * 100) / scale
-                _clockBattery.value = _clockBattery.value.copy(batteryPercent = pct)
+                _clockBattery.value = _clockBattery.value.copy(
+                    batteryPercent = pct,
+                    isCharging = charging
+                )
             }
         }
     }

@@ -918,6 +918,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun setThemeMode(mode: ThemeMode) = viewModelScope.launch { prefsRepo.setThemeMode(mode) }
     fun setHomeLayout(layout: com.spinelauncher.data.HomeLayout) = viewModelScope.launch { prefsRepo.setHomeLayout(layout) }
+    fun setHaloRingEnabled(enabled: Boolean) = viewModelScope.launch { prefsRepo.setHaloRingEnabled(enabled) }
     fun setNotificationBadgeStyle(style: com.spinelauncher.data.NotificationBadgeStyle) = viewModelScope.launch { prefsRepo.setNotificationBadgeStyle(style) }
     fun setRailSide(side: RailSide) = viewModelScope.launch { prefsRepo.setRailSide(side) }
     fun setDrawerMode(mode: com.spinelauncher.data.DrawerMode) = viewModelScope.launch { prefsRepo.setDrawerMode(mode) }

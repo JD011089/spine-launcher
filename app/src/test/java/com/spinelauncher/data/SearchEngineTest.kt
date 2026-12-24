@@ -146,6 +146,7 @@ class SearchEngineTest {
     fun spineBackupCodec_roundTripsFullPrefsAndRejectsInvalidJson() {
         val original = LauncherPrefs(
             homeLayout = HomeLayout.SPINE_RAIL,
+            haloRingEnabled = false,
             notificationBadgeStyle = NotificationBadgeStyle.DOT,
             themeMode = ThemeMode.LIGHT,
             railSide = RailSide.LEFT,
@@ -176,6 +177,7 @@ class SearchEngineTest {
         val restored = SpineBackupCodec.importFromJson(json)
         assertTrue(restored != null)
         assertEquals(original.homeLayout, restored!!.homeLayout)
+        assertEquals(original.haloRingEnabled, restored.haloRingEnabled)
         assertEquals(original.notificationBadgeStyle, restored.notificationBadgeStyle)
         assertEquals(original.themeMode, restored.themeMode)
         assertEquals(original.railSide, restored.railSide)

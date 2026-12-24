@@ -17,6 +17,7 @@ class PreferencesRepository(private val context: Context) {
     private object Keys {
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val HOME_LAYOUT = stringPreferencesKey("home_layout")
+        val HALO_RING_ENABLED = booleanPreferencesKey("halo_ring_enabled")
         val NOTIFICATION_BADGE_STYLE = stringPreferencesKey("notification_badge_style")
         val RAIL_SIDE = stringPreferencesKey("rail_side")
         val DRAWER_MODE = stringPreferencesKey("drawer_mode")
@@ -109,6 +110,7 @@ class PreferencesRepository(private val context: Context) {
         LauncherPrefs(
             themeMode = theme,
             homeLayout = homeLayout,
+            haloRingEnabled = p[Keys.HALO_RING_ENABLED] ?: true,
             notificationBadgeStyle = badgeStyle,
             railSide = rail,
             drawerMode = drawerMode,
@@ -155,6 +157,10 @@ class PreferencesRepository(private val context: Context) {
 
     suspend fun setHomeLayout(layout: HomeLayout) {
         context.spineDataStore.edit { it[Keys.HOME_LAYOUT] = layout.name }
+    }
+
+    suspend fun setHaloRingEnabled(enabled: Boolean) {
+        context.spineDataStore.edit { it[Keys.HALO_RING_ENABLED] = enabled }
     }
 
     suspend fun setNotificationBadgeStyle(style: NotificationBadgeStyle) {
@@ -314,6 +320,7 @@ class PreferencesRepository(private val context: Context) {
         context.spineDataStore.edit { p ->
             p[Keys.THEME_MODE] = restored.themeMode.name
             p[Keys.HOME_LAYOUT] = restored.homeLayout.name
+            p[Keys.HALO_RING_ENABLED] = restored.haloRingEnabled
             p[Keys.NOTIFICATION_BADGE_STYLE] = restored.notificationBadgeStyle.name
             p[Keys.RAIL_SIDE] = restored.railSide.name
             p[Keys.DRAWER_MODE] = restored.drawerMode.name

@@ -33,6 +33,7 @@ object SpineBackupCodec {
         addNum("formatVersion", FORMAT_VERSION)
         addStr("themeMode", prefs.themeMode.name)
         addStr("homeLayout", prefs.homeLayout.name)
+        addBool("haloRingEnabled", prefs.haloRingEnabled)
         addStr("notificationBadgeStyle", prefs.notificationBadgeStyle.name)
         addStr("railSide", prefs.railSide.name)
         addStr("drawerMode", prefs.drawerMode.name)
@@ -126,6 +127,7 @@ object SpineBackupCodec {
         return fallback.copy(
             themeMode = theme,
             homeLayout = homeLayout,
+            haloRingEnabled = bool("haloRingEnabled", fallback.haloRingEnabled),
             notificationBadgeStyle = badgeStyle,
             railSide = rail,
             drawerMode = drawer,

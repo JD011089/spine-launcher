@@ -92,6 +92,7 @@ fun SpineSettingsSheet(
     onLivePreviewChange: (Boolean) -> Unit,
     onApplyMoodPreset: (StudioMoodPreset) -> Unit,
     onSetHomeLayout: (HomeLayout) -> Unit,
+    onSetHaloRingEnabled: (Boolean) -> Unit,
     onSetNotificationBadgeStyle: (NotificationBadgeStyle) -> Unit,
     onSetThemeMode: (ThemeMode) -> Unit,
     onSetRailSide: (RailSide) -> Unit,
@@ -683,6 +684,15 @@ fun SpineSettingsSheet(
                                             selected = prefs.homeLayout,
                                             onSelect = onSetHomeLayout
                                         )
+                                        if (prefs.homeLayout == HomeLayout.ORBIT_DIAL) {
+                                            Spacer(modifier = Modifier.height(6.dp))
+                                            ToggleRow(
+                                                title = "Living Halo Progress Ring",
+                                                subtitle = "Glowing arc around the center orb for Battery, Timer & Music",
+                                                checked = prefs.haloRingEnabled,
+                                                onCheckedChange = onSetHaloRingEnabled
+                                            )
+                                        }
                                     }
                                 }
 
