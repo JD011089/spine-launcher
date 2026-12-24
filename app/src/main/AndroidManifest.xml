@@ -20,6 +20,8 @@
         tools:ignore="ProtectedPermissions" />
     <!-- Optional: Gentle haptic pulse when Focus Timer completes -->
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Apply Spine Studio wallpapers directly to Android Home Screen and/or Lock Screen (zero swipe-home flash) -->
+    <uses-permission android:name="android.permission.SET_WALLPAPER" />
 
     <application
         android:allowBackup="true"

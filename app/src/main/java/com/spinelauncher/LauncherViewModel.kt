@@ -10,6 +10,7 @@ import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.VibrationEffect
 import android.os.VibratorManager
 import android.provider.CalendarContract
@@ -27,6 +28,8 @@ import com.spinelauncher.data.DeckConfig
 import com.spinelauncher.data.DeckResolver
 import com.spinelauncher.data.DockSlotTarget
 import com.spinelauncher.data.FocusTask
+import com.spinelauncher.data.GitHubReleaseInfo
+import com.spinelauncher.data.GitHubUpdateChecker
 import com.spinelauncher.data.GlanceRepository
 import com.spinelauncher.data.IconColorStyle
 import com.spinelauncher.data.IconPackInfo
@@ -47,10 +50,13 @@ import com.spinelauncher.data.SpineBackupCodec
 import com.spinelauncher.data.SpineWidgetHostManager
 import com.spinelauncher.data.StudioMoodPreset
 import com.spinelauncher.data.StudioWallpaper
+import com.spinelauncher.data.StudioWallpaperManager
+import com.spinelauncher.data.StudioWallpaperTarget
 import com.spinelauncher.data.TempUnit
 import com.spinelauncher.data.ThemeMode
 import com.spinelauncher.data.TorchController
 import com.spinelauncher.data.UniversalSearchRepository
+import com.spinelauncher.data.UpdateCheckResult
 import com.spinelauncher.data.UsagePulseRepository
 import com.spinelauncher.data.WeatherGlance
 import com.spinelauncher.data.WeatherRepository
@@ -124,6 +130,9 @@ data class LauncherUiState(
     val managingAnchors: Boolean = false,
     val managingMindfulApps: Boolean = false,
     val managingHiddenApps: Boolean = false,
+    val appVersionName: String = "2.3.0",
+    val updateCheckResult: UpdateCheckResult = UpdateCheckResult.Idle,
+    val isApplyingWallpaper: Boolean = false,
     val statusMessage: String? = null
 )
 
@@ -145,6 +154,8 @@ private data class InteractionState(
     val isAddingFocusTask: Boolean = false,
     val isAlertDigestOpen: Boolean = false,
     val mindfulPauseRequest: MindfulPauseRequest? = null,
+    val updateCheckResult: UpdateCheckResult = UpdateCheckResult.Idle,
+    val isApplyingWallpaper: Boolean = false,
     val statusMessage: String? = null
 )
 
@@ -183,6 +194,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     val widgetHostManager = SpineWidgetHostManager(application)
     val iconCache = MonochromeIconCache(application)
 
+    private val installedVersionName: String = runCatching {
+        application.packageManager.getPackageInfo(application.packageName, 0).versionName ?: "2.3.0"
+    }.getOrDefault("2.3.0")
+
     private val interaction = MutableStateFlow(InteractionState())
     private val searchExtras = MutableStateFlow(SearchExtras())
     private val installedPacks = MutableStateFlow<List<IconPackInfo>>(emptyList())
@@ -193,6 +208,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private var subTrayShortcutJob: Job? = null
     private var timerJob: Job? = null
     private var statusToastJob: Job? = null
+    private var wallpaperSyncJob: Job? = null
+    private var updateCheckJob: Job? = null
     private var lastAutoSuggestedDeck: Int? = null
 
     init {
@@ -410,12 +427,15 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             managingAnchors = ui.managingAnchors,
             managingMindfulApps = ui.managingMindfulApps,
             managingHiddenApps = ui.managingHiddenApps,
+            appVersionName = installedVersionName,
+            updateCheckResult = ui.updateCheckResult,
+            isApplyingWallpaper = ui.isApplyingWallpaper,
             statusMessage = ui.statusMessage
         )
     }.stateIn(
         scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = LauncherUiState()
+        started = SharingStarted.Eagerly,
+        initialValue = LauncherUiState(appVersionName = installedVersionName)
     )
 
     fun launchApp(app: AppEntry, bypassMindfulPause: Boolean = false) {
@@ -1013,10 +1033,116 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    private fun resolveLightModeForTheme(mode: ThemeMode): Boolean = when (mode) {
+        ThemeMode.LIGHT -> true
+        ThemeMode.DARK -> false
+        ThemeMode.AUTO_WALLPAPER -> uiState.value.isLightMode
+    }
+
+    private fun syncStudioWallpaperToAndroid(
+        wallpaper: StudioWallpaper,
+        isLight: Boolean,
+        target: StudioWallpaperTarget,
+        showToast: Boolean
+    ) {
+        wallpaperSyncJob?.cancel()
+        wallpaperSyncJob = viewModelScope.launch {
+            interaction.value = interaction.value.copy(isApplyingWallpaper = true)
+            val applied = StudioWallpaperManager.applyStudioWallpaper(
+                context = getApplication(),
+                wallpaper = wallpaper,
+                isLight = isLight,
+                target = target
+            )
+            interaction.value = interaction.value.copy(isApplyingWallpaper = false)
+            if (showToast) {
+                showStatusToast(
+                    if (applied) "Applied ${wallpaper.title} to ${target.label} ✓"
+                    else "Wallpaper set in Spine (Android blocked system write)"
+                )
+            }
+        }
+    }
+
     fun setStudioWallpaper(wallpaper: StudioWallpaper) {
+        val currentState = uiState.value
+        val syncTarget = if (currentState.prefs.studioWallpaperTarget == StudioWallpaperTarget.BOTH) {
+            StudioWallpaperTarget.BOTH
+        } else {
+            StudioWallpaperTarget.HOME_ONLY
+        }
         viewModelScope.launch {
             prefsRepo.setStudioWallpaper(wallpaper)
-            showStatusToast("Wallpaper: ${wallpaper.title}")
+        }
+        syncStudioWallpaperToAndroid(
+            wallpaper = wallpaper,
+            isLight = currentState.isLightMode,
+            target = syncTarget,
+            showToast = true
+        )
+    }
+
+    fun applyStudioWallpaperTo(
+        target: StudioWallpaperTarget,
+        wallpaper: StudioWallpaper = uiState.value.prefs.studioWallpaper
+    ) {
+        val currentState = uiState.value
+        viewModelScope.launch {
+            if (target != StudioWallpaperTarget.LOCK_ONLY) {
+                prefsRepo.setStudioWallpaper(wallpaper)
+            }
+            prefsRepo.setStudioWallpaperTarget(target)
+        }
+        syncStudioWallpaperToAndroid(
+            wallpaper = wallpaper,
+            isLight = currentState.isLightMode,
+            target = target,
+            showToast = true
+        )
+    }
+
+    fun setMaterialYouEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            prefsRepo.setMaterialYouEnabled(enabled)
+            showStatusToast(if (enabled) "Material You Dynamic Color on ✓" else "Architectural Monochrome on")
+        }
+    }
+
+    fun setAutoCheckUpdates(enabled: Boolean) {
+        viewModelScope.launch { prefsRepo.setAutoCheckUpdates(enabled) }
+    }
+
+    fun checkForUpdates(manual: Boolean = true) {
+        if (interaction.value.updateCheckResult is UpdateCheckResult.Checking) return
+        updateCheckJob?.cancel()
+        updateCheckJob = viewModelScope.launch {
+            interaction.value = interaction.value.copy(updateCheckResult = UpdateCheckResult.Checking)
+            val result = GitHubUpdateChecker.checkLatestRelease(installedVersionName)
+            prefsRepo.setLastUpdateCheckMillis(System.currentTimeMillis())
+            interaction.value = interaction.value.copy(updateCheckResult = result)
+            if (manual) {
+                when (result) {
+                    is UpdateCheckResult.UpdateAvailable ->
+                        showStatusToast("Update ${result.release.tagName} available on GitHub!")
+                    is UpdateCheckResult.UpToDate ->
+                        showStatusToast("Spine v${result.currentVersion} is up to date ✓")
+                    is UpdateCheckResult.Error ->
+                        showStatusToast("Update check failed: ${result.message}")
+                    else -> Unit
+                }
+            }
+        }
+    }
+
+    fun openUpdateDownload(release: GitHubReleaseInfo? = null) {
+        val ctx = getApplication<Application>()
+        val targetUrl = release?.apkDownloadUrl ?: release?.htmlUrl ?: GitHubUpdateChecker.RELEASES_PAGE_URL
+        runCatching {
+            ctx.startActivity(
+                Intent(Intent.ACTION_VIEW, Uri.parse(targetUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        }.onFailure {
+            showStatusToast("Could not open browser for update")
         }
     }
 
@@ -1167,13 +1293,45 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch { prefsRepo.saveSubTray(primaryAppId, emptyList()) }
     }
 
-    fun setThemeMode(mode: ThemeMode) = viewModelScope.launch { prefsRepo.setThemeMode(mode) }
+    fun setThemeMode(mode: ThemeMode) {
+        viewModelScope.launch { prefsRepo.setThemeMode(mode) }
+        val currentState = uiState.value
+        if (!currentState.prefs.useSystemWallpaper) {
+            val target = if (currentState.prefs.studioWallpaperTarget == StudioWallpaperTarget.BOTH) {
+                StudioWallpaperTarget.BOTH
+            } else {
+                StudioWallpaperTarget.HOME_ONLY
+            }
+            syncStudioWallpaperToAndroid(
+                wallpaper = currentState.prefs.studioWallpaper,
+                isLight = resolveLightModeForTheme(mode),
+                target = target,
+                showToast = false
+            )
+        }
+    }
     fun setHomeLayout(layout: com.spinelauncher.data.HomeLayout) = viewModelScope.launch { prefsRepo.setHomeLayout(layout) }
     fun setHaloRingEnabled(enabled: Boolean) = viewModelScope.launch { prefsRepo.setHaloRingEnabled(enabled) }
     fun setNotificationBadgeStyle(style: com.spinelauncher.data.NotificationBadgeStyle) = viewModelScope.launch { prefsRepo.setNotificationBadgeStyle(style) }
     fun setRailSide(side: RailSide) = viewModelScope.launch { prefsRepo.setRailSide(side) }
     fun setDrawerMode(mode: com.spinelauncher.data.DrawerMode) = viewModelScope.launch { prefsRepo.setDrawerMode(mode) }
-    fun setUseSystemWallpaper(useSystem: Boolean) = viewModelScope.launch { prefsRepo.setUseSystemWallpaper(useSystem) }
+    fun setUseSystemWallpaper(useSystem: Boolean) {
+        viewModelScope.launch { prefsRepo.setUseSystemWallpaper(useSystem) }
+        if (!useSystem) {
+            val currentState = uiState.value
+            val target = if (currentState.prefs.studioWallpaperTarget == StudioWallpaperTarget.BOTH) {
+                StudioWallpaperTarget.BOTH
+            } else {
+                StudioWallpaperTarget.HOME_ONLY
+            }
+            syncStudioWallpaperToAndroid(
+                wallpaper = currentState.prefs.studioWallpaper,
+                isLight = currentState.isLightMode,
+                target = target,
+                showToast = true
+            )
+        }
+    }
     fun setIconShapeStyle(shape: IconShapeStyle) = viewModelScope.launch { prefsRepo.setIconShapeStyle(shape) }
     fun setIconColorStyle(style: IconColorStyle) = viewModelScope.launch { prefsRepo.setIconColorStyle(style) }
     fun setIconRenderStyle(style: IconRenderStyle) = viewModelScope.launch { prefsRepo.setIconRenderStyle(style) }
@@ -1249,6 +1407,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             val current = prefsRepo.prefs.first()
             weatherRepo.refreshIfNeeded(current.weatherCity, current.tempUnit, force = forceWeather)
+            if (GitHubUpdateChecker.shouldRunDailyCheck(current.autoCheckUpdates, current.lastUpdateCheckMillis)) {
+                checkForUpdates(manual = false)
+            }
         }
     }
 
@@ -1259,6 +1420,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         t9SearchJob?.cancel()
         subTrayShortcutJob?.cancel()
         statusToastJob?.cancel()
+        wallpaperSyncJob?.cancel()
+        updateCheckJob?.cancel()
         appRepo.dispose()
         glanceRepo.dispose()
         smartDeckController.dispose()

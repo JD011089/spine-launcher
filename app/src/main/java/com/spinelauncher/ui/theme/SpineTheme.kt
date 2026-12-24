@@ -1,11 +1,20 @@
 package com.spinelauncher.ui.theme
 
+import android.os.Build
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
@@ -19,6 +28,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import com.spinelauncher.data.RailSide
 import com.spinelauncher.data.StudioWallpaper
 
@@ -40,6 +52,21 @@ data class SpinePalette(
     val scrubberPillBg: Color,
     val scrubberActiveBg: Color,
     val scrubberActiveInk: Color,
+    // Material 3 Expressive + Material You dynamic tonal accent tokens
+    val accent: Color = Color(0xFF4A7C64),
+    val onAccent: Color = Color.White,
+    val accentContainer: Color = Color(0xFFCCE8D8),
+    val onAccentContainer: Color = Color(0xFF0A2016),
+    val secondaryContainer: Color = Color(0xFFDDE5DF),
+    val onSecondaryContainer: Color = Color(0xFF19241E),
+)
+
+private val SpineExpressiveShapes = Shapes(
+    extraSmall = RoundedCornerShape(10.dp),
+    small = RoundedCornerShape(14.dp),
+    medium = RoundedCornerShape(20.dp),
+    large = RoundedCornerShape(26.dp),
+    extraLarge = RoundedCornerShape(32.dp)
 )
 
 /**
@@ -60,47 +87,119 @@ fun adaptiveTextShadow(isLight: Boolean, strong: Boolean = false): Shadow = if (
     )
 }
 
-private fun buildPalette(isLight: Boolean, glassStrength: Float): SpinePalette {
+private fun fallbackM3Scheme(isLight: Boolean): ColorScheme = if (isLight) {
+    lightColorScheme(
+        primary = Color(0xFF2F6B52),
+        onPrimary = Color(0xFFFFFFFF),
+        primaryContainer = Color(0xFFB5F0D2),
+        onPrimaryContainer = Color(0xFF002114),
+        secondary = Color(0xFF4E6358),
+        onSecondary = Color(0xFFFFFFFF),
+        secondaryContainer = Color(0xFFD0E8D9),
+        onSecondaryContainer = Color(0xFF0B1F16),
+        surface = Color(0xFFF7F8F5),
+        onSurface = Color(0xFF161D19),
+        surfaceVariant = Color(0xFFDCE5DF),
+        onSurfaceVariant = Color(0xFF404943),
+        outline = Color(0xFF707973),
+        outlineVariant = Color(0xFFC0C9C2)
+    )
+} else {
+    darkColorScheme(
+        primary = Color(0xFF9AD4B7),
+        onPrimary = Color(0xFF003824),
+        primaryContainer = Color(0xFF14513B),
+        onPrimaryContainer = Color(0xFFB5F0D2),
+        secondary = Color(0xFFB5CCBE),
+        onSecondary = Color(0xFF20352B),
+        secondaryContainer = Color(0xFF364B40),
+        onSecondaryContainer = Color(0xFFD0E8D9),
+        surface = Color(0xFF101512),
+        onSurface = Color(0xFFE0E4E0),
+        surfaceVariant = Color(0xFF404943),
+        onSurfaceVariant = Color(0xFFC0C9C2),
+        outline = Color(0xFF8A938C),
+        outlineVariant = Color(0xFF404943)
+    )
+}
+
+private fun buildPalette(
+    isLight: Boolean,
+    glassStrength: Float,
+    dynamicScheme: ColorScheme? = null
+): SpinePalette {
     val g = glassStrength.coerceIn(0.2f, 1f)
+    val scheme = dynamicScheme ?: fallbackM3Scheme(isLight)
+    val useDynamic = dynamicScheme != null
+
     return if (isLight) {
+        val baseInk = if (useDynamic) lerp(Color(0xFF141716), scheme.onSurface, 0.45f) else Color(0xFF141716)
+        val glassTint = if (useDynamic) lerp(Color(0xFFFDFCF9), scheme.surfaceContainerHigh, 0.48f) else Color(0xFFFDFCF9)
+        val cardTint = if (useDynamic) lerp(Color(0xFFFBF9F5), scheme.surfaceContainerLowest, 0.35f)
+            .let { lerp(it, scheme.surfaceContainer, 0.35f) } else Color(0xFFFBF9F5)
+        val scrimTint = if (useDynamic) lerp(Color(0xFFEBE8E0), scheme.surfaceContainerHighest, 0.55f) else Color(0xFFEBE8E0)
+        val borderTint = if (useDynamic) lerp(Color.White, scheme.outlineVariant, 0.32f) else Color.White
+        val activeBg = if (useDynamic) scheme.primary else Color(0xFF1A1E1D)
+        val activeInk = if (useDynamic) scheme.onPrimary else Color(0xFFFAF9F6)
+
         SpinePalette(
             isLight = true,
-            ink = Color(0xFF141716),
-            inkMuted = Color(0xC2141716),
-            inkFaint = Color(0x70141716),
-            // High-clarity frosted alabaster opacity keeps tiles & labels crisp over bright or busy wallpapers
-            glassSurface = Color(0xFFFDFCF9).copy(alpha = (0.58f + 0.34f * g).coerceIn(0.58f, 0.92f)),
-            glassCard = Color(0xFFFBF9F5).copy(alpha = (0.82f + 0.15f * g).coerceIn(0.82f, 0.97f)),
-            glassBorder = Color.White.copy(alpha = (0.72f + 0.24f * g).coerceIn(0.72f, 0.96f)),
-            glassActiveBorder = Color(0x99141716),
+            ink = baseInk,
+            inkMuted = baseInk.copy(alpha = 0.76f),
+            inkFaint = baseInk.copy(alpha = 0.46f),
+            // High-clarity Material 3 Expressive frosted glass keeps tiles & labels crisp over bright or busy wallpapers
+            glassSurface = glassTint.copy(alpha = (0.60f + 0.32f * g).coerceIn(0.60f, 0.92f)),
+            glassCard = cardTint.copy(alpha = (0.84f + 0.13f * g).coerceIn(0.84f, 0.97f)),
+            glassBorder = borderTint.copy(alpha = (0.72f + 0.24f * g).coerceIn(0.72f, 0.96f)),
+            glassActiveBorder = if (useDynamic) scheme.primary.copy(alpha = 0.78f) else Color(0x99141716),
             glassDropHalo = Color(0x2E141716),
-            drawerScrim = Color(0xFFEBE8E0).copy(alpha = (0.76f + 0.18f * g).coerceIn(0.76f, 0.94f)),
-            divider = Color(0x26141716),
-            deckBarInactive = Color(0x4D141716),
-            deckBarActive = Color(0xF0141716),
-            scrubberPillBg = Color(0xFFFDFCF9).copy(alpha = (0.68f + 0.24f * g).coerceIn(0.68f, 0.92f)),
-            scrubberActiveBg = Color(0xFF1A1E1D),
-            scrubberActiveInk = Color(0xFFFAF9F6),
+            drawerScrim = scrimTint.copy(alpha = (0.78f + 0.16f * g).coerceIn(0.78f, 0.94f)),
+            divider = if (useDynamic) scheme.outlineVariant.copy(alpha = 0.55f) else Color(0x26141716),
+            deckBarInactive = baseInk.copy(alpha = 0.30f),
+            deckBarActive = if (useDynamic) scheme.primary else Color(0xF0141716),
+            scrubberPillBg = glassTint.copy(alpha = (0.70f + 0.22f * g).coerceIn(0.70f, 0.92f)),
+            scrubberActiveBg = activeBg,
+            scrubberActiveInk = activeInk,
+            accent = scheme.primary,
+            onAccent = scheme.onPrimary,
+            accentContainer = scheme.primaryContainer,
+            onAccentContainer = scheme.onPrimaryContainer,
+            secondaryContainer = scheme.secondaryContainer,
+            onSecondaryContainer = scheme.onSecondaryContainer,
         )
     } else {
+        val baseInk = if (useDynamic) lerp(Color(0xFFF4F6F5), scheme.onSurface, 0.38f) else Color(0xFFF4F6F5)
+        val glassTint = if (useDynamic) lerp(Color(0xFF101815), scheme.surfaceContainerHigh, 0.52f) else Color(0xFF101815)
+        val cardTint = if (useDynamic) lerp(Color(0xFF111A16), scheme.surfaceContainer, 0.56f) else Color(0xFF111A16)
+        val scrimTint = if (useDynamic) lerp(Color(0xFF0A100D), scheme.surface, 0.55f) else Color(0xFF0A100D)
+        val borderTint = if (useDynamic) lerp(Color.White, scheme.outlineVariant, 0.42f) else Color.White
+        val activeBg = if (useDynamic) scheme.primaryContainer else Color(0xF0F4F6F5)
+        val activeInk = if (useDynamic) scheme.onPrimaryContainer else Color(0xFF111A16)
+
         SpinePalette(
             isLight = false,
-            ink = Color(0xFFF4F6F5),
-            inkMuted = Color(0xC4F4F6F5),
-            inkFaint = Color(0x6AF4F6F5),
-            // Dark smoked-glass backing ensures pure-white glyphs stay razor-sharp even over bright/busy photos
-            glassSurface = Color(0xFF101815).copy(alpha = (0.34f + 0.46f * g).coerceIn(0.34f, 0.80f)),
-            glassCard = Color(0xFF111A16).copy(alpha = (0.76f + 0.20f * g).coerceIn(0.76f, 0.96f)),
-            glassBorder = Color.White.copy(alpha = (0.18f + 0.22f * g).coerceIn(0.18f, 0.40f)),
-            glassActiveBorder = Color(0x99FFFFFF),
+            ink = baseInk,
+            inkMuted = baseInk.copy(alpha = 0.77f),
+            inkFaint = baseInk.copy(alpha = 0.44f),
+            // Dark smoked-glass M3 Expressive backing ensures glyphs stay razor-sharp even over bright/busy photos
+            glassSurface = glassTint.copy(alpha = (0.38f + 0.44f * g).coerceIn(0.38f, 0.82f)),
+            glassCard = cardTint.copy(alpha = (0.78f + 0.18f * g).coerceIn(0.78f, 0.96f)),
+            glassBorder = borderTint.copy(alpha = (0.20f + 0.22f * g).coerceIn(0.20f, 0.42f)),
+            glassActiveBorder = if (useDynamic) scheme.primary.copy(alpha = 0.85f) else Color(0x99FFFFFF),
             glassDropHalo = Color(0x55000000),
-            drawerScrim = Color(0xFF0A100D).copy(alpha = (0.70f + 0.22f * g).coerceIn(0.70f, 0.92f)),
-            divider = Color(0x26FFFFFF),
-            deckBarInactive = Color(0x4DFFFFFF),
-            deckBarActive = Color(0xF2F4F6F5),
-            scrubberPillBg = Color(0xFF111A16).copy(alpha = (0.50f + 0.32f * g).coerceIn(0.50f, 0.82f)),
-            scrubberActiveBg = Color(0xF0F4F6F5),
-            scrubberActiveInk = Color(0xFF111A16),
+            drawerScrim = scrimTint.copy(alpha = (0.72f + 0.20f * g).coerceIn(0.72f, 0.92f)),
+            divider = if (useDynamic) scheme.outlineVariant.copy(alpha = 0.42f) else Color(0x26FFFFFF),
+            deckBarInactive = baseInk.copy(alpha = 0.30f),
+            deckBarActive = if (useDynamic) scheme.primary else Color(0xF2F4F6F5),
+            scrubberPillBg = glassTint.copy(alpha = (0.54f + 0.30f * g).coerceIn(0.54f, 0.84f)),
+            scrubberActiveBg = activeBg,
+            scrubberActiveInk = activeInk,
+            accent = scheme.primary,
+            onAccent = scheme.onPrimary,
+            accentContainer = scheme.primaryContainer,
+            onAccentContainer = scheme.onPrimaryContainer,
+            secondaryContainer = scheme.secondaryContainer,
+            onSecondaryContainer = scheme.onSecondaryContainer,
         )
     }
 }
@@ -111,9 +210,19 @@ val LocalSpinePalette = staticCompositionLocalOf { buildPalette(isLight = false,
 fun SpineTheme(
     isLight: Boolean,
     glassStrength: Float = 0.65f,
+    materialYouEnabled: Boolean = true,
     content: @Composable () -> Unit
 ) {
-    val target = buildPalette(isLight, glassStrength)
+    val context = LocalContext.current
+    val dynamicScheme = if (materialYouEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        runCatching {
+            if (isLight) dynamicLightColorScheme(context) else dynamicDarkColorScheme(context)
+        }.getOrNull()
+    } else {
+        null
+    }
+    val m3ColorScheme = dynamicScheme ?: fallbackM3Scheme(isLight)
+    val target = buildPalette(isLight, glassStrength, dynamicScheme)
     val animSpec = tween<Color>(durationMillis = 320)
 
     val ink by animateColorAsState(target.ink, animSpec, label = "ink")
@@ -124,6 +233,11 @@ fun SpineTheme(
     val glassBorder by animateColorAsState(target.glassBorder, animSpec, label = "glassBorder")
     val glassActiveBorder by animateColorAsState(target.glassActiveBorder, animSpec, label = "glassActiveBorder")
     val drawerScrim by animateColorAsState(target.drawerScrim, animSpec, label = "drawerScrim")
+    val scrubberActiveBg by animateColorAsState(target.scrubberActiveBg, animSpec, label = "scrubberActiveBg")
+    val scrubberActiveInk by animateColorAsState(target.scrubberActiveInk, animSpec, label = "scrubberActiveInk")
+    val accent by animateColorAsState(target.accent, animSpec, label = "accent")
+    val accentContainer by animateColorAsState(target.accentContainer, animSpec, label = "accentContainer")
+    val onAccentContainer by animateColorAsState(target.onAccentContainer, animSpec, label = "onAccentContainer")
 
     val animatedPalette = target.copy(
         ink = ink,
@@ -133,11 +247,21 @@ fun SpineTheme(
         glassCard = glassCard,
         glassBorder = glassBorder,
         glassActiveBorder = glassActiveBorder,
-        drawerScrim = drawerScrim
+        drawerScrim = drawerScrim,
+        scrubberActiveBg = scrubberActiveBg,
+        scrubberActiveInk = scrubberActiveInk,
+        accent = accent,
+        accentContainer = accentContainer,
+        onAccentContainer = onAccentContainer
     )
 
-    CompositionLocalProvider(LocalSpinePalette provides animatedPalette) {
-        content()
+    MaterialTheme(
+        colorScheme = m3ColorScheme,
+        shapes = SpineExpressiveShapes
+    ) {
+        CompositionLocalProvider(LocalSpinePalette provides animatedPalette) {
+            content()
+        }
     }
 }
 

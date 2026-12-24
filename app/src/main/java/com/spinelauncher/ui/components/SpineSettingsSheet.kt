@@ -33,10 +33,15 @@ import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.HourglassBottom
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Smartphone
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.HorizontalDivider
@@ -59,6 +64,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -67,6 +73,7 @@ import androidx.compose.ui.unit.sp
 import com.spinelauncher.LauncherUiState
 import com.spinelauncher.data.CanvasMode
 import com.spinelauncher.data.DeckResolver
+import com.spinelauncher.data.GitHubReleaseInfo
 import com.spinelauncher.data.HomeLayout
 import com.spinelauncher.data.IconColorStyle
 import com.spinelauncher.data.IconRenderStyle
@@ -77,10 +84,15 @@ import com.spinelauncher.data.QuickActionType
 import com.spinelauncher.data.RailSide
 import com.spinelauncher.data.StudioMoodPreset
 import com.spinelauncher.data.StudioWallpaper
+import com.spinelauncher.data.StudioWallpaperTarget
 import com.spinelauncher.data.TempUnit
 import com.spinelauncher.data.ThemeMode
+import com.spinelauncher.data.UpdateCheckResult
 import com.spinelauncher.ui.theme.LocalSpinePalette
 import com.spinelauncher.ui.theme.SpineArchitecturalBackdrop
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlin.math.roundToInt
 
 private enum class SettingsTab(val label: String) {
@@ -104,6 +116,8 @@ fun SpineSettingsSheet(
     onSetDrawerMode: (com.spinelauncher.data.DrawerMode) -> Unit,
     onSetUseSystemWallpaper: (Boolean) -> Unit,
     onSetStudioWallpaper: (StudioWallpaper) -> Unit,
+    onApplyStudioWallpaperTo: (StudioWallpaperTarget) -> Unit,
+    onSetMaterialYouEnabled: (Boolean) -> Unit,
     onOpenSystemWallpaperPicker: () -> Unit,
     onSetHideStatusBar: (Boolean) -> Unit,
     onSetCanvasMode: (CanvasMode) -> Unit,
@@ -147,6 +161,9 @@ fun SpineSettingsSheet(
     onExportBackup: () -> Unit,
     onImportBackup: () -> Unit,
     onReplayOnboarding: () -> Unit,
+    onSetAutoCheckUpdates: (Boolean) -> Unit,
+    onCheckForUpdates: () -> Unit,
+    onOpenUpdateDownload: (GitHubReleaseInfo?) -> Unit,
     onOpenNotificationAccess: () -> Unit,
     onOpenAccessibilitySettings: () -> Unit,
     onOpenUsageAccessSettings: () -> Unit,
@@ -834,6 +851,13 @@ fun SpineSettingsSheet(
                                             selected = prefs.themeMode,
                                             onSelect = onSetThemeMode
                                         )
+                                        Spacer(modifier = Modifier.height(6.dp))
+                                        ToggleRow(
+                                            title = "Material You Dynamic Color",
+                                            subtitle = "Material 3 Expressive tonal accents extracted from your wallpaper",
+                                            checked = prefs.materialYouEnabled,
+                                            onCheckedChange = onSetMaterialYouEnabled
+                                        )
                                         Spacer(modifier = Modifier.height(8.dp))
                                         SegmentedRow(
                                             options = listOf(
@@ -846,7 +870,11 @@ fun SpineSettingsSheet(
                                         if (!prefs.useSystemWallpaper) {
                                             Spacer(modifier = Modifier.height(10.dp))
                                             Text(
-                                                text = "SPINE STUDIO WALLPAPERS",
+                                                text = if (state.isApplyingWallpaper) {
+                                                    "SPINE STUDIO WALLPAPERS • APPLYING..."
+                                                } else {
+                                                    "SPINE STUDIO WALLPAPERS"
+                                                },
                                                 color = palette.inkFaint,
                                                 fontSize = 10.sp,
                                                 letterSpacing = 1.1.sp,
@@ -860,15 +888,15 @@ fun SpineSettingsSheet(
                                             ) {
                                                 items(StudioWallpaper.entries, key = { it.name }) { wp ->
                                                     val isSelected = prefs.studioWallpaper == wp
-                                                    val cardShape = RoundedCornerShape(16.dp)
+                                                    val cardShape = RoundedCornerShape(20.dp)
                                                     Column(
                                                         modifier = Modifier
-                                                            .width(104.dp)
+                                                            .width(108.dp)
                                                             .clip(cardShape)
                                                             .background(palette.glassSurface)
                                                             .border(
                                                                 width = if (isSelected) 2.dp else 1.dp,
-                                                                color = if (isSelected) palette.ink else palette.glassBorder,
+                                                                color = if (isSelected) palette.accent else palette.glassBorder,
                                                                 shape = cardShape
                                                             )
                                                             .clickable { onSetStudioWallpaper(wp) }
@@ -877,7 +905,7 @@ fun SpineSettingsSheet(
                                                             modifier = Modifier
                                                                 .fillMaxWidth()
                                                                 .height(74.dp)
-                                                                .clip(RoundedCornerShape(topStart = 15.dp, topEnd = 15.dp))
+                                                                .clip(RoundedCornerShape(topStart = 19.dp, topEnd = 19.dp))
                                                         ) {
                                                             SpineArchitecturalBackdrop(
                                                                 isLight = state.isLightMode,
@@ -889,22 +917,22 @@ fun SpineSettingsSheet(
                                                                     modifier = Modifier
                                                                         .align(Alignment.TopEnd)
                                                                         .padding(6.dp)
-                                                                        .size(20.dp)
+                                                                        .size(22.dp)
                                                                         .clip(RoundedCornerShape(999.dp))
-                                                                        .background(palette.scrubberActiveBg),
+                                                                        .background(palette.accent),
                                                                     contentAlignment = Alignment.Center
                                                                 ) {
                                                                     Icon(
                                                                         Icons.Outlined.Check,
                                                                         contentDescription = "Selected",
-                                                                        tint = palette.scrubberActiveInk,
+                                                                        tint = palette.onAccent,
                                                                         modifier = Modifier.size(13.dp)
                                                                     )
                                                                 }
                                                             }
                                                         }
                                                         Column(
-                                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+                                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp)
                                                         ) {
                                                             Text(
                                                                 text = wp.title,
@@ -925,6 +953,71 @@ fun SpineSettingsSheet(
                                                     }
                                                 }
                                             }
+                                            Spacer(modifier = Modifier.height(10.dp))
+                                            Text(
+                                                text = "APPLY WALLPAPER TO",
+                                                color = palette.inkFaint,
+                                                fontSize = 10.sp,
+                                                letterSpacing = 1.1.sp,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                            Spacer(modifier = Modifier.height(6.dp))
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                val targets: List<Triple<StudioWallpaperTarget, String, ImageVector>> = listOf(
+                                                    Triple(StudioWallpaperTarget.HOME_ONLY, "Home", Icons.Outlined.Home),
+                                                    Triple(StudioWallpaperTarget.LOCK_ONLY, "Lock", Icons.Outlined.Lock),
+                                                    Triple(StudioWallpaperTarget.BOTH, "Home & Lock", Icons.Outlined.Smartphone)
+                                                )
+                                                targets.forEach { (target, label, icon) ->
+                                                    val isActive = prefs.studioWallpaperTarget == target
+                                                    val pillShape = RoundedCornerShape(999.dp)
+                                                    Row(
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.Center,
+                                                        modifier = Modifier
+                                                            .weight(1f)
+                                                            .clip(pillShape)
+                                                            .background(
+                                                                if (isActive) palette.accentContainer else palette.glassSurface
+                                                            )
+                                                            .border(
+                                                                width = if (isActive) 1.3.dp else 0.9.dp,
+                                                                color = if (isActive) palette.accent else palette.glassBorder,
+                                                                shape = pillShape
+                                                            )
+                                                            .clickable(enabled = !state.isApplyingWallpaper) {
+                                                                onApplyStudioWallpaperTo(target)
+                                                            }
+                                                            .padding(horizontal = 8.dp, vertical = 9.dp)
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = icon,
+                                                            contentDescription = label,
+                                                            tint = if (isActive) palette.onAccentContainer else palette.ink,
+                                                            modifier = Modifier.size(14.dp)
+                                                        )
+                                                        Spacer(modifier = Modifier.width(4.dp))
+                                                        Text(
+                                                            text = label,
+                                                            color = if (isActive) palette.onAccentContainer else palette.ink,
+                                                            fontSize = 10.5.sp,
+                                                            fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Medium,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                            Spacer(modifier = Modifier.height(4.dp))
+                                            Text(
+                                                text = "Syncs directly with Android's system wallpaper so swiping home never flashes your previous background.",
+                                                color = palette.inkMuted,
+                                                fontSize = 10.5.sp,
+                                                lineHeight = 14.sp
+                                            )
                                         }
                                         Spacer(modifier = Modifier.height(8.dp))
                                         ActionPill(
@@ -1562,6 +1655,165 @@ fun SpineSettingsSheet(
                             }
 
                             SettingsTab.SYSTEM -> {
+                                // 0. GitHub Releases App Updates (Manual + Daily Auto-Check)
+                                item {
+                                    Column(modifier = Modifier.alpha(chromeAlpha)) {
+                                        SectionLabel("APP UPDATES (GITHUB)")
+                                        Spacer(modifier = Modifier.height(8.dp))
+
+                                        val updateCardShape = RoundedCornerShape(20.dp)
+                                        val updateState = state.updateCheckResult
+                                        val lastCheckedText = remember(prefs.lastUpdateCheckMillis) {
+                                            if (prefs.lastUpdateCheckMillis <= 0L) {
+                                                "Not checked yet"
+                                            } else {
+                                                val fmt = SimpleDateFormat("MMM d, h:mm a", Locale.getDefault())
+                                                "Checked ${fmt.format(Date(prefs.lastUpdateCheckMillis))}"
+                                            }
+                                        }
+                                        val isUpdateAvailable = updateState is UpdateCheckResult.UpdateAvailable
+
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(updateCardShape)
+                                                .background(
+                                                    if (isUpdateAvailable) palette.accentContainer.copy(alpha = 0.72f)
+                                                    else palette.glassSurface
+                                                )
+                                                .border(
+                                                    width = if (isUpdateAvailable) 1.4.dp else 0.9.dp,
+                                                    color = if (isUpdateAvailable) palette.accent else palette.glassBorder,
+                                                    shape = updateCardShape
+                                                )
+                                                .padding(14.dp)
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.SpaceBetween
+                                            ) {
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text(
+                                                        text = "Spine Launcher v${state.appVersionName}",
+                                                        color = if (isUpdateAvailable) palette.onAccentContainer else palette.ink,
+                                                        fontSize = 13.5.sp,
+                                                        fontWeight = FontWeight.SemiBold
+                                                    )
+                                                    Spacer(modifier = Modifier.height(2.dp))
+                                                    val subtitle = when (updateState) {
+                                                        is UpdateCheckResult.Idle -> lastCheckedText
+                                                        is UpdateCheckResult.Checking -> "Checking GitHub Releases..."
+                                                        is UpdateCheckResult.UpdateAvailable ->
+                                                            "New version ${updateState.release.tagName} available!"
+                                                        is UpdateCheckResult.UpToDate ->
+                                                            "Up to date ✓  •  $lastCheckedText"
+                                                        is UpdateCheckResult.Error ->
+                                                            "Check failed: ${updateState.message}"
+                                                    }
+                                                    Text(
+                                                        text = subtitle,
+                                                        color = if (isUpdateAvailable) palette.onAccentContainer.copy(alpha = 0.85f) else palette.inkMuted,
+                                                        fontSize = 11.sp,
+                                                        maxLines = 2,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                }
+                                            }
+
+                                            if (updateState is UpdateCheckResult.UpdateAvailable) {
+                                                if (updateState.release.releaseNotes.isNotBlank()) {
+                                                    Spacer(modifier = Modifier.height(8.dp))
+                                                    Text(
+                                                        text = updateState.release.releaseNotes,
+                                                        color = palette.onAccentContainer.copy(alpha = 0.90f),
+                                                        fontSize = 11.sp,
+                                                        lineHeight = 15.sp,
+                                                        maxLines = 3,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                }
+                                                Spacer(modifier = Modifier.height(10.dp))
+                                                val dlShape = RoundedCornerShape(999.dp)
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.Center,
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .clip(dlShape)
+                                                        .background(palette.accent)
+                                                        .clickable { onOpenUpdateDownload(updateState.release) }
+                                                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                                                ) {
+                                                    Icon(
+                                                        Icons.Outlined.Download,
+                                                        contentDescription = "Download Update",
+                                                        tint = palette.onAccent,
+                                                        modifier = Modifier.size(16.dp)
+                                                    )
+                                                    Spacer(modifier = Modifier.width(6.dp))
+                                                    Text(
+                                                        text = "Download ${updateState.release.tagName} →",
+                                                        color = palette.onAccent,
+                                                        fontSize = 12.sp,
+                                                        fontWeight = FontWeight.SemiBold
+                                                    )
+                                                }
+                                            }
+
+                                            Spacer(modifier = Modifier.height(10.dp))
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                            ) {
+                                                val btnShape = RoundedCornerShape(999.dp)
+                                                val checking = updateState is UpdateCheckResult.Checking
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.Center,
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .clip(btnShape)
+                                                        .background(palette.glassCard)
+                                                        .border(0.9.dp, palette.glassBorder, btnShape)
+                                                        .clickable(enabled = !checking) { onCheckForUpdates() }
+                                                        .padding(horizontal = 12.dp, vertical = 9.dp)
+                                                ) {
+                                                    Icon(
+                                                        Icons.Outlined.Refresh,
+                                                        contentDescription = "Check for Updates",
+                                                        tint = palette.ink,
+                                                        modifier = Modifier.size(15.dp)
+                                                    )
+                                                    Spacer(modifier = Modifier.width(5.dp))
+                                                    Text(
+                                                        text = if (checking) "Checking..." else "Check for Updates",
+                                                        color = palette.ink,
+                                                        fontSize = 11.5.sp,
+                                                        fontWeight = FontWeight.Medium,
+                                                        maxLines = 1
+                                                    )
+                                                }
+                                                ActionPill(
+                                                    label = "GitHub →",
+                                                    onClick = { onOpenUpdateDownload(null) }
+                                                )
+                                            }
+                                        }
+
+                                        Spacer(modifier = Modifier.height(6.dp))
+                                        ToggleRow(
+                                            title = "Daily Auto-Check for Updates",
+                                            subtitle = "Automatically checks GitHub Releases once every 24 hours",
+                                            checked = prefs.autoCheckUpdates,
+                                            onCheckedChange = onSetAutoCheckUpdates
+                                        )
+                                        Spacer(modifier = Modifier.height(8.dp))
+                                        HorizontalDivider(thickness = 0.75.dp, color = palette.divider)
+                                        Spacer(modifier = Modifier.height(14.dp))
+                                    }
+                                }
+
                                 // 1. Backup & Restore
                                 item {
                                     Column(modifier = Modifier.alpha(chromeAlpha)) {
@@ -1833,8 +2085,8 @@ private fun SliderRow(
             valueRange = range,
             interactionSource = interactionSource,
             colors = SliderDefaults.colors(
-                thumbColor = palette.ink,
-                activeTrackColor = palette.ink,
+                thumbColor = palette.accent,
+                activeTrackColor = palette.accent,
                 inactiveTrackColor = palette.inkFaint
             )
         )

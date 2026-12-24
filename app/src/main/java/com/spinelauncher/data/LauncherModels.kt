@@ -87,6 +87,12 @@ enum class StudioWallpaper(val title: String, val subtitle: String) {
     DEEP_AURORA("Deep Aurora", "Glacial ribbon")
 }
 
+enum class StudioWallpaperTarget(val label: String) {
+    HOME_ONLY("Home Screen"),
+    LOCK_ONLY("Lock Screen"),
+    BOTH("Home & Lock")
+}
+
 sealed interface DockSlotTarget {
     data class Action(val action: QuickActionType) : DockSlotTarget
     data class App(val appId: String) : DockSlotTarget
@@ -164,6 +170,10 @@ data class LauncherPrefs(
     val drawerMode: DrawerMode = DrawerMode.T9_DIAL,
     val useSystemWallpaper: Boolean = true,
     val studioWallpaper: StudioWallpaper = StudioWallpaper.SUNLIT_ATRIUM,
+    val studioWallpaperTarget: StudioWallpaperTarget = StudioWallpaperTarget.HOME_ONLY,
+    val materialYouEnabled: Boolean = true,
+    val autoCheckUpdates: Boolean = true,
+    val lastUpdateCheckMillis: Long = 0L,
     val hideStatusBar: Boolean = false,
     val hasCompletedOnboarding: Boolean = false,
     val activeDeckIndex: Int = 0,

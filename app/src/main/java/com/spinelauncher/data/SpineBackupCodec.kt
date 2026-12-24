@@ -39,6 +39,8 @@ object SpineBackupCodec {
         addStr("drawerMode", prefs.drawerMode.name)
         addBool("useSystemWallpaper", prefs.useSystemWallpaper)
         addStr("studioWallpaper", prefs.studioWallpaper.name)
+        addStr("studioWallpaperTarget", prefs.studioWallpaperTarget.name)
+        addBool("materialYouEnabled", prefs.materialYouEnabled)
         addBool("hideStatusBar", prefs.hideStatusBar)
         addNum("activeDeckIndex", prefs.activeDeckIndex)
         addMapOfLists("customDecks", prefs.customDecks)
@@ -111,6 +113,8 @@ object SpineBackupCodec {
         val rail = str("railSide")?.let { runCatching { RailSide.valueOf(it) }.getOrNull() } ?: fallback.railSide
         val drawer = str("drawerMode")?.let { runCatching { DrawerMode.valueOf(it) }.getOrNull() } ?: fallback.drawerMode
         val studioWall = str("studioWallpaper")?.let { runCatching { StudioWallpaper.valueOf(it) }.getOrNull() } ?: fallback.studioWallpaper
+        val studioWallTarget = str("studioWallpaperTarget")?.let { runCatching { StudioWallpaperTarget.valueOf(it) }.getOrNull() }
+            ?: fallback.studioWallpaperTarget
         val shape = str("iconShapeStyle")?.let { runCatching { IconShapeStyle.valueOf(it) }.getOrNull() } ?: fallback.iconShapeStyle
         val color = str("iconColorStyle")?.let { runCatching { IconColorStyle.valueOf(it) }.getOrNull() } ?: fallback.iconColorStyle
         val render = str("iconRenderStyle")?.let { runCatching { IconRenderStyle.valueOf(it) }.getOrNull() } ?: fallback.iconRenderStyle
@@ -138,6 +142,8 @@ object SpineBackupCodec {
             drawerMode = drawer,
             useSystemWallpaper = bool("useSystemWallpaper", fallback.useSystemWallpaper),
             studioWallpaper = studioWall,
+            studioWallpaperTarget = studioWallTarget,
+            materialYouEnabled = bool("materialYouEnabled", fallback.materialYouEnabled),
             hideStatusBar = bool("hideStatusBar", fallback.hideStatusBar),
             activeDeckIndex = intVal("activeDeckIndex", fallback.activeDeckIndex).coerceIn(0, 2),
             customDecks = mapOfLists("customDecks") ?: fallback.customDecks,

@@ -385,11 +385,52 @@ class SearchEngineTest {
     }
 
     @Test
+    fun studioWallpaperManager_mapsTargetsAndClampsRenderSize() {
+        assertEquals(StudioWallpaperManager.FLAG_HOME_SYSTEM, StudioWallpaperManager.resolveWallpaperFlags(StudioWallpaperTarget.HOME_ONLY))
+        assertEquals(StudioWallpaperManager.FLAG_LOCK_SCREEN, StudioWallpaperManager.resolveWallpaperFlags(StudioWallpaperTarget.LOCK_ONLY))
+        assertEquals(StudioWallpaperManager.FLAG_HOME_AND_LOCK, StudioWallpaperManager.resolveWallpaperFlags(StudioWallpaperTarget.BOTH))
+
+        val (w1, h1) = StudioWallpaperManager.computeRenderSize(1080, 2400)
+        assertEquals(1080, w1)
+        assertEquals(2400, h1)
+
+        val (w2, h2) = StudioWallpaperManager.computeRenderSize(1440, 3120)
+        assertTrue(h2 <= 2560)
+        assertTrue(w2 in 1000..1300)
+    }
+
+    @Test
+    fun gitHubUpdateChecker_comparesSemVerAndDailyIntervalAccurately() {
+        assertEquals("2.3.0", GitHubUpdateChecker.normalizeVersion("v2.3.0-alpha"))
+        assertEquals("2.4.1", GitHubUpdateChecker.normalizeVersion("V2.4.1"))
+
+        assertTrue(GitHubUpdateChecker.isNewerVersion("2.3.0-alpha", "v2.3.1"))
+        assertTrue(GitHubUpdateChecker.isNewerVersion("2.3.0", "2.4.0"))
+        assertTrue(GitHubUpdateChecker.isNewerVersion("2.3.9", "2.3.10"))
+        assertTrue(!GitHubUpdateChecker.isNewerVersion("2.3.0", "v2.3.0"))
+        assertTrue(!GitHubUpdateChecker.isNewerVersion("2.4.0", "v2.3.9"))
+
+        val now = 1_000_000_000L
+        assertTrue(!GitHubUpdateChecker.shouldRunDailyCheck(autoCheckEnabled = false, lastCheckMillis = 0L, nowMillis = now))
+        assertTrue(GitHubUpdateChecker.shouldRunDailyCheck(autoCheckEnabled = true, lastCheckMillis = 0L, nowMillis = now))
+        assertTrue(!GitHubUpdateChecker.shouldRunDailyCheck(autoCheckEnabled = true, lastCheckMillis = now - 60_000L, nowMillis = now))
+        assertTrue(
+            GitHubUpdateChecker.shouldRunDailyCheck(
+                autoCheckEnabled = true,
+                lastCheckMillis = now - GitHubUpdateChecker.DAILY_CHECK_INTERVAL_MS,
+                nowMillis = now
+            )
+        )
+    }
+
+    @Test
     fun spineBackupCodec_roundTripsThumbArcLayoutWallpapersAndDockSlots() {
         val prefs = LauncherPrefs(
             homeLayout = HomeLayout.THUMB_ARC,
             haloRingEnabled = true,
             studioWallpaper = StudioWallpaper.DEEP_AURORA,
+            studioWallpaperTarget = StudioWallpaperTarget.BOTH,
+            materialYouEnabled = false,
             customDockSlots = mapOf(
                 "thumb_0" to DockSlotTarget.App("com.spotify.music/Main").encode(),
                 "dock_2" to DockSlotTarget.Action(QuickActionType.CAMERA).encode()
@@ -402,6 +443,8 @@ class SearchEngineTest {
         assertEquals(HomeLayout.THUMB_ARC, restored?.homeLayout)
         assertEquals(true, restored?.haloRingEnabled)
         assertEquals(StudioWallpaper.DEEP_AURORA, restored?.studioWallpaper)
+        assertEquals(StudioWallpaperTarget.BOTH, restored?.studioWallpaperTarget)
+        assertEquals(false, restored?.materialYouEnabled)
         assertEquals(prefs.customDockSlots, restored?.customDockSlots)
         assertEquals(mapOf("daily" to "Home", "chill" to "Gym"), restored?.customDeckNames)
         assertEquals(true, restored?.smartAutoDecksUseBluetooth)

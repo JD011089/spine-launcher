@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
@@ -24,6 +25,10 @@ class PreferencesRepository(private val context: Context) {
         val DRAWER_MODE = stringPreferencesKey("drawer_mode")
         val USE_SYSTEM_WALLPAPER = booleanPreferencesKey("use_system_wallpaper")
         val STUDIO_WALLPAPER = stringPreferencesKey("studio_wallpaper")
+        val STUDIO_WALLPAPER_TARGET = stringPreferencesKey("studio_wallpaper_target")
+        val MATERIAL_YOU_ENABLED = booleanPreferencesKey("material_you_enabled")
+        val AUTO_CHECK_UPDATES = booleanPreferencesKey("auto_check_updates")
+        val LAST_UPDATE_CHECK_MILLIS = longPreferencesKey("last_update_check_millis")
         val HIDE_STATUS_BAR = booleanPreferencesKey("hide_status_bar")
         val HAS_COMPLETED_ONBOARDING = booleanPreferencesKey("has_completed_onboarding")
         val ACTIVE_DECK = intPreferencesKey("active_deck")
@@ -83,6 +88,9 @@ class PreferencesRepository(private val context: Context) {
         val studioWallpaper = runCatching {
             StudioWallpaper.valueOf(p[Keys.STUDIO_WALLPAPER] ?: StudioWallpaper.SUNLIT_ATRIUM.name)
         }.getOrDefault(StudioWallpaper.SUNLIT_ATRIUM)
+        val studioWallpaperTarget = runCatching {
+            StudioWallpaperTarget.valueOf(p[Keys.STUDIO_WALLPAPER_TARGET] ?: StudioWallpaperTarget.HOME_ONLY.name)
+        }.getOrDefault(StudioWallpaperTarget.HOME_ONLY)
         val iconShape = runCatching {
             IconShapeStyle.valueOf(p[Keys.ICON_SHAPE_STYLE] ?: IconShapeStyle.SCULPTED_LEAF.name)
         }.getOrDefault(IconShapeStyle.SCULPTED_LEAF)
@@ -124,6 +132,10 @@ class PreferencesRepository(private val context: Context) {
             drawerMode = drawerMode,
             useSystemWallpaper = p[Keys.USE_SYSTEM_WALLPAPER] ?: true,
             studioWallpaper = studioWallpaper,
+            studioWallpaperTarget = studioWallpaperTarget,
+            materialYouEnabled = p[Keys.MATERIAL_YOU_ENABLED] ?: true,
+            autoCheckUpdates = p[Keys.AUTO_CHECK_UPDATES] ?: true,
+            lastUpdateCheckMillis = p[Keys.LAST_UPDATE_CHECK_MILLIS] ?: 0L,
             hideStatusBar = p[Keys.HIDE_STATUS_BAR] ?: false,
             hasCompletedOnboarding = p[Keys.HAS_COMPLETED_ONBOARDING] ?: false,
             activeDeckIndex = (p[Keys.ACTIVE_DECK] ?: 0).coerceIn(0, 2),
@@ -215,6 +227,22 @@ class PreferencesRepository(private val context: Context) {
             it[Keys.STUDIO_WALLPAPER] = wallpaper.name
             it[Keys.USE_SYSTEM_WALLPAPER] = false
         }
+    }
+
+    suspend fun setStudioWallpaperTarget(target: StudioWallpaperTarget) {
+        context.spineDataStore.edit { it[Keys.STUDIO_WALLPAPER_TARGET] = target.name }
+    }
+
+    suspend fun setMaterialYouEnabled(enabled: Boolean) {
+        context.spineDataStore.edit { it[Keys.MATERIAL_YOU_ENABLED] = enabled }
+    }
+
+    suspend fun setAutoCheckUpdates(enabled: Boolean) {
+        context.spineDataStore.edit { it[Keys.AUTO_CHECK_UPDATES] = enabled }
+    }
+
+    suspend fun setLastUpdateCheckMillis(timestampMillis: Long) {
+        context.spineDataStore.edit { it[Keys.LAST_UPDATE_CHECK_MILLIS] = timestampMillis }
     }
 
     suspend fun setCustomDockSlot(slotKey: String, target: DockSlotTarget?) {
@@ -390,6 +418,9 @@ class PreferencesRepository(private val context: Context) {
             p[Keys.DRAWER_MODE] = restored.drawerMode.name
             p[Keys.USE_SYSTEM_WALLPAPER] = restored.useSystemWallpaper
             p[Keys.STUDIO_WALLPAPER] = restored.studioWallpaper.name
+            p[Keys.STUDIO_WALLPAPER_TARGET] = restored.studioWallpaperTarget.name
+            p[Keys.MATERIAL_YOU_ENABLED] = restored.materialYouEnabled
+            p[Keys.AUTO_CHECK_UPDATES] = restored.autoCheckUpdates
             p[Keys.HIDE_STATUS_BAR] = restored.hideStatusBar
             p[Keys.ACTIVE_DECK] = restored.activeDeckIndex.coerceIn(0, 2)
             p[Keys.DECK_DAILY] = encodeList(restored.customDecks["daily"].orEmpty().take(7))

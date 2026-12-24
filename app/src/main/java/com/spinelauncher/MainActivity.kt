@@ -289,7 +289,8 @@ private fun SpineLauncherRoot(
 
     SpineTheme(
         isLight = state.isLightMode,
-        glassStrength = state.prefs.glassStrength
+        glassStrength = state.prefs.glassStrength,
+        materialYouEnabled = state.prefs.materialYouEnabled
     ) {
         val palette = LocalSpinePalette.current
 
@@ -540,6 +541,8 @@ private fun SpineLauncherRoot(
                     onSetDrawerMode = viewModel::setDrawerMode,
                     onSetUseSystemWallpaper = viewModel::setUseSystemWallpaper,
                     onSetStudioWallpaper = viewModel::setStudioWallpaper,
+                    onApplyStudioWallpaperTo = viewModel::applyStudioWallpaperTo,
+                    onSetMaterialYouEnabled = viewModel::setMaterialYouEnabled,
                     onOpenSystemWallpaperPicker = viewModel::openSystemWallpaperPicker,
                     onSetHideStatusBar = viewModel::setHideStatusBar,
                     onSetCanvasMode = viewModel::setCanvasMode,
@@ -586,6 +589,9 @@ private fun SpineLauncherRoot(
                     onExportBackup = { exportBackupLauncher.launch("spine_backup.json") },
                     onImportBackup = { importBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
                     onReplayOnboarding = viewModel::replayOnboarding,
+                    onSetAutoCheckUpdates = viewModel::setAutoCheckUpdates,
+                    onCheckForUpdates = { viewModel.checkForUpdates(manual = true) },
+                    onOpenUpdateDownload = viewModel::openUpdateDownload,
                     onOpenNotificationAccess = viewModel::openNotificationAccessSettings,
                     onOpenAccessibilitySettings = {
                         if (state.accessibilityConnected) {
