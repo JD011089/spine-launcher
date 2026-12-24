@@ -31,6 +31,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.ArrowUpward
+import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Download
@@ -164,6 +165,7 @@ fun SpineSettingsSheet(
     onSetAutoCheckUpdates: (Boolean) -> Unit,
     onCheckForUpdates: () -> Unit,
     onOpenUpdateDownload: (GitHubReleaseInfo?) -> Unit,
+    onOpenFeedbackGitHub: () -> Unit,
     onOpenNotificationAccess: () -> Unit,
     onOpenAccessibilitySettings: () -> Unit,
     onOpenUsageAccessSettings: () -> Unit,
@@ -1811,6 +1813,67 @@ fun SpineSettingsSheet(
                                         Spacer(modifier = Modifier.height(8.dp))
                                         HorizontalDivider(thickness = 0.75.dp, color = palette.divider)
                                         Spacer(modifier = Modifier.height(14.dp))
+                                    }
+                                }
+
+                                // 0b. Feedback & Feature Requests (GitHub Issues)
+                                item {
+                                    Column(modifier = Modifier.alpha(chromeAlpha)) {
+                                        SectionLabel("SEND FEEDBACK")
+                                        Spacer(modifier = Modifier.height(8.dp))
+                                        val fbShape = RoundedCornerShape(20.dp)
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(fbShape)
+                                                .background(palette.glassSurface)
+                                                .border(0.9.dp, palette.glassBorder, fbShape)
+                                                .padding(14.dp)
+                                        ) {
+                                            Text(
+                                                text = "Help shape Spine Launcher",
+                                                color = palette.ink,
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                            Spacer(modifier = Modifier.height(3.dp))
+                                            Text(
+                                                text = "Share ideas, report a bug, or suggest a layout tweak directly on GitHub Issues.",
+                                                color = palette.inkMuted,
+                                                fontSize = 11.sp,
+                                                lineHeight = 15.sp
+                                            )
+                                            Spacer(modifier = Modifier.height(10.dp))
+                                            val pillShape = RoundedCornerShape(999.dp)
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.Center,
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .clip(pillShape)
+                                                    .background(palette.accentContainer)
+                                                    .border(1.dp, palette.accent, pillShape)
+                                                    .clickable { onOpenFeedbackGitHub() }
+                                                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                                            ) {
+                                                Icon(
+                                                    Icons.Outlined.BugReport,
+                                                    contentDescription = "Send Feedback on GitHub",
+                                                    tint = palette.onAccentContainer,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                                Spacer(modifier = Modifier.width(6.dp))
+                                                Text(
+                                                    text = "Send Feedback on GitHub →",
+                                                    color = palette.onAccentContainer,
+                                                    fontSize = 12.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    maxLines = 1
+                                                )
+                                            }
+                                        }
+                                        Spacer(modifier = Modifier.height(14.dp))
+                                        HorizontalDivider(thickness = 0.75.dp, color = palette.divider)
                                     }
                                 }
 

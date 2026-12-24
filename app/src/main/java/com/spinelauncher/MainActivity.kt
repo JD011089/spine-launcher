@@ -592,6 +592,7 @@ private fun SpineLauncherRoot(
                     onSetAutoCheckUpdates = viewModel::setAutoCheckUpdates,
                     onCheckForUpdates = { viewModel.checkForUpdates(manual = true) },
                     onOpenUpdateDownload = viewModel::openUpdateDownload,
+                    onOpenFeedbackGitHub = viewModel::openFeedbackGitHub,
                     onOpenNotificationAccess = viewModel::openNotificationAccessSettings,
                     onOpenAccessibilitySettings = {
                         if (state.accessibilityConnected) {

@@ -1146,6 +1146,20 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun openFeedbackGitHub() {
+        val ctx = getApplication<Application>()
+        val layoutName = uiState.value.prefs.homeLayout.name
+        val title = "Feedback / Issue (Spine v$installedVersionName)"
+        val body = "### Feedback or Issue\n\n\n### Device Info\n- **Spine Version:** v$installedVersionName\n- **Android:** ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})\n- **Device:** ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}\n- **Layout:** $layoutName"
+        val url = "https://github.com/${GitHubUpdateChecker.REPO_OWNER}/${GitHubUpdateChecker.REPO_NAME}/issues/new" +
+            "?title=${Uri.encode(title)}&body=${Uri.encode(body)}"
+        runCatching {
+            ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }.onFailure {
+            showStatusToast("Could not open GitHub Issues")
+        }
+    }
+
     fun openSystemWallpaperPicker() {
         val ctx = getApplication<Application>()
         viewModelScope.launch { prefsRepo.setUseSystemWallpaper(true) }
