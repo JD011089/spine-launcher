@@ -95,8 +95,11 @@ data class AppEntry(
     val label: String,
     val userHandle: UserHandle,
     val originalLabel: String = label,
+    val isWorkProfile: Boolean = false,
 ) {
-    val id: String get() = "$packageName/$activityName"
+    val id: String
+        get() = if (!isWorkProfile) "$packageName/$activityName"
+        else "$packageName/$activityName#w${userHandle.hashCode()}"
     val componentName: ComponentName get() = ComponentName(packageName, activityName)
     val firstLetter: Char
         get() {
@@ -128,6 +131,7 @@ data class LauncherPrefs(
     val hasCompletedOnboarding: Boolean = false,
     val activeDeckIndex: Int = 0,
     val customDecks: Map<String, List<String>> = emptyMap(),
+    val customDeckNames: Map<String, String> = emptyMap(),
     val customSubTrays: Map<String, List<String>> = emptyMap(),
     val pinnedAnchorIds: List<String> = emptyList(),
     val appNicknames: Map<String, String> = emptyMap(),
@@ -155,6 +159,7 @@ data class LauncherPrefs(
     val focusTasks: List<FocusTask> = emptyList(),
     // Smart features & gestures
     val smartAutoDecks: Boolean = false,
+    val smartAutoDecksUseBluetooth: Boolean = false,
     val doubleTapToSleep: Boolean = true,
     val swipeDownForShade: Boolean = true,
     val swipeRightForGoogleFeed: Boolean = true,

@@ -38,11 +38,13 @@ object DeckResolver {
 
     fun resolveDecks(
         allApps: List<AppEntry>,
-        customDecks: Map<String, List<String>>
+        customDecks: Map<String, List<String>>,
+        customDeckNames: Map<String, String> = emptyMap()
     ): List<DeckConfig> {
         val byId = allApps.associateBy { it.id }
 
-        fun buildDeck(id: String, name: String, hints: List<List<String>>, fallbackOffset: Int): DeckConfig {
+        fun buildDeck(id: String, defaultName: String, hints: List<List<String>>, fallbackOffset: Int): DeckConfig {
+            val name = customDeckNames[id]?.trim()?.takeIf { it.isNotEmpty() } ?: defaultName
             val saved = customDecks[id]?.mapNotNull { byId[it]?.id }.orEmpty()
             if (saved.isNotEmpty()) {
                 return DeckConfig(id = id, name = name, appIds = saved.take(7))

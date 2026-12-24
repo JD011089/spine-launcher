@@ -104,9 +104,12 @@ class GlanceRepository(
         scope.launch { refreshClockAndCalendar() }
     }
 
+    private fun currentTimePattern(): String =
+        if (android.text.format.DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm"
+
     private suspend fun refreshClockAndCalendar() {
         val now = Date()
-        val timeFmt = SimpleDateFormat("h:mm", Locale.getDefault())
+        val timeFmt = SimpleDateFormat(currentTimePattern(), Locale.getDefault())
         val dateFmt = SimpleDateFormat("EEE MMM d", Locale.getDefault())
         _clockBattery.value = _clockBattery.value.copy(
             timeText = timeFmt.format(now),
@@ -167,7 +170,7 @@ class GlanceRepository(
         val bm = context.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
         val pct = bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)?.takeIf { it in 0..100 } ?: 100
         return ClockBatteryState(
-            timeText = SimpleDateFormat("h:mm", Locale.getDefault()).format(now),
+            timeText = SimpleDateFormat(currentTimePattern(), Locale.getDefault()).format(now),
             dateText = SimpleDateFormat("EEE MMM d", Locale.getDefault()).format(now).uppercase(Locale.getDefault()),
             batteryPercent = pct
         )

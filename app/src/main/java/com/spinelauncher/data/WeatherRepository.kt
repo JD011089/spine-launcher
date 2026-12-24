@@ -4,30 +4,39 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
+import android.location.Location
 import android.location.LocationManager
+import android.os.CancellationSignal
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import kotlin.coroutines.resume
 import kotlin.math.roundToInt
 
 /**
  * Fetches lightweight, privacy-friendly weather via Open-Meteo (no API key required).
- * Uses either a user-entered city name or coarse device location when permitted.
+ * - Uses either a user-entered city name or coarse device location when permitted.
+ * - Falls back to a fresh single-shot coarse fix (API 31+) when lastKnownLocation is null.
+ * - Caches the last forecast on-device so launcher restarts show weather immediately.
  */
 class WeatherRepository(private val context: Context) {
 
-    private val _weather = MutableStateFlow<WeatherGlance?>(null)
+    private val cachePrefs = context.getSharedPreferences(CACHE_PREFS, Context.MODE_PRIVATE)
+
+    private val _weather = MutableStateFlow<WeatherGlance?>(loadCachedWeather())
     val weather: StateFlow<WeatherGlance?> = _weather.asStateFlow()
 
-    private var lastFetchKey: String = ""
-    private var lastFetchMillis: Long = 0L
+    private var lastFetchKey: String = cachePrefs.getString(KEY_FETCH_KEY, "").orEmpty()
+    private var lastFetchMillis: Long = cachePrefs.getLong(KEY_UPDATED_AT, 0L)
 
     suspend fun refreshIfNeeded(
         cityQuery: String,
@@ -52,12 +61,13 @@ class WeatherRepository(private val context: Context) {
             lastFetchKey = key
             lastFetchMillis = now
             _weather.value = fetched
+            saveCachedWeather(fetched, key)
         }
     }
 
     private data class GeoPoint(val lat: Double, val lon: Double, val label: String)
 
-    private fun resolveCoordinates(cityQuery: String): GeoPoint? {
+    private suspend fun resolveCoordinates(cityQuery: String): GeoPoint? {
         val trimmed = cityQuery.trim()
         if (trimmed.isNotEmpty()) {
             val encoded = URLEncoder.encode(trimmed, "UTF-8")
@@ -76,7 +86,7 @@ class WeatherRepository(private val context: Context) {
     }
 
     @SuppressLint("MissingPermission")
-    private fun readCoarseLocation(): GeoPoint? {
+    private suspend fun readCoarseLocation(): GeoPoint? {
         val granted = ContextCompat.checkSelfPermission(
             context,
             Manifest.permission.ACCESS_COARSE_LOCATION
@@ -85,15 +95,43 @@ class WeatherRepository(private val context: Context) {
 
         val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return null
         val providers = listOf(
+            LocationManager.FUSED_PROVIDER,
             LocationManager.NETWORK_PROVIDER,
             LocationManager.PASSIVE_PROVIDER,
             LocationManager.GPS_PROVIDER
         )
-        val loc = providers.firstNotNullOfOrNull { provider ->
+        val cachedLoc = providers.firstNotNullOfOrNull { provider ->
             runCatching { lm.getLastKnownLocation(provider) }.getOrNull()
-        } ?: return null
+        }
+        if (cachedLoc != null) {
+            return GeoPoint(lat = cachedLoc.latitude, lon = cachedLoc.longitude, label = "Local")
+        }
 
-        return GeoPoint(lat = loc.latitude, lon = loc.longitude, label = "Local")
+        // Cold-start fallback: request a single fresh coarse fix with a 4-second timeout
+        val liveProvider = listOf(
+            LocationManager.FUSED_PROVIDER,
+            LocationManager.NETWORK_PROVIDER
+        ).firstOrNull { p -> runCatching { lm.isProviderEnabled(p) }.getOrDefault(false) }
+            ?: return null
+
+        val freshLoc: Location? = withTimeoutOrNull(4_000L) {
+            suspendCancellableCoroutine { cont ->
+                val signal = CancellationSignal()
+                cont.invokeOnCancellation { signal.cancel() }
+                runCatching {
+                    lm.getCurrentLocation(
+                        liveProvider,
+                        signal,
+                        context.mainExecutor
+                    ) { location ->
+                        if (cont.isActive) cont.resume(location)
+                    }
+                }.onFailure {
+                    if (cont.isActive) cont.resume(null)
+                }
+            }
+        }
+        return freshLoc?.let { GeoPoint(lat = it.latitude, lon = it.longitude, label = "Local") }
     }
 
     private fun fetchForecast(lat: Double, lon: Double, label: String, unit: TempUnit): WeatherGlance? {
@@ -130,6 +168,41 @@ class WeatherRepository(private val context: Context) {
         )
     }
 
+    private fun saveCachedWeather(w: WeatherGlance, fetchKey: String) {
+        runCatching {
+            cachePrefs.edit()
+                .putString(KEY_FETCH_KEY, fetchKey)
+                .putInt(KEY_TEMP, w.tempDisplay)
+                .putInt(KEY_HIGH, w.highDisplay)
+                .putInt(KEY_LOW, w.lowDisplay)
+                .putString(KEY_COND, w.condition)
+                .putString(KEY_LOC, w.locationName)
+                .putString(KEY_UNIT, w.unitSymbol)
+                .putInt(KEY_WMO, w.wmoCode)
+                .putLong(KEY_UPDATED_AT, w.updatedAtMillis)
+                .apply()
+        }
+    }
+
+    private fun loadCachedWeather(): WeatherGlance? {
+        return runCatching {
+            val updated = cachePrefs.getLong(KEY_UPDATED_AT, 0L)
+            if (updated <= 0L) return null
+            // Discard very old cache (>12h) so we never show yesterday's weather
+            if (System.currentTimeMillis() - updated > 12L * 60L * 60L * 1000L) return null
+            WeatherGlance(
+                tempDisplay = cachePrefs.getInt(KEY_TEMP, 0),
+                highDisplay = cachePrefs.getInt(KEY_HIGH, 0),
+                lowDisplay = cachePrefs.getInt(KEY_LOW, 0),
+                condition = cachePrefs.getString(KEY_COND, "Clear").orEmpty(),
+                locationName = cachePrefs.getString(KEY_LOC, "Local").orEmpty(),
+                unitSymbol = cachePrefs.getString(KEY_UNIT, "°F").orEmpty(),
+                wmoCode = cachePrefs.getInt(KEY_WMO, 0),
+                updatedAtMillis = updated
+            )
+        }.getOrNull()
+    }
+
     private fun parseNextHourlyPoints(root: JSONObject, currentTemp: Int): List<HourlyTempPoint> {
         return runCatching {
             val hourly = root.optJSONObject("hourly") ?: return emptyList()
@@ -163,7 +236,7 @@ class WeatherRepository(private val context: Context) {
                 connectTimeout = 6_000
                 readTimeout = 6_000
                 requestMethod = "GET"
-                setRequestProperty("User-Agent", "SpineLauncher/0.2")
+                setRequestProperty("User-Agent", "SpineLauncher/2.3")
             }
             if (conn.responseCode in 200..299) {
                 conn.inputStream.bufferedReader().use { it.readText() }
@@ -176,6 +249,17 @@ class WeatherRepository(private val context: Context) {
     }
 
     companion object {
+        private const val CACHE_PREFS = "spine_weather_cache"
+        private const val KEY_FETCH_KEY = "fetch_key"
+        private const val KEY_TEMP = "temp"
+        private const val KEY_HIGH = "high"
+        private const val KEY_LOW = "low"
+        private const val KEY_COND = "cond"
+        private const val KEY_LOC = "loc"
+        private const val KEY_UNIT = "unit"
+        private const val KEY_WMO = "wmo"
+        private const val KEY_UPDATED_AT = "updated_at"
+
         fun wmoCodeLabel(code: Int): String = when (code) {
             0 -> "Clear"
             1 -> "Mostly Clear"

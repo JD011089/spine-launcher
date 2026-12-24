@@ -27,9 +27,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.SwipeLeft
-import androidx.compose.material.icons.outlined.SwipeRight
-import androidx.compose.material.icons.outlined.SwipeUp
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.SwapHoriz
+import androidx.compose.material.icons.outlined.SwapVert
 import androidx.compose.material.icons.outlined.TouchApp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -46,22 +46,22 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.spinelauncher.data.HomeLayout
 import com.spinelauncher.data.LauncherPrefs
-import com.spinelauncher.data.RailSide
-import com.spinelauncher.data.StudioMoodPreset
+import com.spinelauncher.data.ThemeMode
 import com.spinelauncher.ui.theme.LocalSpinePalette
 
 /**
- * 3-step interactive first-run welcome tour for Spine Launcher.
- * Lets new users choose thumb edge & mood preset live, learn the 4 effortless gestures,
- * and understand Spine's 100% on-device privacy promise before landing on Home.
+ * 3-step interactive first-run welcome tour for Spine Launcher v2.3.
+ * Matches the flagship Thumb Arc + T9 Quick-Dial experience and reflects live permission state.
  */
 @Composable
 fun WelcomeOnboardingOverlay(
     prefs: LauncherPrefs,
     notificationServiceConnected: Boolean,
-    onSetRailSide: (RailSide) -> Unit,
-    onApplyMoodPreset: (StudioMoodPreset) -> Unit,
+    isDefaultHome: Boolean,
+    onSetHomeLayout: (HomeLayout) -> Unit,
+    onSetThemeMode: (ThemeMode) -> Unit,
     onOpenNotificationAccess: () -> Unit,
     onOpenDefaultLauncher: () -> Unit,
     onFinish: () -> Unit
@@ -138,90 +138,105 @@ fun WelcomeOnboardingOverlay(
                                 fontWeight = FontWeight.Medium
                             )
                             Text(
-                                text = "Built for one-handed reach & calm focus.",
+                                text = "Built for one-handed reach & intentional focus.",
                                 color = palette.ink,
                                 fontSize = 21.sp,
                                 lineHeight = 27.sp,
                                 fontWeight = FontWeight.Light
                             )
                             Text(
-                                text = "Pick which thumb holds your floating icon rail, and choose a starting Studio mood.",
+                                text = "Choose your home layout and theme. Everything updates live behind this card.",
                                 color = palette.inkMuted,
                                 fontSize = 13.sp,
                                 lineHeight = 19.sp
                             )
 
-                            // Rail Side Picker
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                listOf(RailSide.RIGHT to "Right Thumb", RailSide.LEFT to "Left Thumb").forEach { (side, label) ->
-                                    val selected = prefs.railSide == side
-                                    val shape = RoundedCornerShape(14.dp)
-                                    Box(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .clip(shape)
-                                            .background(if (selected) palette.scrubberActiveBg else palette.glassSurface)
-                                            .border(
-                                                1.dp,
-                                                if (selected) palette.scrubberActiveBg else palette.glassBorder,
-                                                shape
+                            // Layout Picker
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(
+                                    text = "HOME LAYOUT",
+                                    color = palette.inkMuted,
+                                    fontSize = 10.5.sp,
+                                    letterSpacing = 1.5.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    listOf(
+                                        HomeLayout.THUMB_ARC to "Thumb Arc",
+                                        HomeLayout.ORBIT_DIAL to "Orbit Dial",
+                                        HomeLayout.SPINE_RAIL to "Spine Rail"
+                                    ).forEach { (layout, label) ->
+                                        val selected = prefs.homeLayout == layout
+                                        val shape = RoundedCornerShape(14.dp)
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .clip(shape)
+                                                .background(if (selected) palette.scrubberActiveBg else palette.glassSurface)
+                                                .border(
+                                                    1.dp,
+                                                    if (selected) palette.scrubberActiveBg else palette.glassBorder,
+                                                    shape
+                                                )
+                                                .clickable { onSetHomeLayout(layout) }
+                                                .padding(vertical = 11.dp, horizontal = 4.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = label,
+                                                color = if (selected) palette.scrubberActiveInk else palette.ink,
+                                                fontSize = 12.sp,
+                                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                                maxLines = 1
                                             )
-                                            .clickable { onSetRailSide(side) }
-                                            .padding(vertical = 11.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            text = label,
-                                            color = if (selected) palette.scrubberActiveInk else palette.ink,
-                                            fontSize = 12.5.sp,
-                                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
-                                        )
+                                        }
                                     }
                                 }
                             }
 
-                            // 4 Live Studio Mood Presets
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                StudioMoodPreset.entries.chunked(2).forEach { rowPresets ->
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        rowPresets.forEach { preset ->
-                                            val isActive = prefs.themeMode == preset.themeMode &&
-                                                prefs.iconShapeStyle == preset.iconShapeStyle &&
-                                                prefs.iconColorStyle == preset.iconColorStyle
-                                            val shape = RoundedCornerShape(14.dp)
-                                            Column(
-                                                modifier = Modifier
-                                                    .weight(1f)
-                                                    .clip(shape)
-                                                    .background(if (isActive) palette.scrubberActiveBg else palette.glassSurface)
-                                                    .border(
-                                                        1.dp,
-                                                        if (isActive) palette.scrubberActiveBg else palette.glassBorder,
-                                                        shape
-                                                    )
-                                                    .clickable { onApplyMoodPreset(preset) }
-                                                    .padding(horizontal = 11.dp, vertical = 9.dp)
-                                            ) {
-                                                Text(
-                                                    text = preset.title,
-                                                    color = if (isActive) palette.scrubberActiveInk else palette.ink,
-                                                    fontSize = 12.sp,
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    maxLines = 1
+                            // Theme Picker
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(
+                                    text = "THEME",
+                                    color = palette.inkMuted,
+                                    fontSize = 10.5.sp,
+                                    letterSpacing = 1.5.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    listOf(
+                                        ThemeMode.AUTO_WALLPAPER to "Auto",
+                                        ThemeMode.DARK to "Dark",
+                                        ThemeMode.LIGHT to "Light"
+                                    ).forEach { (mode, label) ->
+                                        val selected = prefs.themeMode == mode
+                                        val shape = RoundedCornerShape(14.dp)
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .clip(shape)
+                                                .background(if (selected) palette.scrubberActiveBg else palette.glassSurface)
+                                                .border(
+                                                    1.dp,
+                                                    if (selected) palette.scrubberActiveBg else palette.glassBorder,
+                                                    shape
                                                 )
-                                                Text(
-                                                    text = preset.subtitle,
-                                                    color = if (isActive) palette.scrubberActiveInk.copy(alpha = 0.78f) else palette.inkMuted,
-                                                    fontSize = 10.sp,
-                                                    maxLines = 1
-                                                )
-                                            }
+                                                .clickable { onSetThemeMode(mode) }
+                                                .padding(vertical = 11.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = label,
+                                                color = if (selected) palette.scrubberActiveInk else palette.ink,
+                                                fontSize = 12.sp,
+                                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+                                            )
                                         }
                                     }
                                 }
@@ -239,7 +254,7 @@ fun WelcomeOnboardingOverlay(
                                 fontWeight = FontWeight.Medium
                             )
                             Text(
-                                text = "Everything lives one swipe away.",
+                                text = "Everything lives under your thumb.",
                                 color = palette.ink,
                                 fontSize = 21.sp,
                                 lineHeight = 27.sp,
@@ -247,24 +262,24 @@ fun WelcomeOnboardingOverlay(
                             )
 
                             GestureGuideRow(
-                                icon = Icons.Outlined.SwipeLeft,
-                                title = "Swipe inward on any icon",
-                                desc = "Opens 3 hidden sub-apps + native App Shortcuts."
+                                icon = Icons.Outlined.Search,
+                                title = "Tap T9 Dial Dome or swipe up",
+                                desc = "Launch any app or contact in 2 thumb taps — or switch to QWERTY for Math & Units."
                             )
                             GestureGuideRow(
-                                icon = Icons.Outlined.SwipeUp,
-                                title = "Swipe up anywhere",
-                                desc = "Morphs into the A–Z Scrubber, Math, Units & Search."
+                                icon = Icons.Outlined.SwapVert,
+                                title = "Swipe ↕ on the center Dome",
+                                desc = "Flip between T9 Dial, Now Playing Media, Focus Timer & live Weather."
                             )
                             GestureGuideRow(
-                                icon = Icons.Outlined.SwipeRight,
-                                title = "Swipe right on empty canvas (or tap G Feed)",
-                                desc = "Pulls out and opens your Google Discover feed."
+                                icon = Icons.Outlined.SwapHoriz,
+                                title = "Swipe ↔ on the Arc or tap Deck tabs",
+                                desc = "Switch Daily, Work & Chill. Long-press any tab to pick or rename deck apps."
                             )
                             GestureGuideRow(
                                 icon = Icons.Outlined.TouchApp,
-                                title = "Long-press empty space",
-                                desc = "Opens Spine Settings. Hold any ergonomics slider to preview live!"
+                                title = "Long-press an app or empty space",
+                                desc = "App long-press opens Sub-Trays & Shortcuts; empty space opens Spine Settings."
                             )
                         }
                     }
@@ -326,15 +341,15 @@ fun WelcomeOnboardingOverlay(
                                 Column {
                                     Text(
                                         text = if (notificationServiceConnected)
-                                            "Alert Digest & Media Controls: Active ✓"
+                                            "Alert Digest, Badges & Media: Active ✓"
                                         else
-                                            "Optional: Enable Alert Digest & Media Controls",
+                                            "Optional: Enable Alert Digest & Badges",
                                         color = palette.ink,
                                         fontSize = 12.5.sp,
                                         fontWeight = FontWeight.Medium
                                     )
                                     Text(
-                                        text = "Powers unread dots, inline quick replies, and Now Playing",
+                                        text = "Powers unread counts/dots, inline quick replies, and Now Playing",
                                         color = palette.inkMuted,
                                         fontSize = 11.sp
                                     )
@@ -352,13 +367,16 @@ fun WelcomeOnboardingOverlay(
                             ) {
                                 Column {
                                     Text(
-                                        text = "Set Spine as Default Home Launcher",
+                                        text = if (isDefaultHome)
+                                            "Default Home Launcher: Active ✓"
+                                        else
+                                            "Set Spine as Default Home Launcher",
                                         color = palette.ink,
                                         fontSize = 12.5.sp,
                                         fontWeight = FontWeight.Medium
                                     )
                                     Text(
-                                        text = "Makes the Home gesture return cleanly to Spine",
+                                        text = "Makes the Home gesture return cleanly to Spine every time",
                                         color = palette.inkMuted,
                                         fontSize = 11.sp
                                     )

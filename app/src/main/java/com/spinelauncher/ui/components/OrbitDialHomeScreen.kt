@@ -151,8 +151,12 @@ fun OrbitDialHomeScreen(
 ) {
     val palette = LocalSpinePalette.current
     val haptic = LocalHapticFeedback.current
+    val context = androidx.compose.ui.platform.LocalContext.current
     val prefs = state.prefs
-    val timeFmt = remember { SimpleDateFormat("h:mm a", Locale.getDefault()) }
+    val is24Hour = remember(context) { android.text.format.DateFormat.is24HourFormat(context) }
+    val timeFmt = remember(is24Hour) {
+        SimpleDateFormat(if (is24Hour) "HH:mm" else "h:mm a", Locale.getDefault())
+    }
 
     var verticalDragAccum by remember { mutableFloatStateOf(0f) }
     var verticalGestureFired by remember { mutableStateOf(false) }
@@ -325,7 +329,7 @@ fun OrbitDialHomeScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         val pillShape = RoundedCornerShape(999.dp)
-                        if (prefs.swipeRightForGoogleFeed) {
+                        if (prefs.swipeRightForGoogleFeed && state.isGoogleAppInstalled) {
                             Box(
                                 modifier = Modifier
                                     .clip(pillShape)

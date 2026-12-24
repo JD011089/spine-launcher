@@ -263,10 +263,17 @@ class SearchEngineTest {
 
     @Test
     fun spineBackupCodec_roundTripsThumbArcLayout() {
-        val prefs = LauncherPrefs(homeLayout = HomeLayout.THUMB_ARC, haloRingEnabled = true)
+        val prefs = LauncherPrefs(
+            homeLayout = HomeLayout.THUMB_ARC,
+            haloRingEnabled = true,
+            customDeckNames = mapOf("daily" to "Home", "chill" to "Gym"),
+            smartAutoDecksUseBluetooth = true
+        )
         val json = SpineBackupCodec.exportToJson(prefs)
         val restored = SpineBackupCodec.importFromJson(json)
         assertEquals(HomeLayout.THUMB_ARC, restored?.homeLayout)
         assertEquals(true, restored?.haloRingEnabled)
+        assertEquals(mapOf("daily" to "Home", "chill" to "Gym"), restored?.customDeckNames)
+        assertEquals(true, restored?.smartAutoDecksUseBluetooth)
     }
 }

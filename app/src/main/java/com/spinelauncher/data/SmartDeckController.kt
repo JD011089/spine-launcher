@@ -36,6 +36,16 @@ class SmartDeckController(context: Context) {
         }
     }
 
+    @Volatile
+    private var useBluetoothForChill: Boolean = false
+
+    fun setUseBluetoothForChill(enabled: Boolean) {
+        if (useBluetoothForChill != enabled) {
+            useBluetoothForChill = enabled
+            refresh()
+        }
+    }
+
     fun refresh() {
         val bt = checkBluetoothAudio()
         _bluetoothAudioConnected.value = bt
@@ -64,7 +74,7 @@ class SmartDeckController(context: Context) {
         return computeSuggestedDeck(
             hourOfDay = cal.get(Calendar.HOUR_OF_DAY),
             dayOfWeek = cal.get(Calendar.DAY_OF_WEEK),
-            isBluetoothAudioConnected = btConnected
+            isBluetoothAudioConnected = btConnected && useBluetoothForChill
         )
     }
 

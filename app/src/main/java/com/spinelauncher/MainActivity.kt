@@ -67,6 +67,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (resources.configuration.smallestScreenWidthDp < 600) {
+            requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        }
         enableEdgeToEdge()
 
         setContent {
@@ -102,6 +105,7 @@ class MainActivity : ComponentActivity() {
         viewModel.setEditingQuickNote(false)
         viewModel.setAddingFocusTask(false)
         viewModel.setRenamingApp(null)
+        viewModel.setRenamingDeck(null)
         viewModel.closeSubTray()
     }
 }
@@ -130,17 +134,22 @@ private fun SpineLauncherRoot(
     val calendarPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
-        if (granted) viewModel.refreshGlances()
+        viewModel.refreshGlances()
+        if (granted) viewModel.showStatusToast("Calendar glance active ✓")
     }
 
     val contactsPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
-    ) { _ -> }
+    ) { granted ->
+        viewModel.refreshGlances()
+        if (granted) viewModel.showStatusToast("Contacts search active ✓")
+    }
 
     val locationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
-        if (granted) viewModel.refreshGlances(forceWeather = true)
+        viewModel.refreshGlances(forceWeather = granted)
+        if (granted) viewModel.showStatusToast("Local weather location active ✓")
     }
 
     // SAF JSON Backup Export / Import
@@ -237,6 +246,7 @@ private fun SpineLauncherRoot(
             !state.prefs.hasCompletedOnboarding -> viewModel.completeOnboarding()
             state.mindfulPauseRequest != null -> viewModel.dismissMindfulPause()
             state.isAlertDigestOpen -> viewModel.setAlertDigestOpen(false)
+            state.renamingDeckId != null -> viewModel.setRenamingDeck(null)
             state.renamingAppId != null -> viewModel.setRenamingApp(null)
             state.isEditingQuickNote -> viewModel.setEditingQuickNote(false)
             state.isAddingFocusTask -> viewModel.setAddingFocusTask(false)
@@ -265,7 +275,8 @@ private fun SpineLauncherRoot(
         state.mindfulPauseRequest != null ||
         state.isEditingQuickNote ||
         state.isAddingFocusTask ||
-        state.renamingAppId != null
+        state.renamingAppId != null ||
+        state.renamingDeckId != null
     val blurRadius by animateDpAsState(
         targetValue = if (hasModalOverlay) 16.dp else 0.dp,
         animationSpec = tween(160),
@@ -286,7 +297,7 @@ private fun SpineLauncherRoot(
                 )
             }
 
-            // Home Canvas (Orbit Dial Spatial Hub or Classic Spine Rail)
+            // Home Canvas (Thumb Arc, Orbit Dial Spatial Hub, or Classic Spine Rail)
             AnimatedVisibility(
                 visible = !state.isDrawerOpen,
                 enter = fadeIn(tween(240)),
@@ -297,11 +308,13 @@ private fun SpineLauncherRoot(
                         ThumbArcHomeScreen(
                             state = state,
                             iconCache = viewModel.iconCache,
+                            widgetHostManager = viewModel.widgetHostManager,
                             onLaunchApp = { app -> viewModel.launchApp(app) },
                             onLaunchShortcut = viewModel::launchShortcut,
                             onOpenCalendarEvent = viewModel::openCalendarEvent,
                             onRefreshWeatherOrSettings = viewModel::refreshWeatherOrOpenSettings,
                             onOpenAlertDigest = { viewModel.setAlertDigestOpen(true) },
+                            onOpenQuickNoteEditor = { viewModel.setEditingQuickNote(true) },
                             onMediaPlayPause = viewModel::toggleMediaPlayPause,
                             onMediaSkipNext = viewModel::skipMediaNext,
                             onMediaSkipPrev = viewModel::skipMediaPrevious,
@@ -400,7 +413,7 @@ private fun SpineLauncherRoot(
                 }
             }
 
-            // Morphed A-Z Drawer & Universal Search
+            // Morphed T9 Quick-Dial / A-Z Drawer & Universal Search
             AnimatedVisibility(
                 visible = state.isDrawerOpen,
                 enter = fadeIn(tween(220)) + slideInVertically(tween(260)) { it / 8 },
@@ -415,7 +428,11 @@ private fun SpineLauncherRoot(
                     onMessageContact = viewModel::messageContact,
                     onLaunchWebSearch = viewModel::launchWebSearch,
                     onOpenAppInfo = viewModel::openAppInfo,
+                    onUninstallApp = viewModel::uninstallApp,
+                    onRenameApp = { appId -> viewModel.setRenamingApp(appId) },
+                    onToggleAppInActiveDeck = viewModel::toggleAppInActiveDeck,
                     onHideApp = viewModel::toggleHiddenApp,
+                    onT9DigitsChange = viewModel::updateT9Digits,
                     onQueryChange = viewModel::updateSearchQuery,
                     onSelectLetter = viewModel::selectScrubberLetter,
                     onClose = { viewModel.setDrawerOpen(false) }
@@ -532,12 +549,14 @@ private fun SpineLauncherRoot(
                     onSetGlassStrength = viewModel::setGlassStrength,
                     onSetWallpaperVignette = viewModel::setWallpaperVignette,
                     onSetSmartAutoDecks = viewModel::setSmartAutoDecks,
+                    onSetSmartAutoDecksUseBluetooth = viewModel::setSmartAutoDecksUseBluetooth,
                     onSetDoubleTapToSleep = viewModel::setDoubleTapToSleep,
                     onSetSwipeDownForShade = viewModel::setSwipeDownForShade,
                     onSetSwipeRightForGoogleFeed = viewModel::setSwipeRightForGoogleFeed,
                     onSetWeatherCity = viewModel::setWeatherCity,
                     onSetTempUnit = viewModel::setTempUnit,
                     onEditDeck = viewModel::setEditingDeck,
+                    onRenameDeck = viewModel::setRenamingDeck,
                     onToggleAppInDeck = viewModel::toggleAppInDeck,
                     onMoveAppInDeck = viewModel::moveAppInDeck,
                     onEditSubTray = viewModel::setEditingSubTray,
@@ -601,15 +620,16 @@ private fun SpineLauncherRoot(
                 com.spinelauncher.ui.components.WelcomeOnboardingOverlay(
                     prefs = state.prefs,
                     notificationServiceConnected = state.notificationServiceConnected,
-                    onSetRailSide = viewModel::setRailSide,
-                    onApplyMoodPreset = viewModel::applyMoodPreset,
+                    isDefaultHome = state.isDefaultHome,
+                    onSetHomeLayout = viewModel::setHomeLayout,
+                    onSetThemeMode = viewModel::setThemeMode,
                     onOpenNotificationAccess = viewModel::openNotificationAccessSettings,
                     onOpenDefaultLauncher = viewModel::openDefaultLauncherSettings,
                     onFinish = viewModel::completeOnboarding
                 )
             }
 
-            // Inline App Nickname Editor Overlay (above Settings!)
+            // Inline App Nickname Editor Overlay (above Drawer & Settings!)
             val renamingApp = state.renamingAppId?.let { id -> state.allApps.firstOrNull { it.id == id } }
             AnimatedVisibility(
                 visible = renamingApp != null,
@@ -623,6 +643,24 @@ private fun SpineLauncherRoot(
                         initialValue = state.prefs.appNicknames[renamingApp.id] ?: renamingApp.label,
                         onSave = { newName -> viewModel.saveAppNickname(renamingApp.id, newName) },
                         onDismiss = { viewModel.setRenamingApp(null) }
+                    )
+                }
+            }
+
+            // Inline Deck Rename Editor Overlay (above Settings!)
+            val renamingDeck = state.renamingDeckId?.let { id -> state.decks.firstOrNull { it.id == id } }
+            AnimatedVisibility(
+                visible = renamingDeck != null,
+                enter = fadeIn(tween(160)),
+                exit = fadeOut(tween(130))
+            ) {
+                if (renamingDeck != null) {
+                    InlineTextPromptOverlay(
+                        title = "Rename ${renamingDeck.name} Deck",
+                        placeholder = "Leave blank to restore default name",
+                        initialValue = renamingDeck.name,
+                        onSave = { newName -> viewModel.saveCustomDeckName(renamingDeck.id, newName) },
+                        onDismiss = { viewModel.setRenamingDeck(null) }
                     )
                 }
             }

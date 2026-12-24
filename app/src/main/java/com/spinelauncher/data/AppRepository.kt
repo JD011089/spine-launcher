@@ -6,6 +6,7 @@ import android.content.pm.LauncherApps
 import android.net.Uri
 import android.os.Process
 import android.os.UserHandle
+import android.os.UserManager
 import android.provider.Settings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -16,14 +17,15 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Discovers all launchable apps via LauncherApps and stays reactively updated when apps
- * are installed, updated, or removed.
+ * Discovers all launchable apps via LauncherApps across personal, Work Profile, and
+ * Dual Messenger user profiles, staying reactively updated on installs/removals.
  */
 class AppRepository(
     private val context: Context,
     private val scope: CoroutineScope
 ) {
     private val launcherApps = context.getSystemService(Context.LAUNCHER_APPS_SERVICE) as LauncherApps
+    private val userManager = context.getSystemService(Context.USER_SERVICE) as? UserManager
     private val ownPackage = context.packageName
 
     private val _apps = MutableStateFlow<List<AppEntry>>(emptyList())
@@ -45,22 +47,40 @@ class AppRepository(
     fun refresh() {
         scope.launch {
             val loaded = withContext(Dispatchers.IO) {
-                val user = Process.myUserHandle()
-                val activities = runCatching { launcherApps.getActivityList(null, user) }
-                    .getOrDefault(emptyList())
+                val primaryUser = Process.myUserHandle()
+                val profiles = runCatching { userManager?.userProfiles }
+                    .getOrNull()
+                    ?.takeIf { it.isNotEmpty() }
+                    ?: listOf(primaryUser)
 
-                activities
-                    .filter { it.applicationInfo.packageName != ownPackage }
-                    .map { info ->
-                        AppEntry(
-                            packageName = info.applicationInfo.packageName,
-                            activityName = info.componentName.className,
-                            label = info.label?.toString()?.trim().orEmpty()
-                                .ifEmpty { info.applicationInfo.packageName },
-                            userHandle = info.user
-                        )
-                    }
-                    .sortedBy { it.label.lowercase() }
+                val allEntries = mutableListOf<AppEntry>()
+                for (profile in profiles) {
+                    val isWork = profile != primaryUser
+                    val activities = runCatching { launcherApps.getActivityList(null, profile) }
+                        .getOrDefault(emptyList())
+                    activities
+                        .filter { it.applicationInfo.packageName != ownPackage }
+                        .forEach { info ->
+                            val baseLabel = info.label?.toString()?.trim().orEmpty()
+                                .ifEmpty { info.applicationInfo.packageName }
+                            val displayLabel = if (isWork && !baseLabel.endsWith("(Work)")) {
+                                "$baseLabel (Work)"
+                            } else {
+                                baseLabel
+                            }
+                            allEntries.add(
+                                AppEntry(
+                                    packageName = info.applicationInfo.packageName,
+                                    activityName = info.componentName.className,
+                                    label = displayLabel,
+                                    userHandle = info.user,
+                                    originalLabel = displayLabel,
+                                    isWorkProfile = isWork
+                                )
+                            )
+                        }
+                }
+                allEntries.sortedBy { it.label.lowercase() }
             }
             _apps.value = loaded
         }
@@ -88,6 +108,15 @@ class AppRepository(
         runCatching {
             val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
                 data = Uri.parse("package:$packageName")
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+        }
+    }
+
+    fun uninstallApp(packageName: String) {
+        runCatching {
+            val intent = Intent(Intent.ACTION_DELETE, Uri.parse("package:$packageName")).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             context.startActivity(intent)

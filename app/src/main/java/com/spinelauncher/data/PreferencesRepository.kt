@@ -29,6 +29,7 @@ class PreferencesRepository(private val context: Context) {
         val DECK_DAILY = stringPreferencesKey("deck_daily")
         val DECK_WORK = stringPreferencesKey("deck_work")
         val DECK_CHILL = stringPreferencesKey("deck_chill")
+        val DECK_NAMES = stringPreferencesKey("deck_names")
         val SUB_TRAYS = stringPreferencesKey("sub_trays")
         val PINNED_ANCHORS = stringPreferencesKey("pinned_anchors")
         val APP_NICKNAMES = stringPreferencesKey("app_nicknames")
@@ -56,6 +57,7 @@ class PreferencesRepository(private val context: Context) {
         val FOCUS_TASKS = stringPreferencesKey("focus_tasks")
 
         val SMART_AUTO_DECKS = booleanPreferencesKey("smart_auto_decks")
+        val SMART_AUTO_DECKS_BT = booleanPreferencesKey("smart_auto_decks_bt")
         val DOUBLE_TAP_SLEEP = booleanPreferencesKey("double_tap_sleep")
         val SWIPE_DOWN_SHADE = booleanPreferencesKey("swipe_down_shade")
         val SWIPE_RIGHT_GOOGLE_FEED = booleanPreferencesKey("swipe_right_google_feed")
@@ -120,6 +122,7 @@ class PreferencesRepository(private val context: Context) {
             hasCompletedOnboarding = p[Keys.HAS_COMPLETED_ONBOARDING] ?: false,
             activeDeckIndex = (p[Keys.ACTIVE_DECK] ?: 0).coerceIn(0, 2),
             customDecks = decks,
+            customDeckNames = decodeStringMap(p[Keys.DECK_NAMES].orEmpty()),
             customSubTrays = decodeMapOfLists(p[Keys.SUB_TRAYS].orEmpty()),
             pinnedAnchorIds = decodeList(p[Keys.PINNED_ANCHORS].orEmpty()).take(2),
             appNicknames = decodeStringMap(p[Keys.APP_NICKNAMES].orEmpty()),
@@ -144,6 +147,7 @@ class PreferencesRepository(private val context: Context) {
             quickNote = p[Keys.QUICK_NOTE].orEmpty(),
             focusTasks = decodeTasks(p[Keys.FOCUS_TASKS].orEmpty()),
             smartAutoDecks = p[Keys.SMART_AUTO_DECKS] ?: false,
+            smartAutoDecksUseBluetooth = p[Keys.SMART_AUTO_DECKS_BT] ?: false,
             doubleTapToSleep = p[Keys.DOUBLE_TAP_SLEEP] ?: true,
             swipeDownForShade = p[Keys.SWIPE_DOWN_SHADE] ?: true,
             swipeRightForGoogleFeed = p[Keys.SWIPE_RIGHT_GOOGLE_FEED] ?: true,
@@ -268,6 +272,19 @@ class PreferencesRepository(private val context: Context) {
         context.spineDataStore.edit { it[Keys.SMART_AUTO_DECKS] = enabled }
     }
 
+    suspend fun setSmartAutoDecksUseBluetooth(enabled: Boolean) {
+        context.spineDataStore.edit { it[Keys.SMART_AUTO_DECKS_BT] = enabled }
+    }
+
+    suspend fun setCustomDeckName(deckId: String, name: String) {
+        context.spineDataStore.edit { p ->
+            val map = decodeStringMap(p[Keys.DECK_NAMES].orEmpty()).toMutableMap()
+            val cleaned = name.trim().take(16)
+            if (cleaned.isEmpty()) map.remove(deckId) else map[deckId] = cleaned
+            p[Keys.DECK_NAMES] = encodeStringMap(map)
+        }
+    }
+
     suspend fun setDoubleTapToSleep(enabled: Boolean) {
         context.spineDataStore.edit { it[Keys.DOUBLE_TAP_SLEEP] = enabled }
     }
@@ -351,6 +368,7 @@ class PreferencesRepository(private val context: Context) {
             p[Keys.DECK_DAILY] = encodeList(restored.customDecks["daily"].orEmpty().take(7))
             p[Keys.DECK_WORK] = encodeList(restored.customDecks["work"].orEmpty().take(7))
             p[Keys.DECK_CHILL] = encodeList(restored.customDecks["chill"].orEmpty().take(7))
+            p[Keys.DECK_NAMES] = encodeStringMap(restored.customDeckNames)
             p[Keys.SUB_TRAYS] = encodeMapOfLists(restored.customSubTrays)
             p[Keys.PINNED_ANCHORS] = encodeList(restored.pinnedAnchorIds.take(2))
             p[Keys.APP_NICKNAMES] = encodeStringMap(restored.appNicknames)
@@ -373,6 +391,7 @@ class PreferencesRepository(private val context: Context) {
             p[Keys.QUICK_NOTE] = restored.quickNote.take(180)
             p[Keys.FOCUS_TASKS] = encodeTasks(restored.focusTasks.take(6))
             p[Keys.SMART_AUTO_DECKS] = restored.smartAutoDecks
+            p[Keys.SMART_AUTO_DECKS_BT] = restored.smartAutoDecksUseBluetooth
             p[Keys.DOUBLE_TAP_SLEEP] = restored.doubleTapToSleep
             p[Keys.SWIPE_DOWN_SHADE] = restored.swipeDownForShade
             p[Keys.SWIPE_RIGHT_GOOGLE_FEED] = restored.swipeRightForGoogleFeed

@@ -38,9 +38,13 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Backspace
 import androidx.compose.material.icons.automirrored.outlined.Message
+import androidx.compose.material.icons.outlined.AddCircleOutline
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Call
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.outlined.Language
@@ -104,25 +108,32 @@ fun SpineDrawerScreen(
     onMessageContact: (String) -> Unit,
     onLaunchWebSearch: (String) -> Unit,
     onOpenAppInfo: (String) -> Unit,
+    onUninstallApp: (String) -> Unit,
+    onRenameApp: (String) -> Unit,
+    onToggleAppInActiveDeck: (String) -> Unit,
     onHideApp: (String) -> Unit,
+    onT9DigitsChange: (String) -> Unit,
     onQueryChange: (String) -> Unit,
     onSelectLetter: (Char) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalSpinePalette.current
-    val haptic = LocalHapticFeedback.current
     val prefs = state.prefs
-    val railSide = prefs.railSide
 
     var activeMode by remember(prefs.drawerMode) { mutableStateOf(prefs.drawerMode) }
     var t9Digits by remember { mutableStateOf("") }
     var requestQwertyFocus by remember { mutableStateOf(false) }
 
+    LaunchedEffect(t9Digits) {
+        onT9DigitsChange(t9Digits)
+    }
+
     // Reset transient T9 digits when drawer closes
     LaunchedEffect(state.isDrawerOpen) {
         if (!state.isDrawerOpen) {
             t9Digits = ""
+            onT9DigitsChange("")
             requestQwertyFocus = false
             activeMode = prefs.drawerMode
         }
@@ -153,7 +164,12 @@ fun SpineDrawerScreen(
                             activeMode = DrawerMode.AZ_LIST
                         },
                         onLaunchApp = onLaunchApp,
+                        onDialContact = onDialContact,
+                        onMessageContact = onMessageContact,
                         onOpenAppInfo = onOpenAppInfo,
+                        onUninstallApp = onUninstallApp,
+                        onRenameApp = onRenameApp,
+                        onToggleAppInActiveDeck = onToggleAppInActiveDeck,
                         onHideApp = onHideApp,
                         onClose = onClose
                     )
@@ -176,6 +192,9 @@ fun SpineDrawerScreen(
                         onMessageContact = onMessageContact,
                         onLaunchWebSearch = onLaunchWebSearch,
                         onOpenAppInfo = onOpenAppInfo,
+                        onUninstallApp = onUninstallApp,
+                        onRenameApp = onRenameApp,
+                        onToggleAppInActiveDeck = onToggleAppInActiveDeck,
                         onHideApp = onHideApp,
                         onQueryChange = onQueryChange,
                         onSelectLetter = onSelectLetter,
@@ -196,7 +215,12 @@ private fun T9QuickDialDrawerContent(
     onDigitsChange: (String) -> Unit,
     onSwitchToAZ: (autoFocusSearch: Boolean) -> Unit,
     onLaunchApp: (AppEntry) -> Unit,
+    onDialContact: (String) -> Unit,
+    onMessageContact: (String) -> Unit,
     onOpenAppInfo: (String) -> Unit,
+    onUninstallApp: (String) -> Unit,
+    onRenameApp: (String) -> Unit,
+    onToggleAppInActiveDeck: (String) -> Unit,
     onHideApp: (String) -> Unit,
     onClose: () -> Unit
 ) {
@@ -206,13 +230,17 @@ private fun T9QuickDialDrawerContent(
     val railSide = prefs.railSide
     var actionMenuAppId by remember { mutableStateOf<String?>(null) }
 
+    val activeDeckAppIds = remember(state.decks, state.activeDeckIndex) {
+        state.decks.getOrNull(state.activeDeckIndex)?.appIds?.toSet().orEmpty()
+    }
+
     val matches = remember(state.allApps, t9Digits, prefs.launchCounts, prefs.hiddenAppIds) {
         SearchEngine.filterAppsByT9(
             apps = state.allApps,
             digits = t9Digits,
             launchCounts = prefs.launchCounts,
             hiddenAppIds = prefs.hiddenAppIds
-        ).take(5)
+        ).take(if (state.t9ContactResults.isNotEmpty()) 4 else 5)
     }
 
     // Inverted bottom-up stack so the #1 best match sits right above the user's thumb!
@@ -238,7 +266,7 @@ private fun T9QuickDialDrawerContent(
                     fontWeight = FontWeight.Medium
                 )
                 Text(
-                    text = if (t9Digits.isEmpty()) "Intentional launch · 2 thumb taps" else "Top match sits right above your thumb",
+                    text = if (t9Digits.isEmpty()) "Intentional launch · Apps & Contacts" else "Long-press any app to pin, rename, or uninstall",
                     color = palette.inkFaint,
                     fontSize = 11.sp
                 )
@@ -282,7 +310,74 @@ private fun T9QuickDialDrawerContent(
                 .padding(vertical = 12.dp),
             verticalArrangement = Arrangement.Bottom
         ) {
-            if (bottomUpMatches.isEmpty()) {
+            // T9 Contact Matches (when Contacts permission is granted and dialing 2+ digits)
+            if (t9Digits.length >= 2 && state.t9ContactResults.isNotEmpty()) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.padding(bottom = 8.dp)
+                ) {
+                    state.t9ContactResults.forEach { contact ->
+                        val cShape = RoundedCornerShape(16.dp)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(cShape)
+                                .background(palette.glassSurface)
+                                .border(0.75.dp, palette.glassBorder, cShape)
+                                .padding(horizontal = 12.dp, vertical = 7.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Person,
+                                contentDescription = null,
+                                tint = palette.ink,
+                                modifier = Modifier.size(17.dp)
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = contact.name,
+                                    color = palette.ink,
+                                    fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = contact.phoneNumber,
+                                    color = palette.inkMuted,
+                                    fontSize = 10.5.sp,
+                                    maxLines = 1
+                                )
+                            }
+                            IconButton(
+                                onClick = { onMessageContact(contact.phoneNumber) },
+                                modifier = Modifier.size(32.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Outlined.Message,
+                                    contentDescription = "Message",
+                                    tint = palette.ink,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                            IconButton(
+                                onClick = { onDialContact(contact.phoneNumber) },
+                                modifier = Modifier.size(32.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Call,
+                                    contentDescription = "Call",
+                                    tint = palette.ink,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (bottomUpMatches.isEmpty() && state.t9ContactResults.isEmpty()) {
                 val emptyShape = RoundedCornerShape(18.dp)
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -291,7 +386,7 @@ private fun T9QuickDialDrawerContent(
                         .clip(emptyShape)
                         .background(palette.glassSurface)
                         .border(0.75.dp, palette.glassBorder, emptyShape)
-                        .padding(horizontal = 16.dp, vertical = 18.dp)
+                        .padding(horizontal = 16.dp, vertical = 16.dp)
                 ) {
                     Text(
                         text = "No apps matching \"$t9Digits\"",
@@ -299,19 +394,31 @@ private fun T9QuickDialDrawerContent(
                         fontSize = 13.5.sp,
                         fontWeight = FontWeight.Medium
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "Tap CLR or switch to QWERTY for Math, Units & Web",
-                        color = palette.inkMuted,
-                        fontSize = 11.5.sp,
-                        textAlign = TextAlign.Center
-                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(palette.scrubberActiveBg)
+                            .clickable {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onSwitchToAZ(true)
+                            }
+                            .padding(horizontal = 14.dp, vertical = 7.dp)
+                    ) {
+                        Text(
+                            text = "Switch to QWERTY Search →",
+                            color = palette.scrubberActiveInk,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
                 }
-            } else {
+            } else if (bottomUpMatches.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     bottomUpMatches.forEachIndexed { idx, app ->
                         val isTopMatch = idx == bottomUpMatches.lastIndex && t9Digits.isNotEmpty()
                         val showActions = actionMenuAppId == app.id
+                        val isInActiveDeck = app.id in activeDeckAppIds
                         val rowShape = RoundedCornerShape(18.dp)
                         val rowBg = if (isTopMatch) palette.scrubberActiveBg else palette.glassSurface
                         val rowInk = if (isTopMatch) palette.scrubberActiveInk else palette.ink
@@ -368,13 +475,13 @@ private fun T9QuickDialDrawerContent(
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
-                                if (isTopMatch) {
+                                if (isTopMatch && !showActions) {
                                     Text(
                                         text = "Top match · Tap to launch",
                                         color = rowSub,
                                         fontSize = 11.sp
                                     )
-                                } else if (t9Digits.isEmpty() && idx == bottomUpMatches.lastIndex) {
+                                } else if (t9Digits.isEmpty() && idx == bottomUpMatches.lastIndex && !showActions) {
                                     Text(
                                         text = "Most frequent",
                                         color = rowSub,
@@ -387,20 +494,52 @@ private fun T9QuickDialDrawerContent(
                                 IconButton(
                                     onClick = {
                                         actionMenuAppId = null
+                                        onToggleAppInActiveDeck(app.id)
+                                    },
+                                    modifier = Modifier.size(32.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = if (isInActiveDeck) Icons.Outlined.CheckCircle else Icons.Outlined.AddCircleOutline,
+                                        contentDescription = if (isInActiveDeck) "Remove from Deck" else "Add to Deck",
+                                        tint = rowInk,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                                IconButton(
+                                    onClick = {
+                                        actionMenuAppId = null
+                                        onRenameApp(app.id)
+                                    },
+                                    modifier = Modifier.size(32.dp)
+                                ) {
+                                    Icon(Icons.Outlined.Edit, "Rename", tint = rowInk, modifier = Modifier.size(17.dp))
+                                }
+                                IconButton(
+                                    onClick = {
+                                        actionMenuAppId = null
                                         onOpenAppInfo(app.packageName)
                                     },
-                                    modifier = Modifier.size(34.dp)
+                                    modifier = Modifier.size(32.dp)
                                 ) {
-                                    Icon(Icons.Outlined.Info, "App Info", tint = rowInk, modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Outlined.Info, "App Info", tint = rowInk, modifier = Modifier.size(17.dp))
                                 }
                                 IconButton(
                                     onClick = {
                                         actionMenuAppId = null
                                         onHideApp(app.id)
                                     },
-                                    modifier = Modifier.size(34.dp)
+                                    modifier = Modifier.size(32.dp)
                                 ) {
-                                    Icon(Icons.Outlined.VisibilityOff, "Hide App", tint = rowInk, modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Outlined.VisibilityOff, "Hide App", tint = rowInk, modifier = Modifier.size(17.dp))
+                                }
+                                IconButton(
+                                    onClick = {
+                                        actionMenuAppId = null
+                                        onUninstallApp(app.packageName)
+                                    },
+                                    modifier = Modifier.size(32.dp)
+                                ) {
+                                    Icon(Icons.Outlined.DeleteOutline, "Uninstall", tint = rowInk, modifier = Modifier.size(17.dp))
                                 }
                             } else if (isTopMatch) {
                                 Text(
@@ -462,7 +601,7 @@ private fun T9QuickDialDrawerContent(
 
         // 3×4 Translucent Frosted Glass T9 Thumb Keypad
         val keypadRows = listOf(
-            listOf("1" to "★ FAV", "2" to "ABC", "3" to "DEF"),
+            listOf("1" to "1 · #", "2" to "ABC", "3" to "DEF"),
             listOf("4" to "GHI", "5" to "JKL", "6" to "MNO"),
             listOf("7" to "PQRS", "8" to "TUV", "9" to "WXYZ"),
             listOf("CLR" to "", "0" to "SPACE", "BACK" to "")
@@ -489,12 +628,7 @@ private fun T9QuickDialDrawerContent(
                                         when (primary) {
                                             "CLR" -> onDigitsChange("")
                                             "BACK" -> if (t9Digits.isNotEmpty()) onDigitsChange(t9Digits.dropLast(1))
-                                            "1" -> {
-                                                // Tapping 1 ★ shows Favorites (clears filter) unless typing a digit-app
-                                                if (t9Digits.isNotEmpty()) onDigitsChange("")
-                                                else onDigitsChange("1")
-                                            }
-                                            else -> if (t9Digits.length < 8) onDigitsChange(t9Digits + primary)
+                                            else -> if (t9Digits.length < 10) onDigitsChange(t9Digits + primary)
                                         }
                                     },
                                     onLongClick = {
@@ -567,6 +701,9 @@ private fun AZBrowseDrawerContent(
     onMessageContact: (String) -> Unit,
     onLaunchWebSearch: (String) -> Unit,
     onOpenAppInfo: (String) -> Unit,
+    onUninstallApp: (String) -> Unit,
+    onRenameApp: (String) -> Unit,
+    onToggleAppInActiveDeck: (String) -> Unit,
     onHideApp: (String) -> Unit,
     onQueryChange: (String) -> Unit,
     onSelectLetter: (Char) -> Unit,
@@ -579,6 +716,9 @@ private fun AZBrowseDrawerContent(
     val prefs = state.prefs
     val railSide = prefs.railSide
     val searchFocusRequester = remember { FocusRequester() }
+    val activeDeckAppIds = remember(state.decks, state.activeDeckIndex) {
+        state.decks.getOrNull(state.activeDeckIndex)?.appIds?.toSet().orEmpty()
+    }
 
     var actionMenuAppId by remember { mutableStateOf<String?>(null) }
 
@@ -963,16 +1103,17 @@ private fun AZBrowseDrawerContent(
                                     modifier = Modifier.weight(1f)
                                 )
                                 if (showActions) {
+                                    val isInActiveDeck = item.app.id in activeDeckAppIds
                                     IconButton(
                                         onClick = {
                                             actionMenuAppId = null
-                                            onOpenAppInfo(item.app.packageName)
+                                            onToggleAppInActiveDeck(item.app.id)
                                         },
-                                        modifier = Modifier.size(34.dp)
+                                        modifier = Modifier.size(32.dp)
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Outlined.Info,
-                                            contentDescription = "App Info",
+                                            imageVector = if (isInActiveDeck) Icons.Outlined.CheckCircle else Icons.Outlined.AddCircleOutline,
+                                            contentDescription = if (isInActiveDeck) "Remove from Deck" else "Add to Deck",
                                             tint = palette.ink,
                                             modifier = Modifier.size(18.dp)
                                         )
@@ -980,15 +1121,57 @@ private fun AZBrowseDrawerContent(
                                     IconButton(
                                         onClick = {
                                             actionMenuAppId = null
+                                            onRenameApp(item.app.id)
+                                        },
+                                        modifier = Modifier.size(32.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Edit,
+                                            contentDescription = "Rename",
+                                            tint = palette.ink,
+                                            modifier = Modifier.size(17.dp)
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            actionMenuAppId = null
+                                            onOpenAppInfo(item.app.packageName)
+                                        },
+                                        modifier = Modifier.size(32.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Info,
+                                            contentDescription = "App Info",
+                                            tint = palette.ink,
+                                            modifier = Modifier.size(17.dp)
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            actionMenuAppId = null
                                             onHideApp(item.app.id)
                                         },
-                                        modifier = Modifier.size(34.dp)
+                                        modifier = Modifier.size(32.dp)
                                     ) {
                                         Icon(
                                             imageVector = Icons.Outlined.VisibilityOff,
                                             contentDescription = "Hide App",
                                             tint = palette.ink,
-                                            modifier = Modifier.size(18.dp)
+                                            modifier = Modifier.size(17.dp)
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            actionMenuAppId = null
+                                            onUninstallApp(item.app.packageName)
+                                        },
+                                        modifier = Modifier.size(32.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.DeleteOutline,
+                                            contentDescription = "Uninstall",
+                                            tint = palette.ink,
+                                            modifier = Modifier.size(17.dp)
                                         )
                                     }
                                 }

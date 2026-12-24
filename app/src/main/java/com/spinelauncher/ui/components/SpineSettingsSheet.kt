@@ -34,6 +34,7 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.HourglassBottom
 import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.HorizontalDivider
@@ -116,12 +117,14 @@ fun SpineSettingsSheet(
     onSetGlassStrength: (Float) -> Unit,
     onSetWallpaperVignette: (Boolean) -> Unit,
     onSetSmartAutoDecks: (Boolean) -> Unit,
+    onSetSmartAutoDecksUseBluetooth: (Boolean) -> Unit,
     onSetDoubleTapToSleep: (Boolean) -> Unit,
     onSetSwipeDownForShade: (Boolean) -> Unit,
     onSetSwipeRightForGoogleFeed: (Boolean) -> Unit,
     onSetWeatherCity: (String) -> Unit,
     onSetTempUnit: (TempUnit) -> Unit,
     onEditDeck: (Int?) -> Unit,
+    onRenameDeck: (String) -> Unit,
     onToggleAppInDeck: (Int, String) -> Unit,
     onMoveAppInDeck: (Int, String, Int) -> Unit,
     onEditSubTray: (String?) -> Unit,
@@ -154,6 +157,11 @@ fun SpineSettingsSheet(
     var cityInput by remember(prefs.weatherCity) { mutableStateOf(prefs.weatherCity) }
     var activeSliderKey by remember { mutableStateOf<String?>(null) }
     var selectedTab by remember { mutableStateOf(SettingsTab.HOME) }
+    var pickerQuery by remember { mutableStateOf("") }
+
+    LaunchedEffect(editingIdx, editingSubTrayId, state.managingAnchors, state.managingMindfulApps, state.managingHiddenApps) {
+        pickerQuery = ""
+    }
 
     val isPreviewing = activeSliderKey != null
     LaunchedEffect(isPreviewing) {
@@ -265,6 +273,10 @@ fun SpineSettingsSheet(
                             ?: DeckResolver.resolveSubTray(primary, state.allApps, emptyMap()).map { it.id }
                     } else emptyList()
                     val selectedSet = currentSubIds.toSet()
+                    val q = pickerQuery.trim().lowercase()
+                    val filteredApps = state.allApps.filter {
+                        it.id != editingSubTrayId && (q.isEmpty() || it.label.lowercase().contains(q) || it.originalLabel.lowercase().contains(q))
+                    }
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -272,7 +284,7 @@ fun SpineSettingsSheet(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = "Pick up to 3 apps shown when swiping inward on ${primary?.label ?: "this icon"}.",
+                            text = "Pick up to 3 sub-apps for ${primary?.label ?: "this icon"}.",
                             color = palette.inkMuted,
                             fontSize = 12.sp,
                             modifier = Modifier.weight(1f)
@@ -283,12 +295,14 @@ fun SpineSettingsSheet(
                             onClick = { onResetSubTray(editingSubTrayId) }
                         )
                     }
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
+                    PickerSearchField(query = pickerQuery, onQueryChange = { pickerQuery = it })
+                    Spacer(modifier = Modifier.height(10.dp))
                     LazyColumn(
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        items(state.allApps.filter { it.id != editingSubTrayId }, key = { "sub_${it.id}" }) { app ->
+                        items(filteredApps, key = { "sub_${it.id}" }) { app ->
                             val isSelected = app.id in selectedSet
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -329,33 +343,46 @@ fun SpineSettingsSheet(
                     }
                 }
 
-                // Deck Editor with Up/Down Reordering, Rename & Sub-Tray Editing
+                // Deck Editor with Up/Down Reordering, Search, Rename Deck, Rename App & Sub-Tray Editing
                 editingIdx != null -> {
                     val deck = state.decks.getOrNull(editingIdx)
                     val appsById = remember(state.allApps) { state.allApps.associateBy { it.id } }
                     val pinnedApps = deck?.appIds?.mapNotNull { appsById[it] }.orEmpty()
                     val selectedIds = deck?.appIds?.toSet().orEmpty()
+                    val q = pickerQuery.trim().lowercase()
+                    val addableApps = state.allApps.filter {
+                        it.id !in selectedIds && (q.isEmpty() || it.label.lowercase().contains(q) || it.originalLabel.lowercase().contains(q))
+                    }
 
                     val deckCap = if (prefs.homeLayout == HomeLayout.SPINE_RAIL) 7 else 6
-                    Text(
-                        text = when (prefs.homeLayout) {
-                            HomeLayout.THUMB_ARC ->
-                                "Pick up to $deckCap apps fanning across your ${deck?.name ?: "mode"} Thumb Arc. Reorder with ↑↓, edit Sub-Tray, or rename."
-                            HomeLayout.ORBIT_DIAL ->
-                                "Pick up to $deckCap apps orbiting your ${deck?.name ?: "mode"} hub. Reorder with ↑↓, edit Sub-Tray, or rename."
-                            HomeLayout.SPINE_RAIL ->
-                                "Reorder with ↑↓, customize Sub-Tray or rename pinned apps, or tap below to add up to $deckCap."
-                        },
-                        color = palette.inkMuted,
-                        fontSize = 12.sp
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "Up to $deckCap apps. Reorder with ↑↓, or search below to add.",
+                            color = palette.inkMuted,
+                            fontSize = 12.sp,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (deck != null) {
+                            Spacer(modifier = Modifier.width(8.dp))
+                            ActionPill(
+                                label = "Rename",
+                                onClick = { onRenameDeck(deck.id) }
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    PickerSearchField(query = pickerQuery, onQueryChange = { pickerQuery = it })
                     Spacer(modifier = Modifier.height(10.dp))
                     LazyColumn(
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        if (pinnedApps.isNotEmpty()) {
-                            item { SectionLabel("PINNED ORDER (TOP → BOTTOM)") }
+                        if (pinnedApps.isNotEmpty() && q.isEmpty()) {
+                            item { SectionLabel("PINNED ORDER (LEFT → RIGHT / TOP → BOTTOM)") }
                             itemsIndexed(pinnedApps, key = { _, app -> "pin_${app.id}" }) { idx, app ->
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
@@ -438,7 +465,7 @@ fun SpineSettingsSheet(
                             }
                         }
 
-                        items(state.allApps.filter { it.id !in selectedIds }, key = { "add_${it.id}" }) { app ->
+                        items(addableApps, key = { "add_${it.id}" }) { app ->
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier
@@ -484,13 +511,17 @@ fun SpineSettingsSheet(
 
                 // Pinned Anchor Slots Picker (0..2 apps locked at the bottom across ALL decks)
                 state.managingAnchors -> {
+                    val q = pickerQuery.trim().lowercase()
+                    val filtered = state.allApps.filter {
+                        q.isEmpty() || it.label.lowercase().contains(q) || it.originalLabel.lowercase().contains(q)
+                    }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = "Lock up to 2 apps at the bottom of your Spine rail across Daily, Work, and Chill.",
+                            text = "Lock up to 2 apps at the bottom of your Spine rail across decks.",
                             color = palette.inkMuted,
                             fontSize = 12.sp,
                             modifier = Modifier.weight(1f)
@@ -500,12 +531,14 @@ fun SpineSettingsSheet(
                             ActionPill(label = "Clear", onClick = onClearPinnedAnchors)
                         }
                     }
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
+                    PickerSearchField(query = pickerQuery, onQueryChange = { pickerQuery = it })
+                    Spacer(modifier = Modifier.height(10.dp))
                     LazyColumn(
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        items(state.allApps, key = { "anc_${it.id}" }) { app ->
+                        items(filtered, key = { "anc_${it.id}" }) { app ->
                             val isAnchored = app.id in prefs.pinnedAnchorIds
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -551,17 +584,23 @@ fun SpineSettingsSheet(
 
                 // Mindful Pause Apps Picker
                 state.managingMindfulApps -> {
+                    val q = pickerQuery.trim().lowercase()
+                    val filtered = state.allApps.filter {
+                        q.isEmpty() || it.label.lowercase().contains(q) || it.originalLabel.lowercase().contains(q)
+                    }
                     Text(
                         text = "Selected apps trigger a 3-second calm Breathe Pause + today's Screen-Time Pulse before opening.",
                         color = palette.inkMuted,
                         fontSize = 12.sp
                     )
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
+                    PickerSearchField(query = pickerQuery, onQueryChange = { pickerQuery = it })
+                    Spacer(modifier = Modifier.height(10.dp))
                     LazyColumn(
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        items(state.allApps, key = { "mnd_${it.id}" }) { app ->
+                        items(filtered, key = { "mnd_${it.id}" }) { app ->
                             val isMindful = app.id in prefs.mindfulAppIds
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -607,17 +646,23 @@ fun SpineSettingsSheet(
 
                 // Hidden Apps Picker
                 state.managingHiddenApps -> {
+                    val q = pickerQuery.trim().lowercase()
+                    val filtered = state.allApps.filter {
+                        q.isEmpty() || it.label.lowercase().contains(q) || it.originalLabel.lowercase().contains(q)
+                    }
                     Text(
                         text = "Hidden apps stay out of the drawer list. Tap any app to hide or unhide it.",
                         color = palette.inkMuted,
                         fontSize = 12.sp
                     )
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
+                    PickerSearchField(query = pickerQuery, onQueryChange = { pickerQuery = it })
+                    Spacer(modifier = Modifier.height(10.dp))
                     LazyColumn(
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        items(state.allApps, key = { "hid_${it.id}" }) { app ->
+                        items(filtered, key = { "hid_${it.id}" }) { app ->
                             val isHidden = app.id in prefs.hiddenAppIds
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -813,54 +858,56 @@ fun SpineSettingsSheet(
                                     }
                                 }
 
-                                // 5. 1-Tap Studio Mood Presets
-                                item {
-                                    Column(modifier = Modifier.alpha(chromeAlpha)) {
-                                        HorizontalDivider(thickness = 0.75.dp, color = palette.divider)
-                                        Spacer(modifier = Modifier.height(14.dp))
-                                        SectionLabel("1-TAP STUDIO PRESETS")
-                                        Spacer(modifier = Modifier.height(8.dp))
-                                        val presetRows = StudioMoodPreset.entries.chunked(2)
-                                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            presetRows.forEach { rowPresets ->
-                                                Row(
-                                                    modifier = Modifier.fillMaxWidth(),
-                                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                                ) {
-                                                    rowPresets.forEach { preset ->
-                                                        val isActive = prefs.themeMode == preset.themeMode &&
-                                                            prefs.iconShapeStyle == preset.iconShapeStyle &&
-                                                            prefs.iconColorStyle == preset.iconColorStyle
-                                                        val chipShape = RoundedCornerShape(16.dp)
-                                                        Column(
-                                                            modifier = Modifier
-                                                                .weight(1f)
-                                                                .clip(chipShape)
-                                                                .background(if (isActive) palette.scrubberActiveBg else palette.glassSurface)
-                                                                .border(
-                                                                    width = 1.dp,
-                                                                    color = if (isActive) palette.scrubberActiveBg else palette.glassBorder,
-                                                                    shape = chipShape
+                                // 5. 1-Tap Studio Mood Presets (Orbit Dial & Spine Rail)
+                                if (prefs.homeLayout != HomeLayout.THUMB_ARC) {
+                                    item {
+                                        Column(modifier = Modifier.alpha(chromeAlpha)) {
+                                            HorizontalDivider(thickness = 0.75.dp, color = palette.divider)
+                                            Spacer(modifier = Modifier.height(14.dp))
+                                            SectionLabel("1-TAP STUDIO PRESETS")
+                                            Spacer(modifier = Modifier.height(8.dp))
+                                            val presetRows = StudioMoodPreset.entries.chunked(2)
+                                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                presetRows.forEach { rowPresets ->
+                                                    Row(
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                                    ) {
+                                                        rowPresets.forEach { preset ->
+                                                            val isActive = prefs.themeMode == preset.themeMode &&
+                                                                prefs.iconShapeStyle == preset.iconShapeStyle &&
+                                                                prefs.iconColorStyle == preset.iconColorStyle
+                                                            val chipShape = RoundedCornerShape(16.dp)
+                                                            Column(
+                                                                modifier = Modifier
+                                                                    .weight(1f)
+                                                                    .clip(chipShape)
+                                                                    .background(if (isActive) palette.scrubberActiveBg else palette.glassSurface)
+                                                                    .border(
+                                                                        width = 1.dp,
+                                                                        color = if (isActive) palette.scrubberActiveBg else palette.glassBorder,
+                                                                        shape = chipShape
+                                                                    )
+                                                                    .clickable { onApplyMoodPreset(preset) }
+                                                                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                                                            ) {
+                                                                Text(
+                                                                    text = preset.title,
+                                                                    color = if (isActive) palette.scrubberActiveInk else palette.ink,
+                                                                    fontSize = 12.sp,
+                                                                    fontWeight = FontWeight.SemiBold,
+                                                                    maxLines = 1,
+                                                                    overflow = TextOverflow.Ellipsis
                                                                 )
-                                                                .clickable { onApplyMoodPreset(preset) }
-                                                                .padding(horizontal = 12.dp, vertical = 10.dp)
-                                                        ) {
-                                                            Text(
-                                                                text = preset.title,
-                                                                color = if (isActive) palette.scrubberActiveInk else palette.ink,
-                                                                fontSize = 12.sp,
-                                                                fontWeight = FontWeight.SemiBold,
-                                                                maxLines = 1,
-                                                                overflow = TextOverflow.Ellipsis
-                                                            )
-                                                            Spacer(modifier = Modifier.height(2.dp))
-                                                            Text(
-                                                                text = preset.subtitle,
-                                                                color = if (isActive) palette.scrubberActiveInk.copy(alpha = 0.78f) else palette.inkMuted,
-                                                                fontSize = 10.sp,
-                                                                maxLines = 1,
-                                                                overflow = TextOverflow.Ellipsis
-                                                            )
+                                                                Spacer(modifier = Modifier.height(2.dp))
+                                                                Text(
+                                                                    text = preset.subtitle,
+                                                                    color = if (isActive) palette.scrubberActiveInk.copy(alpha = 0.78f) else palette.inkMuted,
+                                                                    fontSize = 10.sp,
+                                                                    maxLines = 1,
+                                                                    overflow = TextOverflow.Ellipsis
+                                                                )
+                                                            }
                                                         }
                                                     }
                                                 }
@@ -871,10 +918,13 @@ fun SpineSettingsSheet(
                             }
 
                             SettingsTab.STYLE -> {
-                                // 1. Live Icon Shapes & Color Studio
+                                // 1. Live Icon Shapes & Color Studio (honestly adapts to Thumb Arc vs Orbit/Rail!)
                                 item {
                                     Column(modifier = Modifier.alpha(chromeAlpha)) {
-                                        SectionLabel("ICON SHAPE & COLOR")
+                                        SectionLabel(
+                                            if (prefs.homeLayout == HomeLayout.THUMB_ARC) "THUMB ARC ORB STYLE"
+                                            else "ICON SHAPE & COLOR"
+                                        )
                                         Spacer(modifier = Modifier.height(10.dp))
 
                                         val previewApps = state.activeDeckApps.take(5)
@@ -890,49 +940,99 @@ fun SpineSettingsSheet(
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
                                                 previewApps.forEachIndexed { idx, app ->
-                                                    MonochromeGlassIcon(
-                                                        app = app,
-                                                        iconCache = iconCache,
-                                                        size = 44.dp,
-                                                        cornerRadius = 13.dp,
-                                                        shapeStyle = prefs.iconShapeStyle,
-                                                        colorStyle = prefs.iconColorStyle,
-                                                        renderStyle = prefs.iconRenderStyle,
-                                                        iconPackPackage = prefs.iconPackPackage,
-                                                        useBespokeVectors = prefs.useBespokeVectors,
-                                                        hasUnreadDot = idx == 0,
-                                                        unreadCount = if (idx == 0) 3 else 0,
-                                                        badgeStyle = prefs.notificationBadgeStyle,
-                                                        railSide = prefs.railSide,
-                                                        onClick = {}
-                                                    )
+                                                    if (prefs.homeLayout == HomeLayout.THUMB_ARC) {
+                                                        ThumbArcOrbIcon(
+                                                            app = app,
+                                                            iconCache = iconCache,
+                                                            size = 44.dp,
+                                                            shapeStyle = prefs.iconShapeStyle,
+                                                            colorStyle = prefs.iconColorStyle,
+                                                            renderStyle = prefs.iconRenderStyle,
+                                                            iconPackPackage = prefs.iconPackPackage,
+                                                            useBespokeVectors = prefs.useBespokeVectors,
+                                                            unreadCount = if (idx == 0) 3 else 0,
+                                                            badgeStyle = prefs.notificationBadgeStyle,
+                                                            isFocused = false,
+                                                            isDimmed = false,
+                                                            onClick = {},
+                                                            onLongClick = {}
+                                                        )
+                                                    } else {
+                                                        MonochromeGlassIcon(
+                                                            app = app,
+                                                            iconCache = iconCache,
+                                                            size = 44.dp,
+                                                            cornerRadius = 13.dp,
+                                                            shapeStyle = prefs.iconShapeStyle,
+                                                            colorStyle = prefs.iconColorStyle,
+                                                            renderStyle = prefs.iconRenderStyle,
+                                                            iconPackPackage = prefs.iconPackPackage,
+                                                            useBespokeVectors = prefs.useBespokeVectors,
+                                                            hasUnreadDot = idx == 0,
+                                                            unreadCount = if (idx == 0) 3 else 0,
+                                                            badgeStyle = prefs.notificationBadgeStyle,
+                                                            railSide = prefs.railSide,
+                                                            onClick = {}
+                                                        )
+                                                    }
                                                 }
                                             }
                                             Spacer(modifier = Modifier.height(10.dp))
                                         }
 
-                                        SegmentedRow(
-                                            options = listOf(
-                                                IconShapeStyle.SCULPTED_LEAF to "Leaf",
-                                                IconShapeStyle.CHAMFERED to "Chamfer",
-                                                IconShapeStyle.SOFT_HEX to "Soft Hex",
-                                                IconShapeStyle.SQUIRCLE to "Squircle"
-                                            ),
-                                            selected = prefs.iconShapeStyle,
-                                            onSelect = onSetIconShapeStyle
-                                        )
-                                        Spacer(modifier = Modifier.height(8.dp))
-                                        SegmentedRow(
-                                            options = listOf(
-                                                IconColorStyle.STAINED_GLASS to "Stained",
-                                                IconColorStyle.JEWEL_RIM to "Jewel",
-                                                IconColorStyle.VIVID_DUOTONE to "Duotone",
-                                                IconColorStyle.MONOCHROME to "Mono",
-                                                IconColorStyle.ORIGINAL_COLOR to "Original"
-                                            ),
-                                            selected = prefs.iconColorStyle,
-                                            onSelect = onSetIconColorStyle
-                                        )
+                                        if (prefs.homeLayout == HomeLayout.THUMB_ARC) {
+                                            val isSquircle = prefs.iconShapeStyle == IconShapeStyle.SQUIRCLE
+                                            SegmentedRow(
+                                                options = listOf(
+                                                    false to "Circle Orbs",
+                                                    true to "Squircle Orbs"
+                                                ),
+                                                selected = isSquircle,
+                                                onSelect = { wantSquircle ->
+                                                    onSetIconShapeStyle(
+                                                        if (wantSquircle) IconShapeStyle.SQUIRCLE else IconShapeStyle.SCULPTED_LEAF
+                                                    )
+                                                }
+                                            )
+                                            Spacer(modifier = Modifier.height(8.dp))
+                                            val arcFinish = when (prefs.iconColorStyle) {
+                                                IconColorStyle.MONOCHROME -> IconColorStyle.MONOCHROME
+                                                IconColorStyle.ORIGINAL_COLOR -> IconColorStyle.ORIGINAL_COLOR
+                                                else -> IconColorStyle.STAINED_GLASS
+                                            }
+                                            SegmentedRow(
+                                                options = listOf(
+                                                    IconColorStyle.STAINED_GLASS to "Tinted Glass",
+                                                    IconColorStyle.MONOCHROME to "Monochrome",
+                                                    IconColorStyle.ORIGINAL_COLOR to "Original"
+                                                ),
+                                                selected = arcFinish,
+                                                onSelect = onSetIconColorStyle
+                                            )
+                                        } else {
+                                            SegmentedRow(
+                                                options = listOf(
+                                                    IconShapeStyle.SCULPTED_LEAF to "Leaf",
+                                                    IconShapeStyle.CHAMFERED to "Chamfer",
+                                                    IconShapeStyle.SOFT_HEX to "Soft Hex",
+                                                    IconShapeStyle.SQUIRCLE to "Squircle"
+                                                ),
+                                                selected = prefs.iconShapeStyle,
+                                                onSelect = onSetIconShapeStyle
+                                            )
+                                            Spacer(modifier = Modifier.height(8.dp))
+                                            SegmentedRow(
+                                                options = listOf(
+                                                    IconColorStyle.STAINED_GLASS to "Stained",
+                                                    IconColorStyle.JEWEL_RIM to "Jewel",
+                                                    IconColorStyle.VIVID_DUOTONE to "Duotone",
+                                                    IconColorStyle.MONOCHROME to "Mono",
+                                                    IconColorStyle.ORIGINAL_COLOR to "Original"
+                                                ),
+                                                selected = prefs.iconColorStyle,
+                                                onSelect = onSetIconColorStyle
+                                            )
+                                        }
                                         Spacer(modifier = Modifier.height(8.dp))
                                         ToggleRow(
                                             title = "Show App Names Under Icons",
@@ -993,8 +1093,8 @@ fun SpineSettingsSheet(
                                         SliderRow(
                                             sliderKey = "clock_size",
                                             activeSliderKey = activeSliderKey,
-                                            label = "Clock Size",
-                                            valueText = "${prefs.clockSizeSp.roundToInt()} sp",
+                                            label = "Clock Scale",
+                                            valueText = "${((prefs.clockSizeSp / 60f) * 100f).roundToInt()}%",
                                             value = prefs.clockSizeSp,
                                             range = 46f..80f,
                                             onValueChange = onSetClockSizeSp,
@@ -1015,13 +1115,15 @@ fun SpineSettingsSheet(
                                                     activeSliderKey = if (active) "rail_height" else if (activeSliderKey == "rail_height") null else activeSliderKey
                                                 }
                                             )
+                                        }
+                                        if (prefs.homeLayout == HomeLayout.SPINE_RAIL || (prefs.homeLayout == HomeLayout.THUMB_ARC && prefs.canvasWidgetId > 0)) {
                                             SliderRow(
                                                 sliderKey = "widget_height",
                                                 activeSliderKey = activeSliderKey,
                                                 label = "Android Widget Card Height",
                                                 valueText = "${prefs.canvasWidgetHeightDp.roundToInt()} dp",
                                                 value = prefs.canvasWidgetHeightDp,
-                                                range = 110f..260f,
+                                                range = 110f..220f,
                                                 onValueChange = onSetCanvasWidgetHeightDp,
                                                 onActiveChange = { active ->
                                                     activeSliderKey = if (active) "widget_height" else if (activeSliderKey == "widget_height") null else activeSliderKey
@@ -1085,7 +1187,7 @@ fun SpineSettingsSheet(
                                         SectionLabel("APP DRAWER STYLE")
                                         Spacer(modifier = Modifier.height(4.dp))
                                         Text(
-                                            text = "Tap the center hub or swipe up to open your drawer.",
+                                            text = "Tap the center dome/hub or swipe up to open your drawer.",
                                             color = palette.inkMuted,
                                             fontSize = 11.sp
                                         )
@@ -1106,10 +1208,13 @@ fun SpineSettingsSheet(
                                     Column(modifier = Modifier.alpha(chromeAlpha)) {
                                         HorizontalDivider(thickness = 0.75.dp, color = palette.divider)
                                         Spacer(modifier = Modifier.height(14.dp))
-                                        SectionLabel("QUICK ACTIONS BAR")
+                                        SectionLabel("QUICK ACTIONS")
                                         Spacer(modifier = Modifier.height(4.dp))
                                         Text(
-                                            text = "Tap to toggle shortcuts in the bottom scrollable pill bar.",
+                                            text = if (prefs.homeLayout == HomeLayout.THUMB_ARC)
+                                                "Thumb Arc displays up to 4 circular buttons flanking the dome (2 left, 2 right). Currently ${prefs.enabledQuickActions.size} enabled."
+                                            else
+                                                "Tap to toggle shortcuts in the bottom scrollable pill bar.",
                                             color = palette.inkMuted,
                                             fontSize = 11.sp
                                         )
@@ -1162,13 +1267,24 @@ fun SpineSettingsSheet(
                                         Spacer(modifier = Modifier.height(8.dp))
                                         ToggleRow(
                                             title = "Smart Auto-Decks",
-                                            subtitle = "Work weekdays 9–5, Chill at night or on Bluetooth audio",
+                                            subtitle = "Work weekdays 9–5, Chill late evening (respects manual switches)",
                                             checked = prefs.smartAutoDecks,
                                             onCheckedChange = onSetSmartAutoDecks
                                         )
+                                        if (prefs.smartAutoDecks) {
+                                            ToggleRow(
+                                                title = "Bluetooth Audio → Chill",
+                                                subtitle = "Also switch to Chill when headphones/speakers connect",
+                                                checked = prefs.smartAutoDecksUseBluetooth,
+                                                onCheckedChange = onSetSmartAutoDecksUseBluetooth
+                                            )
+                                        }
                                         ToggleRow(
-                                            title = "Swipe Right → Google Discover",
-                                            subtitle = "Pull from the left edge to open your Google Feed",
+                                            title = "Swipe Right → Google App",
+                                            subtitle = if (state.isGoogleAppInstalled)
+                                                "Pull from the left edge (or tap G) to open Google Discover"
+                                            else
+                                                "Google App not installed on this device",
                                             checked = prefs.swipeRightForGoogleFeed,
                                             onCheckedChange = onSetSwipeRightForGoogleFeed
                                         )
@@ -1272,32 +1388,48 @@ fun SpineSettingsSheet(
                                         )
                                         Spacer(modifier = Modifier.height(8.dp))
                                         ActionPill(
-                                            label = "Use Coarse Location for Local Weather",
+                                            label = if (state.locationGranted)
+                                                "Coarse Location for Local Weather: Active ✓"
+                                            else
+                                                "Use Coarse Location for Local Weather",
                                             onClick = onRequestLocationPermission,
                                             modifier = Modifier.fillMaxWidth()
                                         )
                                     }
                                 }
 
-                                // 6. Classic Spine Rail Info Card & Widget (when using Spine Rail)
-                                if (prefs.homeLayout == HomeLayout.SPINE_RAIL) {
+                                // 6. Optional Home Android Widget (Thumb Arc middle slot OR Spine Rail bottom card)
+                                if (prefs.homeLayout == HomeLayout.THUMB_ARC || prefs.homeLayout == HomeLayout.SPINE_RAIL) {
                                     item {
                                         Column(modifier = Modifier.alpha(chromeAlpha)) {
                                             HorizontalDivider(thickness = 0.75.dp, color = palette.divider)
                                             Spacer(modifier = Modifier.height(14.dp))
-                                            SectionLabel("SPINE RAIL BOTTOM CARD & WIDGET")
-                                            Spacer(modifier = Modifier.height(8.dp))
-                                            SegmentedRow(
-                                                options = listOf(
-                                                    CanvasMode.TIMELINE to "Timeline",
-                                                    CanvasMode.MEDIA to "Media",
-                                                    CanvasMode.FOCUS to "Focus",
-                                                    CanvasMode.WEATHER to "Weather",
-                                                    CanvasMode.WIDGET to "Widget"
-                                                ),
-                                                selected = prefs.canvasMode,
-                                                onSelect = onSetCanvasMode
+                                            SectionLabel(
+                                                if (prefs.homeLayout == HomeLayout.THUMB_ARC)
+                                                    "OPTIONAL HOME WIDGET"
+                                                else
+                                                    "SPINE RAIL BOTTOM CARD & WIDGET"
                                             )
+                                            Spacer(modifier = Modifier.height(6.dp))
+                                            if (prefs.homeLayout == HomeLayout.THUMB_ARC) {
+                                                Text(
+                                                    text = "Leave empty for clean wallpaper space, or pin 1 Android widget between the clock and deck tabs.",
+                                                    color = palette.inkMuted,
+                                                    fontSize = 11.sp
+                                                )
+                                            } else {
+                                                SegmentedRow(
+                                                    options = listOf(
+                                                        CanvasMode.TIMELINE to "Timeline",
+                                                        CanvasMode.MEDIA to "Media",
+                                                        CanvasMode.FOCUS to "Focus",
+                                                        CanvasMode.WEATHER to "Weather",
+                                                        CanvasMode.WIDGET to "Widget"
+                                                    ),
+                                                    selected = prefs.canvasMode,
+                                                    onSelect = onSetCanvasMode
+                                                )
+                                            }
                                             Spacer(modifier = Modifier.height(8.dp))
                                             Row(
                                                 modifier = Modifier.fillMaxWidth(),
@@ -1315,14 +1447,16 @@ fun SpineSettingsSheet(
                                                     )
                                                 }
                                             }
-                                            Spacer(modifier = Modifier.height(6.dp))
-                                            ActionPill(
-                                                label = if (prefs.canvasMode == CanvasMode.CLEAN) "Hide Info Card (Active ✓)" else "Hide Info Card (Clean Canvas)",
-                                                onClick = {
-                                                    onSetCanvasMode(if (prefs.canvasMode == CanvasMode.CLEAN) CanvasMode.TIMELINE else CanvasMode.CLEAN)
-                                                },
-                                                modifier = Modifier.fillMaxWidth()
-                                            )
+                                            if (prefs.homeLayout == HomeLayout.SPINE_RAIL) {
+                                                Spacer(modifier = Modifier.height(6.dp))
+                                                ActionPill(
+                                                    label = if (prefs.canvasMode == CanvasMode.CLEAN) "Hide Info Card (Active ✓)" else "Hide Info Card (Clean Canvas)",
+                                                    onClick = {
+                                                        onSetCanvasMode(if (prefs.canvasMode == CanvasMode.CLEAN) CanvasMode.TIMELINE else CanvasMode.CLEAN)
+                                                    },
+                                                    modifier = Modifier.fillMaxWidth()
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -1417,17 +1551,34 @@ fun SpineSettingsSheet(
                                                 onClick = onOpenAccessibilitySettings
                                             )
                                             PermissionActionCard(
-                                                title = "Enable Calendar Glance Permission",
-                                                subtitle = "Displays your next upcoming event in the Home header & Timeline.",
+                                                title = if (state.calendarGranted)
+                                                    "Calendar Glance Permission: Active ✓"
+                                                else
+                                                    "Enable Calendar Glance Permission",
+                                                subtitle = "Displays your next upcoming event in the Home glance pill.",
                                                 onClick = onRequestCalendarPermission
                                             )
                                             PermissionActionCard(
-                                                title = "Enable Contacts in Universal Search",
-                                                subtitle = "Lets you Call or Text contacts directly from swipe-up Search.",
+                                                title = if (state.contactsGranted)
+                                                    "Contacts in T9 & Search: Active ✓"
+                                                else
+                                                    "Enable Contacts in T9 & Search",
+                                                subtitle = "Lets you dial or text contacts directly from T9 Quick-Dial and Search.",
                                                 onClick = onRequestContactsPermission
                                             )
                                             PermissionActionCard(
-                                                title = "Set Spine as Default Home Launcher",
+                                                title = if (state.locationGranted)
+                                                    "Local Weather Location: Active ✓"
+                                                else
+                                                    "Enable Coarse Location for Weather",
+                                                subtitle = "Fetches local weather via Open-Meteo without storing your coordinates.",
+                                                onClick = onRequestLocationPermission
+                                            )
+                                            PermissionActionCard(
+                                                title = if (state.isDefaultHome)
+                                                    "Default Home Launcher: Active ✓"
+                                                else
+                                                    "Set Spine as Default Home Launcher",
                                                 subtitle = "Makes the Home gesture return smoothly to Spine every time.",
                                                 onClick = onOpenDefaultLauncher
                                             )
@@ -1657,5 +1808,58 @@ private fun ActionPill(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
+    }
+}
+
+@Composable
+private fun PickerSearchField(
+    query: String,
+    onQueryChange: (String) -> Unit
+) {
+    val palette = LocalSpinePalette.current
+    val shape = RoundedCornerShape(14.dp)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(palette.glassSurface)
+            .border(1.dp, palette.glassBorder, shape)
+            .padding(horizontal = 12.dp, vertical = 9.dp)
+    ) {
+        Icon(
+            imageVector = Icons.Outlined.Search,
+            contentDescription = "Search apps",
+            tint = palette.inkMuted,
+            modifier = Modifier.size(16.dp)
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Box(modifier = Modifier.weight(1f)) {
+            if (query.isEmpty()) {
+                Text(
+                    text = "Search apps…",
+                    color = palette.inkMuted,
+                    fontSize = 12.5.sp
+                )
+            }
+            BasicTextField(
+                value = query,
+                onValueChange = onQueryChange,
+                singleLine = true,
+                textStyle = TextStyle(color = palette.ink, fontSize = 13.sp),
+                cursorBrush = SolidColor(palette.ink),
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+        if (query.isNotEmpty()) {
+            Icon(
+                imageVector = Icons.Outlined.Close,
+                contentDescription = "Clear search",
+                tint = palette.inkMuted,
+                modifier = Modifier
+                    .size(16.dp)
+                    .clickable { onQueryChange("") }
+            )
+        }
     }
 }

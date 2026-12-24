@@ -41,6 +41,7 @@ object SpineBackupCodec {
         addBool("hideStatusBar", prefs.hideStatusBar)
         addNum("activeDeckIndex", prefs.activeDeckIndex)
         addMapOfLists("customDecks", prefs.customDecks)
+        addStrMap("customDeckNames", prefs.customDeckNames)
         addMapOfLists("customSubTrays", prefs.customSubTrays)
         addStrList("pinnedAnchorIds", prefs.pinnedAnchorIds)
         addStrMap("appNicknames", prefs.appNicknames)
@@ -66,6 +67,7 @@ object SpineBackupCodec {
         }
         fields.add("  ${quote("focusTasks")}: [$taskEntries]")
         addBool("smartAutoDecks", prefs.smartAutoDecks)
+        addBool("smartAutoDecksUseBluetooth", prefs.smartAutoDecksUseBluetooth)
         addBool("doubleTapToSleep", prefs.doubleTapToSleep)
         addBool("swipeDownForShade", prefs.swipeDownForShade)
         addBool("swipeRightForGoogleFeed", prefs.swipeRightForGoogleFeed)
@@ -135,6 +137,7 @@ object SpineBackupCodec {
             hideStatusBar = bool("hideStatusBar", fallback.hideStatusBar),
             activeDeckIndex = intVal("activeDeckIndex", fallback.activeDeckIndex).coerceIn(0, 2),
             customDecks = mapOfLists("customDecks") ?: fallback.customDecks,
+            customDeckNames = strMap("customDeckNames") ?: fallback.customDeckNames,
             customSubTrays = mapOfLists("customSubTrays") ?: fallback.customSubTrays,
             pinnedAnchorIds = (strList("pinnedAnchorIds") ?: fallback.pinnedAnchorIds).take(2),
             appNicknames = strMap("appNicknames") ?: fallback.appNicknames,
@@ -157,6 +160,7 @@ object SpineBackupCodec {
             quickNote = (str("quickNote") ?: fallback.quickNote).take(180),
             focusTasks = tasks,
             smartAutoDecks = bool("smartAutoDecks", fallback.smartAutoDecks),
+            smartAutoDecksUseBluetooth = bool("smartAutoDecksUseBluetooth", fallback.smartAutoDecksUseBluetooth),
             doubleTapToSleep = bool("doubleTapToSleep", fallback.doubleTapToSleep),
             swipeDownForShade = bool("swipeDownForShade", fallback.swipeDownForShade),
             swipeRightForGoogleFeed = bool("swipeRightForGoogleFeed", fallback.swipeRightForGoogleFeed),

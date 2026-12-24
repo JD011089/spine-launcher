@@ -102,6 +102,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -113,16 +114,19 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import com.spinelauncher.LauncherUiState
 import com.spinelauncher.data.AppColorPalette
 import com.spinelauncher.data.AppEntry
 import com.spinelauncher.data.IconAsset
 import com.spinelauncher.data.IconColorStyle
 import com.spinelauncher.data.IconRenderStyle
+import com.spinelauncher.data.IconShapeStyle
 import com.spinelauncher.data.MonochromeIconCache
 import com.spinelauncher.data.NotificationBadgeStyle
 import com.spinelauncher.data.QuickActionType
 import com.spinelauncher.data.ShortcutSearchResult
+import com.spinelauncher.data.SpineWidgetHostManager
 import com.spinelauncher.ui.theme.LocalSpinePalette
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -199,11 +203,12 @@ object ThumbArcGeometry {
 }
 
 /**
- * Spine 2.2 Signature Home Screen: Thumb Arc + Editorial Hero Clock.
+ * Spine 2.3 Signature Home Screen: Thumb Arc + Editorial Hero Clock.
  * - Upper zone: uppercase date header, dramatic ultra-light clock with accent colon,
- *   and compact frosted glance pills (Weather, Next Event, Battery, Active Timer).
- * - Lower thumb zone: minimal underlined deck tabs (Daily / Work / Chill), half-arc fan of
- *   tinted translucent circular app orbs with unclipped notification badges, a Living Halo
+ *   and compact frosted glance pills (Weather, Next Event, Battery, Active Timer, Quick Note).
+ * - Optional middle slot: clean open wallpaper by default, or hosts a pinned Android Widget if chosen.
+ * - Lower thumb zone: minimal underlined deck tabs, half-arc fan of tinted translucent
+ *   circular (or squircle) app orbs with unclipped notification badges, a Living Halo
  *   glass T9 Dial dome (with 4 flippable faces), and flanking circular quick-tool buttons.
  */
 @OptIn(ExperimentalFoundationApi::class)
@@ -211,11 +216,13 @@ object ThumbArcGeometry {
 fun ThumbArcHomeScreen(
     state: LauncherUiState,
     iconCache: MonochromeIconCache,
+    widgetHostManager: SpineWidgetHostManager,
     onLaunchApp: (AppEntry) -> Unit,
     onLaunchShortcut: (ShortcutSearchResult) -> Unit,
     onOpenCalendarEvent: (Long?) -> Unit,
     onRefreshWeatherOrSettings: () -> Unit,
     onOpenAlertDigest: () -> Unit,
+    onOpenQuickNoteEditor: () -> Unit,
     onMediaPlayPause: () -> Unit,
     onMediaSkipNext: () -> Unit,
     onMediaSkipPrev: () -> Unit,
@@ -237,8 +244,12 @@ fun ThumbArcHomeScreen(
 ) {
     val palette = LocalSpinePalette.current
     val haptic = LocalHapticFeedback.current
+    val context = LocalContext.current
     val prefs = state.prefs
-    val timeFmt = remember { SimpleDateFormat("h:mm", Locale.getDefault()) }
+    val is24Hour = remember(context) { android.text.format.DateFormat.is24HourFormat(context) }
+    val timeFmt = remember(is24Hour) {
+        SimpleDateFormat(if (is24Hour) "HH:mm" else "h:mm", Locale.getDefault())
+    }
 
     var verticalDragAccum by remember { mutableFloatStateOf(0f) }
     var verticalGestureFired by remember { mutableStateOf(false) }
@@ -454,7 +465,7 @@ fun ThumbArcHomeScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             val pillShape = RoundedCornerShape(999.dp)
-                            if (prefs.swipeRightForGoogleFeed) {
+                            if (prefs.swipeRightForGoogleFeed && state.isGoogleAppInstalled) {
                                 Box(
                                     modifier = Modifier
                                         .size(32.dp)
@@ -637,11 +648,54 @@ fun ThumbArcHomeScreen(
                                 }
                             )
                         }
+
+                        if (prefs.quickNote.isNotBlank()) {
+                            val notePreview = if (prefs.quickNote.length > 22) prefs.quickNote.take(21) + "…" else prefs.quickNote
+                            ThumbGlancePill(
+                                icon = Icons.Outlined.Edit,
+                                text = notePreview,
+                                iconTint = palette.ink,
+                                brush = glassPillBrush,
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onOpenQuickNoteEditor()
+                                }
+                            )
+                        }
                     }
                 }
 
-                // Flexible open wallpaper canvas between Hero Clock and Bottom Thumb Zone
-                Spacer(modifier = Modifier.weight(1f))
+                // Flexible open wallpaper canvas (or optional pinned Android Widget if user picked one)
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp, vertical = 10.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (prefs.canvasWidgetId > 0) {
+                        val widgetShape = RoundedCornerShape(22.dp)
+                        val hostView = remember(prefs.canvasWidgetId) {
+                            widgetHostManager.createHostView(context, prefs.canvasWidgetId)
+                        }
+                        if (hostView != null) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(prefs.canvasWidgetHeightDp.coerceIn(110f, 220f).dp)
+                                    .clip(widgetShape)
+                                    .background(glassPillBrush)
+                                    .border(1.dp, palette.glassBorder, widgetShape)
+                                    .padding(6.dp)
+                            ) {
+                                AndroidView(
+                                    factory = { hostView },
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
+                        }
+                    }
+                }
 
                 // 2. Editorial Underlined Deck Tabs right above the Thumb Arc
                 Row(
@@ -888,6 +942,7 @@ fun ThumbArcHomeScreen(
                                             app = app,
                                             iconCache = iconCache,
                                             size = iconSize,
+                                            shapeStyle = prefs.iconShapeStyle,
                                             colorStyle = prefs.iconColorStyle,
                                             renderStyle = prefs.iconRenderStyle,
                                             iconPackPackage = prefs.iconPackPackage,
@@ -1462,10 +1517,11 @@ private fun ThumbGlancePill(
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ThumbArcOrbIcon(
+internal fun ThumbArcOrbIcon(
     app: AppEntry,
     iconCache: MonochromeIconCache,
     size: Dp,
+    shapeStyle: IconShapeStyle = IconShapeStyle.SCULPTED_LEAF,
     colorStyle: IconColorStyle,
     renderStyle: IconRenderStyle,
     iconPackPackage: String?,
@@ -1479,6 +1535,7 @@ private fun ThumbArcOrbIcon(
 ) {
     val palette = LocalSpinePalette.current
     val haptic = LocalHapticFeedback.current
+    val orbShape = if (shapeStyle == IconShapeStyle.SQUIRCLE) RoundedCornerShape(size * 0.30f) else CircleShape
 
     var asset by remember(app.id, iconPackPackage) {
         mutableStateOf<IconAsset?>(iconCache.getCached(app.id, iconPackPackage))
@@ -1577,14 +1634,14 @@ private fun ThumbArcOrbIcon(
                 .fillMaxSize()
                 .shadow(
                     elevation = if (isFocused) 12.dp else 6.dp,
-                    shape = CircleShape,
+                    shape = orbShape,
                     ambientColor = if (isMono) palette.glassDropHalo else brandColor.copy(alpha = 0.28f),
                     spotColor = if (isMono) palette.glassDropHalo else brandColor.copy(alpha = 0.28f)
                 )
-                .clip(CircleShape)
+                .clip(orbShape)
                 .background(baseFill)
                 .background(tintWashBrush)
-                .border(width = if (isFocused) 1.6.dp else 1.15.dp, brush = borderBrush, shape = CircleShape)
+                .border(width = if (isFocused) 1.6.dp else 1.15.dp, brush = borderBrush, shape = orbShape)
                 .combinedClickable(
                     onClick = onClick,
                     onLongClick = {

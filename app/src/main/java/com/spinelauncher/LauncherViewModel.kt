@@ -1,10 +1,20 @@
 package com.spinelauncher
 
+import android.Manifest
 import android.app.Application
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.role.RoleManager
 import android.content.ContentUris
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.VibrationEffect
+import android.os.VibratorManager
 import android.provider.CalendarContract
 import android.provider.Settings
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.spinelauncher.data.AppEntry
@@ -78,6 +88,11 @@ data class LauncherUiState(
     val notificationServiceConnected: Boolean = false,
     val accessibilityConnected: Boolean = false,
     val usageAccessConnected: Boolean = false,
+    val calendarGranted: Boolean = false,
+    val contactsGranted: Boolean = false,
+    val locationGranted: Boolean = false,
+    val isDefaultHome: Boolean = false,
+    val isGoogleAppInstalled: Boolean = true,
     val bluetoothAudioConnected: Boolean = false,
     val isTorchOn: Boolean = false,
     val timerSecondsRemaining: Int = 15 * 60,
@@ -94,11 +109,13 @@ data class LauncherUiState(
     val searchQuery: String = "",
     val filteredDrawerApps: List<AppEntry> = emptyList(),
     val contactResults: List<ContactSearchResult> = emptyList(),
+    val t9ContactResults: List<ContactSearchResult> = emptyList(),
     val shortcutResults: List<ShortcutSearchResult> = emptyList(),
     val instantMathResult: String? = null,
     val instantUnitResult: String? = null,
     val isSettingsOpen: Boolean = false,
     val editingDeckIndex: Int? = null,
+    val renamingDeckId: String? = null,
     val editingSubTrayAppId: String? = null,
     val renamingAppId: String? = null,
     val managingAnchors: Boolean = false,
@@ -114,6 +131,7 @@ private data class InteractionState(
     val searchQuery: String = "",
     val isSettingsOpen: Boolean = false,
     val editingDeckIndex: Int? = null,
+    val renamingDeckId: String? = null,
     val editingSubTrayAppId: String? = null,
     val renamingAppId: String? = null,
     val managingAnchors: Boolean = false,
@@ -128,11 +146,22 @@ private data class InteractionState(
 
 private data class TimerState(
     val secondsRemaining: Int = 15 * 60,
-    val isRunning: Boolean = false
+    val isRunning: Boolean = false,
+    val endTimeMillis: Long? = null
+)
+
+private data class PermissionSnapshot(
+    val usageAccess: Boolean = false,
+    val calendarGranted: Boolean = false,
+    val contactsGranted: Boolean = false,
+    val locationGranted: Boolean = false,
+    val isDefaultHome: Boolean = false,
+    val isGoogleAppInstalled: Boolean = true
 )
 
 private data class SearchExtras(
     val contacts: List<ContactSearchResult> = emptyList(),
+    val t9Contacts: List<ContactSearchResult> = emptyList(),
     val shortcuts: List<ShortcutSearchResult> = emptyList(),
     val subTrayShortcuts: List<ShortcutSearchResult> = emptyList()
 )
@@ -154,8 +183,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private val searchExtras = MutableStateFlow(SearchExtras())
     private val installedPacks = MutableStateFlow<List<IconPackInfo>>(emptyList())
     private val timerState = MutableStateFlow(TimerState())
-    private val usageAccessState = MutableStateFlow(usagePulseRepo.hasUsageAccess())
+    private val permissionState = MutableStateFlow(readPermissionSnapshot())
     private var searchJob: Job? = null
+    private var t9SearchJob: Job? = null
     private var subTrayShortcutJob: Job? = null
     private var timerJob: Job? = null
     private var statusToastJob: Job? = null
@@ -172,6 +202,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
         viewModelScope.launch {
             prefsRepo.prefs.collect { prefs ->
+                smartDeckController.setUseBluetoothForChill(prefs.smartAutoDecksUseBluetooth)
                 weatherRepo.refreshIfNeeded(prefs.weatherCity, prefs.tempUnit)
             }
         }
@@ -192,6 +223,36 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    private fun readPermissionSnapshot(): PermissionSnapshot {
+        val ctx = getApplication<Application>()
+        val pm = ctx.packageManager
+        val cal = ContextCompat.checkSelfPermission(ctx, Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
+        val contacts = ContextCompat.checkSelfPermission(ctx, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
+        val loc = ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val isHome = runCatching {
+            val rm = ctx.getSystemService(RoleManager::class.java)
+            if (rm != null && rm.isRoleAvailable(RoleManager.ROLE_HOME)) {
+                rm.isRoleHeld(RoleManager.ROLE_HOME)
+            } else {
+                val homeIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+                val resolved = pm.resolveActivity(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)
+                resolved?.activityInfo?.packageName == ctx.packageName
+            }
+        }.getOrDefault(false)
+        val hasGoogleApp = runCatching {
+            pm.getLaunchIntentForPackage("com.google.android.googlequicksearchbox") != null
+        }.getOrDefault(false)
+
+        return PermissionSnapshot(
+            usageAccess = usagePulseRepo.hasUsageAccess(),
+            calendarGranted = cal,
+            contactsGranted = contacts,
+            locationGranted = loc,
+            isDefaultHome = isHome,
+            isGoogleAppInstalled = hasGoogleApp
+        )
+    }
+
     private val coreDataFlow = combine(
         appRepo.apps,
         prefsRepo.prefs,
@@ -202,14 +263,26 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         CoreSnapshot(apps, prefs, clockBattery, upcomingEvents, wallpaperLight)
     }
 
-    private val liveSignalsFlow = combine(
+    private val notificationsBundleFlow = combine(
         NotificationStateHub.notificationsByPackage,
         NotificationStateHub.activeAlerts,
+        NotificationStateHub.unreadCountsByPackage
+    ) { byPkg, alerts, counts -> Triple(byPkg, alerts, counts) }
+
+    private val liveSignalsFlow = combine(
+        notificationsBundleFlow,
         NotificationStateHub.nowPlaying,
         NotificationStateHub.isConnected,
         weatherRepo.weather
-    ) { notifs, activeAlerts, media, connected, weather ->
-        LiveSignals(notifs, activeAlerts, media, connected, weather)
+    ) { notifBundle, media, connected, weather ->
+        LiveSignals(
+            notifications = notifBundle.first,
+            activeAlerts = notifBundle.second,
+            unreadCounts = notifBundle.third,
+            nowPlaying = media,
+            connected = connected,
+            weather = weather
+        )
     }
 
     private val hardwareFlow = combine(
@@ -217,9 +290,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         timerState,
         installedPacks,
         AccessibilityBridge.isEnabled,
-        usageAccessState
-    ) { torchOn, timer, packs, accessibility, usageAccess ->
-        HardwareSignals(torchOn, timer, packs, accessibility, usageAccess)
+        permissionState
+    ) { torchOn, timer, packs, accessibility, perms ->
+        HardwareSignals(torchOn, timer, packs, accessibility, perms)
     }
 
     val uiState: StateFlow<LauncherUiState> = combine(
@@ -238,7 +311,11 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             .sortedBy { it.label.lowercase() }
 
         val appsById = aliasedApps.associateBy { it.id }
-        val decks = DeckResolver.resolveDecks(aliasedApps, core.prefs.customDecks)
+        val decks = DeckResolver.resolveDecks(
+            allApps = aliasedApps,
+            customDecks = core.prefs.customDecks,
+            customDeckNames = core.prefs.customDeckNames
+        )
         val deckIdx = core.prefs.activeDeckIndex.coerceIn(0, (decks.size - 1).coerceAtLeast(0))
         val rawDeckIds = decks.getOrNull(deckIdx)?.appIds.orEmpty()
         val (upperIds, anchorIds) = DeckResolver.partitionWithAnchors(
@@ -290,11 +367,16 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             nextEvent = core.upcomingEvents.firstOrNull(),
             upcomingEvents = core.upcomingEvents,
             notificationsByPackage = live.notifications,
-            unreadCountsByPackage = live.activeAlerts.groupingBy { it.packageName }.eachCount(),
+            unreadCountsByPackage = live.unreadCounts,
             activeAlerts = live.activeAlerts,
             notificationServiceConnected = live.connected,
             accessibilityConnected = hw.accessibility,
-            usageAccessConnected = hw.usageAccess,
+            usageAccessConnected = hw.perms.usageAccess,
+            calendarGranted = hw.perms.calendarGranted,
+            contactsGranted = hw.perms.contactsGranted,
+            locationGranted = hw.perms.locationGranted,
+            isDefaultHome = hw.perms.isDefaultHome,
+            isGoogleAppInstalled = hw.perms.isGoogleAppInstalled,
             bluetoothAudioConnected = smartDeckController.bluetoothAudioConnected.value,
             isTorchOn = hw.torchOn,
             timerSecondsRemaining = hw.timer.secondsRemaining,
@@ -311,11 +393,13 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             searchQuery = ui.searchQuery,
             filteredDrawerApps = filtered,
             contactResults = if (ui.searchQuery.isNotBlank()) extras.contacts else emptyList(),
+            t9ContactResults = extras.t9Contacts,
             shortcutResults = if (ui.searchQuery.isNotBlank()) extras.shortcuts else emptyList(),
             instantMathResult = SearchEngine.evaluateMath(ui.searchQuery),
             instantUnitResult = SearchEngine.evaluateUnitConversion(ui.searchQuery),
             isSettingsOpen = ui.isSettingsOpen,
             editingDeckIndex = ui.editingDeckIndex,
+            renamingDeckId = ui.renamingDeckId,
             editingSubTrayAppId = ui.editingSubTrayAppId,
             renamingAppId = ui.renamingAppId,
             managingAnchors = ui.managingAnchors,
@@ -333,7 +417,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         if (!bypassMindfulPause && app.id in uiState.value.prefs.mindfulAppIds) {
             viewModelScope.launch {
                 val (opens, minutes, hasAccess) = usagePulseRepo.getTodayPulse(app.packageName)
-                usageAccessState.value = hasAccess
+                permissionState.value = permissionState.value.copy(usageAccess = hasAccess)
                 interaction.value = interaction.value.copy(
                     mindfulPauseRequest = MindfulPauseRequest(
                         app = app,
@@ -422,24 +506,77 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         val cur = timerState.value
         if (cur.isRunning) {
             timerJob?.cancel()
-            timerState.value = cur.copy(isRunning = false)
+            val remaining = cur.endTimeMillis?.let {
+                ((it - System.currentTimeMillis()) / 1_000L).toInt().coerceAtLeast(0)
+            } ?: cur.secondsRemaining
+            timerState.value = TimerState(secondsRemaining = remaining, isRunning = false, endTimeMillis = null)
         } else {
             val startSecs = if (cur.secondsRemaining <= 0) 15 * 60 else cur.secondsRemaining
-            timerState.value = TimerState(secondsRemaining = startSecs, isRunning = true)
+            val targetEnd = System.currentTimeMillis() + startSecs * 1_000L
+            timerState.value = TimerState(secondsRemaining = startSecs, isRunning = true, endTimeMillis = targetEnd)
             timerJob?.cancel()
             timerJob = viewModelScope.launch {
-                while (isActive && timerState.value.secondsRemaining > 0) {
+                while (isActive) {
+                    val end = timerState.value.endTimeMillis ?: break
+                    val remaining = ((end - System.currentTimeMillis() + 500L) / 1_000L).toInt().coerceAtLeast(0)
+                    if (remaining <= 0) {
+                        timerState.value = TimerState(secondsRemaining = 0, isRunning = false, endTimeMillis = null)
+                        notifyFocusTimerFinished()
+                        break
+                    } else {
+                        timerState.value = TimerState(secondsRemaining = remaining, isRunning = true, endTimeMillis = end)
+                    }
                     delay(1_000L)
-                    val next = (timerState.value.secondsRemaining - 1).coerceAtLeast(0)
-                    timerState.value = TimerState(secondsRemaining = next, isRunning = next > 0)
                 }
             }
         }
     }
 
+    private fun syncWallClockTimer() {
+        val cur = timerState.value
+        if (!cur.isRunning || cur.endTimeMillis == null) return
+        val remaining = ((cur.endTimeMillis - System.currentTimeMillis() + 500L) / 1_000L).toInt().coerceAtLeast(0)
+        if (remaining <= 0) {
+            timerJob?.cancel()
+            timerState.value = TimerState(secondsRemaining = 0, isRunning = false, endTimeMillis = null)
+            notifyFocusTimerFinished()
+        } else {
+            timerState.value = cur.copy(secondsRemaining = remaining)
+        }
+    }
+
+    private fun notifyFocusTimerFinished() {
+        showStatusToast("Focus session complete ✓")
+        val ctx = getApplication<Application>()
+        // Crisp double haptic pulse
+        runCatching {
+            val vm = ctx.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
+            vm?.defaultVibrator?.vibrate(
+                VibrationEffect.createWaveform(longArrayOf(0, 180, 110, 260), -1)
+            )
+        }
+        // Best-effort local notification (works cleanly when notifications are permitted)
+        runCatching {
+            val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return@runCatching
+            val channelId = "spine_focus_timer"
+            if (nm.getNotificationChannel(channelId) == null) {
+                nm.createNotificationChannel(
+                    NotificationChannel(channelId, "Focus Timer", NotificationManager.IMPORTANCE_HIGH)
+                )
+            }
+            val notif = Notification.Builder(ctx, channelId)
+                .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+                .setContentTitle("Focus session complete")
+                .setContentText("Your 15-minute Spine focus timer finished.")
+                .setAutoCancel(true)
+                .build()
+            nm.notify(9015, notif)
+        }
+    }
+
     fun resetTimer() {
         timerJob?.cancel()
-        timerState.value = TimerState(secondsRemaining = 15 * 60, isRunning = false)
+        timerState.value = TimerState(secondsRemaining = 15 * 60, isRunning = false, endTimeMillis = null)
     }
 
     fun setEditingQuickNote(editing: Boolean) {
@@ -654,6 +791,25 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun openAppInfo(packageName: String) = appRepo.openAppInfo(packageName)
 
+    fun uninstallApp(packageName: String) {
+        setDrawerOpen(false)
+        appRepo.uninstallApp(packageName)
+    }
+
+    fun toggleAppInActiveDeck(appId: String) {
+        val state = uiState.value
+        val deckIdx = state.activeDeckIndex
+        val deck = state.decks.getOrNull(deckIdx) ?: return
+        val wasInDeck = appId in deck.appIds
+        val maxApps = if (state.prefs.homeLayout == com.spinelauncher.data.HomeLayout.SPINE_RAIL) 7 else 6
+        if (!wasInDeck && deck.appIds.size >= maxApps) {
+            showStatusToast("${deck.name} is full ($maxApps/$maxApps) — edit in Settings")
+            return
+        }
+        toggleAppInDeck(deckIdx, appId)
+        showStatusToast(if (wasInDeck) "Removed from ${deck.name}" else "Added to ${deck.name} ✓")
+    }
+
     fun toggleSubTray(app: AppEntry) {
         val current = interaction.value.expandedSubTrayAppId
         val nextId = if (current == app.id) null else app.id
@@ -702,7 +858,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun triggerDoubleTapSleep() {
         if (uiState.value.prefs.doubleTapToSleep) {
-            AccessibilityBridge.lockScreen()
+            val locked = AccessibilityBridge.lockScreen()
+            if (!locked) {
+                showStatusToast("Enable Spine Accessibility in Settings → System to lock screen")
+            }
         }
     }
 
@@ -739,6 +898,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun selectDeck(index: Int) {
         closeSubTray()
+        // Record manual selection so Smart Auto-Decks doesn't immediately fight the user
+        lastAutoSuggestedDeck = smartDeckController.suggestedDeckIndex.value
         viewModelScope.launch { prefsRepo.setActiveDeckIndex(index.coerceIn(0, 2)) }
     }
 
@@ -752,7 +913,23 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             expandedSubTrayAppId = null,
             searchQuery = if (open) interaction.value.searchQuery else ""
         )
-        if (!open) searchExtras.value = SearchExtras()
+        if (!open) {
+            t9SearchJob?.cancel()
+            searchExtras.value = SearchExtras()
+        }
+    }
+
+    fun updateT9Digits(digits: String) {
+        t9SearchJob?.cancel()
+        if (digits.length < 2) {
+            searchExtras.value = searchExtras.value.copy(t9Contacts = emptyList())
+            return
+        }
+        t9SearchJob = viewModelScope.launch {
+            delay(80)
+            val contacts = universalSearchRepo.searchContactsByT9(digits)
+            searchExtras.value = searchExtras.value.copy(t9Contacts = contacts)
+        }
     }
 
     fun updateSearchQuery(query: String) {
@@ -782,6 +959,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         interaction.value = interaction.value.copy(
             isSettingsOpen = open,
             editingDeckIndex = if (!open) null else interaction.value.editingDeckIndex,
+            renamingDeckId = if (!open) null else interaction.value.renamingDeckId,
             editingSubTrayAppId = if (!open) null else interaction.value.editingSubTrayAppId,
             renamingAppId = if (!open) null else interaction.value.renamingAppId,
             managingAnchors = if (!open) false else interaction.value.managingAnchors,
@@ -789,7 +967,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             managingHiddenApps = if (!open) false else interaction.value.managingHiddenApps
         )
         if (open) {
-            usageAccessState.value = usagePulseRepo.hasUsageAccess()
+            permissionState.value = readPermissionSnapshot()
             viewModelScope.launch {
                 installedPacks.value = iconCache.discoverIconPacks()
             }
@@ -804,6 +982,15 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             managingMindfulApps = false,
             managingHiddenApps = false
         )
+    }
+
+    fun setRenamingDeck(deckId: String?) {
+        interaction.value = interaction.value.copy(renamingDeckId = deckId)
+    }
+
+    fun saveCustomDeckName(deckId: String, name: String) {
+        interaction.value = interaction.value.copy(renamingDeckId = null)
+        viewModelScope.launch { prefsRepo.setCustomDeckName(deckId, name) }
     }
 
     fun setEditingSubTray(appId: String?) {
@@ -944,6 +1131,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     fun setGlassStrength(strength: Float) = viewModelScope.launch { prefsRepo.setGlassStrength(strength) }
     fun setWallpaperVignette(enabled: Boolean) = viewModelScope.launch { prefsRepo.setWallpaperVignette(enabled) }
     fun setSmartAutoDecks(enabled: Boolean) = viewModelScope.launch { prefsRepo.setSmartAutoDecks(enabled) }
+    fun setSmartAutoDecksUseBluetooth(enabled: Boolean) = viewModelScope.launch { prefsRepo.setSmartAutoDecksUseBluetooth(enabled) }
     fun setDoubleTapToSleep(enabled: Boolean) = viewModelScope.launch { prefsRepo.setDoubleTapToSleep(enabled) }
     fun setSwipeDownForShade(enabled: Boolean) = viewModelScope.launch { prefsRepo.setSwipeDownForShade(enabled) }
     fun setSwipeRightForGoogleFeed(enabled: Boolean) = viewModelScope.launch { prefsRepo.setSwipeRightForGoogleFeed(enabled) }
@@ -994,10 +1182,11 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun refreshGlances(forceWeather: Boolean = false) {
+        syncWallClockTimer()
         glanceRepo.refreshNow()
         appRepo.refresh()
         smartDeckController.refresh()
-        usageAccessState.value = usagePulseRepo.hasUsageAccess()
+        permissionState.value = readPermissionSnapshot()
         viewModelScope.launch {
             val current = prefsRepo.prefs.first()
             weatherRepo.refreshIfNeeded(current.weatherCity, current.tempUnit, force = forceWeather)
@@ -1008,6 +1197,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         super.onCleared()
         timerJob?.cancel()
         searchJob?.cancel()
+        t9SearchJob?.cancel()
         subTrayShortcutJob?.cancel()
         statusToastJob?.cancel()
         appRepo.dispose()
@@ -1028,6 +1218,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private data class LiveSignals(
         val notifications: Map<String, NotificationPeekItem>,
         val activeAlerts: List<NotificationPeekItem>,
+        val unreadCounts: Map<String, Int>,
         val nowPlaying: NowPlayingInfo?,
         val connected: Boolean,
         val weather: WeatherGlance?
@@ -1038,6 +1229,6 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         val timer: TimerState,
         val packs: List<IconPackInfo>,
         val accessibility: Boolean,
-        val usageAccess: Boolean
+        val perms: PermissionSnapshot
     )
 }

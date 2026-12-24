@@ -35,6 +35,9 @@ object NotificationStateHub {
     private val _activeAlerts = MutableStateFlow<List<NotificationPeekItem>>(emptyList())
     val activeAlerts: StateFlow<List<NotificationPeekItem>> = _activeAlerts.asStateFlow()
 
+    private val _unreadCountsByPackage = MutableStateFlow<Map<String, Int>>(emptyMap())
+    val unreadCountsByPackage: StateFlow<Map<String, Int>> = _unreadCountsByPackage.asStateFlow()
+
     private val _nowPlaying = MutableStateFlow<NowPlayingInfo?>(null)
     val nowPlaying: StateFlow<NowPlayingInfo?> = _nowPlaying.asStateFlow()
 
@@ -64,16 +67,19 @@ object NotificationStateHub {
         if (!connected) {
             _notificationsByPackage.value = emptyMap()
             _activeAlerts.value = emptyList()
+            _unreadCountsByPackage.value = emptyMap()
             _nowPlaying.value = null
         }
     }
 
     fun updateNotifications(
         byPackage: Map<String, NotificationPeekItem>,
-        allItems: List<NotificationPeekItem>
+        allItems: List<NotificationPeekItem>,
+        countsByPackage: Map<String, Int>
     ) {
         _notificationsByPackage.value = byPackage
         _activeAlerts.value = allItems
+        _unreadCountsByPackage.value = countsByPackage
     }
 
     fun updateNowPlaying(info: NowPlayingInfo?) {
@@ -234,6 +240,7 @@ class SpineNotificationService : NotificationListenerService() {
         val active = runCatching { activeNotifications }.getOrNull() ?: return
         val latestPerPkg = LinkedHashMap<String, NotificationPeekItem>()
         val allAlerts = mutableListOf<NotificationPeekItem>()
+        val countsByPkg = HashMap<String, Int>()
 
         replyActions.clear()
         activeSbnByKey.clear()
@@ -254,6 +261,9 @@ class SpineNotificationService : NotificationListenerService() {
                     ?.toString()?.trim().orEmpty()
 
                 if (title.isNotEmpty() || text.isNotEmpty()) {
+                    val increment = sbn.notification.number.takeIf { it > 0 } ?: 1
+                    countsByPkg[sbn.packageName] = (countsByPkg[sbn.packageName] ?: 0) + increment
+
                     val replyPair = findReplyAction(sbn.notification)
                     if (replyPair != null) {
                         replyActions[sbn.key] = replyPair
@@ -279,7 +289,7 @@ class SpineNotificationService : NotificationListenerService() {
                 }
             }
 
-        NotificationStateHub.updateNotifications(latestPerPkg, allAlerts)
+        NotificationStateHub.updateNotifications(latestPerPkg, allAlerts, countsByPkg)
     }
 
     private fun setupMediaObserver() {
