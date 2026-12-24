@@ -17,6 +17,7 @@ class PreferencesRepository(private val context: Context) {
     private object Keys {
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val HOME_LAYOUT = stringPreferencesKey("home_layout")
+        val MIGRATED_V22_THUMB_ARC = booleanPreferencesKey("migrated_v22_thumb_arc")
         val HALO_RING_ENABLED = booleanPreferencesKey("halo_ring_enabled")
         val NOTIFICATION_BADGE_STYLE = stringPreferencesKey("notification_badge_style")
         val RAIL_SIDE = stringPreferencesKey("rail_side")
@@ -66,8 +67,8 @@ class PreferencesRepository(private val context: Context) {
     val prefs: Flow<LauncherPrefs> = context.spineDataStore.data.map { p ->
         val theme = runCatching { ThemeMode.valueOf(p[Keys.THEME_MODE] ?: ThemeMode.AUTO_WALLPAPER.name) }
             .getOrDefault(ThemeMode.AUTO_WALLPAPER)
-        val homeLayout = runCatching { HomeLayout.valueOf(p[Keys.HOME_LAYOUT] ?: HomeLayout.ORBIT_DIAL.name) }
-            .getOrDefault(HomeLayout.ORBIT_DIAL)
+        val homeLayout = runCatching { HomeLayout.valueOf(p[Keys.HOME_LAYOUT] ?: HomeLayout.THUMB_ARC.name) }
+            .getOrDefault(HomeLayout.THUMB_ARC)
         val badgeStyle = runCatching {
             NotificationBadgeStyle.valueOf(p[Keys.NOTIFICATION_BADGE_STYLE] ?: NotificationBadgeStyle.COUNT.name)
         }.getOrDefault(NotificationBadgeStyle.COUNT)
@@ -156,7 +157,26 @@ class PreferencesRepository(private val context: Context) {
     }
 
     suspend fun setHomeLayout(layout: HomeLayout) {
-        context.spineDataStore.edit { it[Keys.HOME_LAYOUT] = layout.name }
+        context.spineDataStore.edit {
+            it[Keys.HOME_LAYOUT] = layout.name
+            it[Keys.MIGRATED_V22_THUMB_ARC] = true
+        }
+    }
+
+    /**
+     * One-time v2.2.0 upgrade migration: switches existing Orbit Dial users onto the new
+     * Thumb Arc default once, while preserving manual layout changes made afterward.
+     */
+    suspend fun ensureV22ThumbArcMigration() {
+        context.spineDataStore.edit { p ->
+            if (p[Keys.MIGRATED_V22_THUMB_ARC] != true) {
+                val current = p[Keys.HOME_LAYOUT]
+                if (current == null || current == HomeLayout.ORBIT_DIAL.name) {
+                    p[Keys.HOME_LAYOUT] = HomeLayout.THUMB_ARC.name
+                }
+                p[Keys.MIGRATED_V22_THUMB_ARC] = true
+            }
+        }
     }
 
     suspend fun setHaloRingEnabled(enabled: Boolean) {
@@ -320,6 +340,7 @@ class PreferencesRepository(private val context: Context) {
         context.spineDataStore.edit { p ->
             p[Keys.THEME_MODE] = restored.themeMode.name
             p[Keys.HOME_LAYOUT] = restored.homeLayout.name
+            p[Keys.MIGRATED_V22_THUMB_ARC] = true
             p[Keys.HALO_RING_ENABLED] = restored.haloRingEnabled
             p[Keys.NOTIFICATION_BADGE_STYLE] = restored.notificationBadgeStyle.name
             p[Keys.RAIL_SIDE] = restored.railSide.name

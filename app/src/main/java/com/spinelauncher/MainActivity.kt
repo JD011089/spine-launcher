@@ -56,6 +56,7 @@ import com.spinelauncher.ui.components.OrbitDialHomeScreen
 import com.spinelauncher.ui.components.SpineDrawerScreen
 import com.spinelauncher.ui.components.SpineHomeScreen
 import com.spinelauncher.ui.components.SpineSettingsSheet
+import com.spinelauncher.ui.components.ThumbArcHomeScreen
 import com.spinelauncher.ui.theme.LocalSpinePalette
 import com.spinelauncher.ui.theme.SpineArchitecturalBackdrop
 import com.spinelauncher.ui.theme.SpineTheme
@@ -292,6 +293,39 @@ private fun SpineLauncherRoot(
                 exit = fadeOut(tween(180))
             ) {
                 when (state.prefs.homeLayout) {
+                    HomeLayout.THUMB_ARC -> {
+                        ThumbArcHomeScreen(
+                            state = state,
+                            iconCache = viewModel.iconCache,
+                            onLaunchApp = { app -> viewModel.launchApp(app) },
+                            onLaunchShortcut = viewModel::launchShortcut,
+                            onOpenCalendarEvent = viewModel::openCalendarEvent,
+                            onRefreshWeatherOrSettings = viewModel::refreshWeatherOrOpenSettings,
+                            onOpenAlertDigest = { viewModel.setAlertDigestOpen(true) },
+                            onMediaPlayPause = viewModel::toggleMediaPlayPause,
+                            onMediaSkipNext = viewModel::skipMediaNext,
+                            onMediaSkipPrev = viewModel::skipMediaPrevious,
+                            onExecuteQuickAction = viewModel::executeQuickAction,
+                            onResetTimer = viewModel::resetTimer,
+                            onToggleSubTray = viewModel::toggleSubTray,
+                            onCloseSubTray = viewModel::closeSubTray,
+                            onCustomizeSubTray = viewModel::openSubTrayCustomizer,
+                            onDismissNotification = viewModel::dismissNotification,
+                            onSelectDeck = viewModel::selectDeck,
+                            onEditDeckDirect = { idx ->
+                                viewModel.setSettingsOpen(true)
+                                viewModel.setEditingDeck(idx)
+                            },
+                            onCycleDeck = viewModel::cycleDeck,
+                            onOpenDrawer = { viewModel.setDrawerOpen(true) },
+                            onExpandShade = viewModel::expandNotificationShade,
+                            onDoubleTapSleep = viewModel::triggerDoubleTapSleep,
+                            onOpenGoogleFeed = viewModel::openGoogleDiscoverFeed,
+                            onOpenSettings = { viewModel.setSettingsOpen(true) },
+                            modifier = Modifier.blur(blurRadius)
+                        )
+                    }
+
                     HomeLayout.ORBIT_DIAL -> {
                         OrbitDialHomeScreen(
                             state = state,

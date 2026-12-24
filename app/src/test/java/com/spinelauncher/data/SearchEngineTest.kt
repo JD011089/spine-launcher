@@ -220,4 +220,53 @@ class SearchEngineTest {
         assertTrue(acronym > 0)
         assertEquals(0, miss)
     }
+
+    @Test
+    fun thumbArcGeometry_neverClipsAndKeepsClearanceAcrossDeviceWidths() {
+        val widths = listOf(360f, 390f, 411f, 440f) // Compact phone through Galaxy S26 Ultra
+        val iconSizes = listOf(46f, 50f, 58f)
+
+        for (w in widths) {
+            for (reqIcon in iconSizes) {
+                val m = com.spinelauncher.ui.components.ThumbArcGeometry.computeMetrics(w, reqIcon)
+                val cx = w / 2f
+                val cy = m.containerHeightDp - m.domeBottomPadDp - m.domeDiameterDp / 2f
+
+                // 1. Flanking quick tools must never touch the center dome horizontally
+                val leftToolsRightEdge = m.toolSidePaddingDp + (2f * m.toolButtonSizeDp) + m.toolGapDp
+                val domeLeftEdge = cx - m.domeDiameterDp / 2f
+                assertTrue("Tools collided with dome at w=$w", domeLeftEdge - leftToolsRightEdge >= 14f)
+
+                // 2. Every app orb (1..6 apps) stays strictly inside horizontal/top bounds and clears dome & tools
+                for (count in 1..6) {
+                    val angles = com.spinelauncher.ui.components.ThumbArcGeometry.arcAnglesDegrees(count)
+                    assertEquals(count, angles.size)
+                    angles.forEach { deg ->
+                        val rad = deg * Math.PI / 180.0
+                        val ix = cx + (kotlin.math.cos(rad) * m.arcRadiusDp).toFloat()
+                        val iy = cy + (kotlin.math.sin(rad) * m.arcRadiusDp).toFloat()
+
+                        // Horizontal bounds check (at least 18dp safe margin from screen edges)
+                        assertTrue("Left clip at w=$w count=$count deg=$deg", ix - m.iconSizeDp / 2f >= 16f)
+                        assertTrue("Right clip at w=$w count=$count deg=$deg", ix + m.iconSizeDp / 2f <= w - 16f)
+                        // Top bounds check (room for top-right notification badge)
+                        assertTrue("Top clip at w=$w count=$count deg=$deg", iy - m.iconSizeDp / 2f >= 8f)
+                        // Clearance above flanking quick tools (including 16dp app label below orb)
+                        val toolTopY = m.containerHeightDp - (m.domeBottomPadDp + 4f + m.toolButtonSizeDp)
+                        val labelBottomY = iy + m.iconSizeDp / 2f + 16f
+                        assertTrue("Icon label collided with tools at w=$w count=$count", toolTopY - labelBottomY >= 20f)
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun spineBackupCodec_roundTripsThumbArcLayout() {
+        val prefs = LauncherPrefs(homeLayout = HomeLayout.THUMB_ARC, haloRingEnabled = true)
+        val json = SpineBackupCodec.exportToJson(prefs)
+        val restored = SpineBackupCodec.importFromJson(json)
+        assertEquals(HomeLayout.THUMB_ARC, restored?.homeLayout)
+        assertEquals(true, restored?.haloRingEnabled)
+    }
 }

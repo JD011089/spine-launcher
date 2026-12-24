@@ -22,6 +22,7 @@ enum class DrawerMode {
 }
 
 enum class HomeLayout {
+    THUMB_ARC,
     ORBIT_DIAL,
     SPINE_RAIL
 }
@@ -117,7 +118,7 @@ data class DeckConfig(
 
 data class LauncherPrefs(
     val themeMode: ThemeMode = ThemeMode.AUTO_WALLPAPER,
-    val homeLayout: HomeLayout = HomeLayout.ORBIT_DIAL,
+    val homeLayout: HomeLayout = HomeLayout.THUMB_ARC,
     val haloRingEnabled: Boolean = true,
     val notificationBadgeStyle: NotificationBadgeStyle = NotificationBadgeStyle.COUNT,
     val railSide: RailSide = RailSide.RIGHT,

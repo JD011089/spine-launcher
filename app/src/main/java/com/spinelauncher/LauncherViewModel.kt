@@ -163,6 +163,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     init {
         viewModelScope.launch {
+            prefsRepo.ensureV22ThumbArcMigration()
+        }
+
+        viewModelScope.launch {
             installedPacks.value = iconCache.discoverIconPacks()
         }
 
@@ -874,10 +878,11 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun toggleAppInDeck(deckIndex: Int, appId: String) {
         val deck = uiState.value.decks.getOrNull(deckIndex) ?: return
+        val maxApps = if (uiState.value.prefs.homeLayout == com.spinelauncher.data.HomeLayout.SPINE_RAIL) 7 else 6
         val updated = deck.appIds.toMutableList()
         if (appId in updated) {
             if (updated.size > 1) updated.remove(appId)
-        } else if (updated.size < 7) {
+        } else if (updated.size < maxApps) {
             updated.add(appId)
         }
         viewModelScope.launch { prefsRepo.saveDeckApps(deck.id, updated) }

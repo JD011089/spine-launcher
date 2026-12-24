@@ -200,7 +200,7 @@ fun SpineSettingsSheet(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                val deckCap = if (prefs.homeLayout == HomeLayout.ORBIT_DIAL) 6 else 7
+                val deckCap = if (prefs.homeLayout == HomeLayout.SPINE_RAIL) 7 else 6
                 val title = when {
                     editingSubTrayId != null -> {
                         val target = state.allApps.firstOrNull { it.id == editingSubTrayId }
@@ -336,12 +336,16 @@ fun SpineSettingsSheet(
                     val pinnedApps = deck?.appIds?.mapNotNull { appsById[it] }.orEmpty()
                     val selectedIds = deck?.appIds?.toSet().orEmpty()
 
-                    val deckCap = if (prefs.homeLayout == HomeLayout.ORBIT_DIAL) 6 else 7
+                    val deckCap = if (prefs.homeLayout == HomeLayout.SPINE_RAIL) 7 else 6
                     Text(
-                        text = if (prefs.homeLayout == HomeLayout.ORBIT_DIAL)
-                            "Pick up to $deckCap apps orbiting your ${deck?.name ?: "mode"} hub. Reorder with ↑↓, edit Sub-Tray, or rename."
-                        else
-                            "Reorder with ↑↓, customize Sub-Tray or rename pinned apps, or tap below to add up to $deckCap.",
+                        text = when (prefs.homeLayout) {
+                            HomeLayout.THUMB_ARC ->
+                                "Pick up to $deckCap apps fanning across your ${deck?.name ?: "mode"} Thumb Arc. Reorder with ↑↓, edit Sub-Tray, or rename."
+                            HomeLayout.ORBIT_DIAL ->
+                                "Pick up to $deckCap apps orbiting your ${deck?.name ?: "mode"} hub. Reorder with ↑↓, edit Sub-Tray, or rename."
+                            HomeLayout.SPINE_RAIL ->
+                                "Reorder with ↑↓, customize Sub-Tray or rename pinned apps, or tap below to add up to $deckCap."
+                        },
                         color = palette.inkMuted,
                         fontSize = 12.sp
                     )
@@ -671,24 +675,25 @@ fun SpineSettingsSheet(
                                         SectionLabel("HOME LAYOUT")
                                         Spacer(modifier = Modifier.height(4.dp))
                                         Text(
-                                            text = "Pick the radial Orbit Dial hub or classic side Spine Rail.",
+                                            text = "Pick the bottom Thumb Arc, radial Orbit Dial, or classic side Spine Rail.",
                                             color = palette.inkMuted,
                                             fontSize = 11.sp
                                         )
                                         Spacer(modifier = Modifier.height(8.dp))
                                         SegmentedRow(
                                             options = listOf(
+                                                HomeLayout.THUMB_ARC to "Thumb Arc",
                                                 HomeLayout.ORBIT_DIAL to "Orbit Dial",
                                                 HomeLayout.SPINE_RAIL to "Spine Rail"
                                             ),
                                             selected = prefs.homeLayout,
                                             onSelect = onSetHomeLayout
                                         )
-                                        if (prefs.homeLayout == HomeLayout.ORBIT_DIAL) {
+                                        if (prefs.homeLayout != HomeLayout.SPINE_RAIL) {
                                             Spacer(modifier = Modifier.height(6.dp))
                                             ToggleRow(
                                                 title = "Living Halo Progress Ring",
-                                                subtitle = "Glowing arc around the center orb for Battery, Timer & Music",
+                                                subtitle = "Glowing arc around the dome/orb for Battery, Timer & Music",
                                                 checked = prefs.haloRingEnabled,
                                                 onCheckedChange = onSetHaloRingEnabled
                                             )
