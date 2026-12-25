@@ -638,6 +638,201 @@ class SearchEngineTest {
         assertEquals(true, restored?.hidePrivateSpace)
         assertEquals(false, restored?.hideOtherProfiles)
     }
+
+    @Test
+    fun settingsSearchIndex_coversAllCategoriesAndFindsCommonQueries() {
+        // Every SettingsCategory must be represented in the search catalog
+        val indexedCategories = SettingsSearchIndex.entries.map { it.category }.toSet()
+        assertEquals(SettingsCategory.entries.toSet(), indexedCategories)
+
+        // Blank query returns empty
+        assertTrue(SettingsSearchIndex.search("   ").isEmpty())
+
+        // Common user searches land in the exact expected category
+        assertEquals(
+            SettingsCategory.HOME_DECKS,
+            SettingsSearchIndex.search("hide deck pills").firstOrNull()?.category
+        )
+        assertEquals(
+            SettingsCategory.APPEARANCE,
+            SettingsSearchIndex.search("wallpaper").firstOrNull()?.category
+        )
+        assertEquals(
+            SettingsCategory.ICONS_SIZES,
+            SettingsSearchIndex.search("clock scale").firstOrNull()?.category
+        )
+        assertEquals(
+            SettingsCategory.ICONS_SIZES,
+            SettingsSearchIndex.search("badges").firstOrNull()?.category
+        )
+        assertEquals(
+            SettingsCategory.DRAWER_PRIVACY,
+            SettingsSearchIndex.search("private space").firstOrNull()?.category
+        )
+        assertEquals(
+            SettingsQuickAction.MANAGE_HIDDEN_APPS,
+            SettingsSearchIndex.search("hidden apps").firstOrNull()?.quickAction
+        )
+        assertEquals(
+            SettingsCategory.GESTURES_WEATHER,
+            SettingsSearchIndex.search("celsius").firstOrNull()?.category
+        )
+        assertEquals(
+            SettingsCategory.SYSTEM_UPDATES,
+            SettingsSearchIndex.search("backup").firstOrNull()?.category
+        )
+        assertEquals(
+            SettingsCategory.SYSTEM_UPDATES,
+            SettingsSearchIndex.search("feedback").firstOrNull()?.category
+        )
+        val musicResult = SettingsSearchIndex.search("music").firstOrNull()
+        assertEquals(SettingsCategory.HOME_DECKS, musicResult?.category)
+        assertEquals(SettingsQuickAction.PICK_PREFERRED_MUSIC_APP, musicResult?.quickAction)
+    }
+
+    @Test
+    fun musicAppCatalog_prioritizesKnownMusicAndPodcastApps() {
+        assertTrue(com.spinelauncher.ui.components.MusicAppCatalog.isLikelyMusicApp("com.spotify.music", "Spotify"))
+        assertTrue(com.spinelauncher.ui.components.MusicAppCatalog.isLikelyMusicApp("com.google.android.apps.youtube.music", "YT Music"))
+        assertTrue(com.spinelauncher.ui.components.MusicAppCatalog.isLikelyMusicApp("com.apple.android.music", "Apple Music"))
+        assertTrue(com.spinelauncher.ui.components.MusicAppCatalog.isLikelyMusicApp("com.maxmpz.audioplayer", "Poweramp"))
+        assertTrue(com.spinelauncher.ui.components.MusicAppCatalog.isLikelyMusicApp("au.com.shiftyjelly.pocketcasts", "Pocket Casts"))
+        assertTrue(com.spinelauncher.ui.components.MusicAppCatalog.isLikelyMusicApp("com.audible.application", "Audible"))
+        assertTrue(!com.spinelauncher.ui.components.MusicAppCatalog.isLikelyMusicApp("com.google.android.calculator", "Calculator"))
+        assertTrue(!com.spinelauncher.ui.components.MusicAppCatalog.isLikelyMusicApp("com.android.settings", "Settings"))
+        assertTrue(!com.spinelauncher.ui.components.MusicAppCatalog.isLikelyMusicApp("com.google.android.gm", "Gmail"))
+    }
+
+    @Test
+    fun spineBackupCodec_roundTripsPreferredMusicAppId() {
+        val prefs = LauncherPrefs(preferredMusicAppId = "com.spotify.music/com.spotify.music.MainActivity")
+        val json = SpineBackupCodec.exportToJson(prefs)
+        val restored = SpineBackupCodec.importFromJson(json)
+        assertEquals("com.spotify.music/com.spotify.music.MainActivity", restored?.preferredMusicAppId)
+    }
+
+    @Test
+    fun livingHaloResolver_computesLiveMusicProgressAndFreezesWhenPaused() {
+        // Idle -> tiny subtle sliver
+        assertEquals(0.06f, LivingHaloResolver.musicProgress(null, 10_000L), 0.001f)
+
+        // Playing track: 60s in + 30s elapsed out of 180s = 50%
+        val playing = NowPlayingInfo(
+            title = "Midnight City",
+            artist = "M83",
+            packageName = "com.spotify.music",
+            isPlaying = true,
+            durationMs = 180_000L,
+            positionMs = 60_000L,
+            playbackSpeed = 1f,
+            positionUpdateElapsedMs = 1_000L
+        )
+        assertEquals(0.50f, LivingHaloResolver.musicProgress(playing, 31_000L), 0.001f)
+        // Clamps cleanly at 100% once elapsed passes duration
+        assertEquals(1.0f, LivingHaloResolver.musicProgress(playing, 200_000L), 0.001f)
+
+        // Paused track freezes right at its paused position regardless of elapsed time
+        val paused = playing.copy(isPlaying = false, positionMs = 45_000L)
+        assertEquals(0.25f, LivingHaloResolver.musicProgress(paused, 999_000L), 0.001f)
+
+        // Player reporting playbackSpeed = 0f while STATE_PLAYING must still advance at 1x speed
+        val zeroSpeedPlaying = playing.copy(playbackSpeed = 0f)
+        assertEquals(0.50f, LivingHaloResolver.musicProgress(zeroSpeedPlaying, 31_000L), 0.001f)
+
+        // Live stream without durationMs advances smoothly instead of jumping to a hardcoded pause angle
+        val streamPlaying = NowPlayingInfo(
+            title = "Lofi Radio",
+            artist = "Live",
+            packageName = "com.example.radio",
+            isPlaying = true,
+            durationMs = 0L,
+            positionMs = 15_000L,
+            playbackSpeed = 1f,
+            positionUpdateElapsedMs = 1_000L
+        )
+        assertEquals(0.50f, LivingHaloResolver.musicProgress(streamPlaying, 16_000L), 0.001f)
+        val streamPaused = streamPlaying.copy(isPlaying = false, positionMs = 30_000L)
+        assertEquals(0.50f, LivingHaloResolver.musicProgress(streamPaused, 999_000L), 0.001f)
+    }
+
+    @Test
+    fun livingHaloResolver_resolvesWeatherColorsAndDailyRangeProgress() {
+        fun sample(temp: Int, high: Int, low: Int, wmo: Int, unit: String = "°F") = WeatherGlance(
+            tempDisplay = temp,
+            highDisplay = high,
+            lowDisplay = low,
+            condition = WeatherRepository.wmoCodeLabel(wmo),
+            locationName = "Test",
+            unitSymbol = unit,
+            wmoCode = wmo,
+            updatedAtMillis = 0L
+        )
+
+        // Daily temperature arc between Low and High
+        assertEquals(0.50f, LivingHaloResolver.weatherProgress(sample(60, high = 70, low = 50, wmo = 0)), 0.001f)
+        assertEquals(1.0f, LivingHaloResolver.weatherProgress(sample(70, high = 70, low = 50, wmo = 0)), 0.001f)
+
+        // Thermal & Sky colors (Fahrenheit)
+        assertEquals(LivingHaloResolver.COLOR_FREEZING_BLUE, LivingHaloResolver.weatherColorArgb(sample(24, 30, 18, wmo = 0)))
+        assertEquals(LivingHaloResolver.COLOR_COLD_BLUE, LivingHaloResolver.weatherColorArgb(sample(44, 50, 38, wmo = 1)))
+        assertEquals(LivingHaloResolver.COLOR_CLEAR_SKY_BLUE, LivingHaloResolver.weatherColorArgb(sample(65, 70, 55, wmo = 0)))
+        assertEquals(LivingHaloResolver.COLOR_WARM_ORANGE, LivingHaloResolver.weatherColorArgb(sample(78, 82, 64, wmo = 0)))
+        assertEquals(LivingHaloResolver.COLOR_HOT_RED, LivingHaloResolver.weatherColorArgb(sample(94, 98, 76, wmo = 0)))
+
+        // Sky conditions: Overcast gray, Rain blue, Thunderstorm violet
+        assertEquals(LivingHaloResolver.COLOR_CLOUDY_GRAY, LivingHaloResolver.weatherColorArgb(sample(62, 66, 54, wmo = 3)))
+        assertEquals(LivingHaloResolver.COLOR_RAIN_BLUE, LivingHaloResolver.weatherColorArgb(sample(60, 64, 52, wmo = 61)))
+        assertEquals(LivingHaloResolver.COLOR_STORM_VIOLET, LivingHaloResolver.weatherColorArgb(sample(76, 80, 68, wmo = 95)))
+
+        // Celsius normalization: 0°C -> Freezing, 32°C (~90°F) -> Hot Red
+        assertEquals(LivingHaloResolver.COLOR_FREEZING_BLUE, LivingHaloResolver.weatherColorArgb(sample(0, 2, -4, wmo = 0, unit = "°C")))
+        assertEquals(LivingHaloResolver.COLOR_HOT_RED, LivingHaloResolver.weatherColorArgb(sample(32, 34, 24, wmo = 0, unit = "°C")))
+    }
+
+    @Test
+    fun weatherAppCatalog_detectsSamsungPixelAndThirdPartyWeatherApps() {
+        assertTrue(com.spinelauncher.ui.components.WeatherAppCatalog.isLikelyWeatherApp("com.sec.android.daemonapp", "Weather"))
+        assertTrue(com.spinelauncher.ui.components.WeatherAppCatalog.isLikelyWeatherApp("com.google.android.apps.weather", "Pixel Weather"))
+        assertTrue(com.spinelauncher.ui.components.WeatherAppCatalog.isLikelyWeatherApp("org.breezyweather", "Breezy Weather"))
+        assertTrue(com.spinelauncher.ui.components.WeatherAppCatalog.isLikelyWeatherApp("com.accuweather.android", "AccuWeather"))
+        assertTrue(!com.spinelauncher.ui.components.WeatherAppCatalog.isLikelyWeatherApp("com.spotify.music", "Spotify"))
+        assertTrue(!com.spinelauncher.ui.components.WeatherAppCatalog.isLikelyWeatherApp("com.android.settings", "Settings"))
+
+        val wxSearch = SettingsSearchIndex.search("google weather").firstOrNull()
+        assertEquals(SettingsCategory.HOME_DECKS, wxSearch?.category)
+        assertEquals(SettingsQuickAction.PICK_PREFERRED_WEATHER_APP, wxSearch?.quickAction)
+    }
+
+    @Test
+    fun spineBackupCodec_roundTripsGoogleWeatherAndLightStudioWallpapers() {
+        val prefs = LauncherPrefs(
+            preferredWeatherAppId = LauncherPrefs.GOOGLE_WEATHER_APP_ID,
+            studioWallpaper = StudioWallpaper.PORCELAIN_DAWN,
+            expressiveWidget = ExpressiveHomeWidget.MUSIC_WAVE,
+            centerHubFace = CenterHubFace.MEDIA,
+            showOtherDeckAlerts = false,
+            autoDayNightWallpaperPair = true,
+            lightStudioWallpaper = StudioWallpaper.SKY_CERAMIC,
+            darkStudioWallpaper = StudioWallpaper.OBSIDIAN_RIDGE
+        )
+        val json = SpineBackupCodec.exportToJson(prefs)
+        val restored = SpineBackupCodec.importFromJson(json)
+        assertEquals(LauncherPrefs.GOOGLE_WEATHER_APP_ID, restored?.preferredWeatherAppId)
+        assertEquals(StudioWallpaper.PORCELAIN_DAWN, restored?.studioWallpaper)
+        assertEquals(ExpressiveHomeWidget.MUSIC_WAVE, restored?.expressiveWidget)
+        assertEquals(CenterHubFace.MEDIA, restored?.centerHubFace)
+        assertEquals(false, restored?.showOtherDeckAlerts)
+        assertEquals(true, restored?.autoDayNightWallpaperPair)
+        assertEquals(StudioWallpaper.SKY_CERAMIC, restored?.lightStudioWallpaper)
+        assertEquals(StudioWallpaper.OBSIDIAN_RIDGE, restored?.darkStudioWallpaper)
+        assertTrue(StudioWallpaper.entries.count { it.alwaysLight } >= 4)
+        assertTrue(LatestReleaseNotes.highlights.isNotEmpty())
+        assertEquals(
+            SettingsCategory.SYSTEM_UPDATES,
+            SettingsSearchIndex.search("changelog").firstOrNull()?.category
+        )
+    }
 }
+
 
 

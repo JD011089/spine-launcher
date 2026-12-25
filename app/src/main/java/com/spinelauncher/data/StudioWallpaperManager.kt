@@ -76,6 +76,67 @@ object StudioWallpaperManager {
         }
     }
 
+    private fun customPhotoFile(context: Context, isDay: Boolean): java.io.File {
+        val dir = java.io.File(context.filesDir, "spine_wallpapers").apply { mkdirs() }
+        return java.io.File(dir, if (isDay) "day_wallpaper.jpg" else "night_wallpaper.jpg")
+    }
+
+    fun hasCustomPhotoWallpaper(context: Context, isDay: Boolean): Boolean {
+        val f = customPhotoFile(context, isDay)
+        return f.exists() && f.length() > 0L
+    }
+
+    suspend fun saveCustomPhotoWallpaper(
+        context: Context,
+        uri: android.net.Uri,
+        isDay: Boolean
+    ): Boolean = withContext(Dispatchers.IO) {
+        runCatching {
+            val metrics = context.resources.displayMetrics
+            val (reqW, reqH) = computeRenderSize(metrics.widthPixels, metrics.heightPixels)
+
+            val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            context.contentResolver.openInputStream(uri)?.use {
+                android.graphics.BitmapFactory.decodeStream(it, null, bounds)
+            }
+            var sampleSize = 1
+            while ((bounds.outWidth / sampleSize) > reqW * 2 && (bounds.outHeight / sampleSize) > reqH * 2) {
+                sampleSize *= 2
+            }
+            val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = sampleSize }
+            val decoded = context.contentResolver.openInputStream(uri)?.use {
+                android.graphics.BitmapFactory.decodeStream(it, null, opts)
+            } ?: return@runCatching false
+
+            val outFile = customPhotoFile(context, isDay)
+            java.io.FileOutputStream(outFile).use { fos ->
+                decoded.compress(Bitmap.CompressFormat.JPEG, 92, fos)
+            }
+            if (!decoded.isRecycled) decoded.recycle()
+            true
+        }.getOrDefault(false)
+    }
+
+    suspend fun applyCustomPhotoWallpaper(
+        context: Context,
+        isDay: Boolean,
+        target: StudioWallpaperTarget
+    ): Boolean = withContext(Dispatchers.IO) {
+        val file = customPhotoFile(context, isDay)
+        if (!file.exists()) return@withContext false
+        val wm = WallpaperManager.getInstance(context)
+        if (!wm.isWallpaperSupported || !wm.isSetWallpaperAllowed) return@withContext false
+        val bitmap = android.graphics.BitmapFactory.decodeFile(file.absolutePath) ?: return@withContext false
+        try {
+            wm.setBitmap(bitmap, null, true, resolveWallpaperFlags(target))
+            true
+        } catch (_: Exception) {
+            false
+        } finally {
+            if (!bitmap.isRecycled) bitmap.recycle()
+        }
+    }
+
     internal fun renderBitmap(
         wallpaper: StudioWallpaper,
         isLight: Boolean,
@@ -87,13 +148,18 @@ object StudioWallpaperManager {
         val w = width.toFloat()
         val h = height.toFloat()
 
+        val effectiveLight = if (wallpaper.alwaysLight) true else isLight
         when (wallpaper) {
-            StudioWallpaper.SUNLIT_ATRIUM -> drawSunlitAtrium(canvas, w, h, isLight)
-            StudioWallpaper.OBSIDIAN_RIDGE -> drawObsidianRidge(canvas, w, h, isLight)
-            StudioWallpaper.BOTANICAL_MIST -> drawBotanicalMist(canvas, w, h, isLight)
-            StudioWallpaper.AMBER_HORIZON -> drawAmberHorizon(canvas, w, h, isLight)
-            StudioWallpaper.MONOLITH_LINEN -> drawMonolithLinen(canvas, w, h, isLight)
-            StudioWallpaper.DEEP_AURORA -> drawDeepAurora(canvas, w, h, isLight)
+            StudioWallpaper.SUNLIT_ATRIUM -> drawSunlitAtrium(canvas, w, h, effectiveLight)
+            StudioWallpaper.OBSIDIAN_RIDGE -> drawObsidianRidge(canvas, w, h, effectiveLight)
+            StudioWallpaper.BOTANICAL_MIST -> drawBotanicalMist(canvas, w, h, effectiveLight)
+            StudioWallpaper.AMBER_HORIZON -> drawAmberHorizon(canvas, w, h, effectiveLight)
+            StudioWallpaper.MONOLITH_LINEN -> drawMonolithLinen(canvas, w, h, effectiveLight)
+            StudioWallpaper.DEEP_AURORA -> drawDeepAurora(canvas, w, h, effectiveLight)
+            StudioWallpaper.PORCELAIN_DAWN -> drawPorcelainDawn(canvas, w, h)
+            StudioWallpaper.SKY_CERAMIC -> drawSkyCeramic(canvas, w, h)
+            StudioWallpaper.SAGE_TERRACE -> drawSageTerrace(canvas, w, h)
+            StudioWallpaper.SANDSTONE_MIST -> drawSandstoneMist(canvas, w, h)
         }
         return bitmap
     }
@@ -254,6 +320,46 @@ object StudioWallpaperManager {
         val ribbonB = if (isLight) 0x4434D399.toInt() else 0x3634D399.toInt()
         drawRadialOrb(canvas, w * 0.25f, h * 0.28f, w * 0.85f, ribbonA)
         drawRadialOrb(canvas, w * 0.78f, h * 0.70f, w * 0.80f, ribbonB)
+    }
+
+    private fun drawPorcelainDawn(canvas: Canvas, w: Float, h: Float) {
+        drawVerticalGradient(
+            canvas, w, h,
+            intArrayOf(0xFFFFF8F0.toInt(), 0xFFFBE9D7.toInt(), 0xFFF3DAC6.toInt())
+        )
+        drawRadialOrb(canvas, w * 0.76f, h * 0.24f, w * 0.82f, 0x70FDBA74.toInt())
+        drawRadialOrb(canvas, w * 0.20f, h * 0.72f, w * 0.78f, 0x55FDA4AF.toInt())
+    }
+
+    private fun drawSkyCeramic(canvas: Canvas, w: Float, h: Float) {
+        drawVerticalGradient(
+            canvas, w, h,
+            intArrayOf(0xFFF4F9FF.toInt(), 0xFFE3F0FC.toInt(), 0xFFD2E5F8.toInt())
+        )
+        drawRadialOrb(canvas, w * 0.24f, h * 0.22f, w * 0.84f, 0x667DD3FC.toInt())
+        drawRadialOrb(canvas, w * 0.82f, h * 0.68f, w * 0.78f, 0x52A5B4FC.toInt())
+    }
+
+    private fun drawSageTerrace(canvas: Canvas, w: Float, h: Float) {
+        drawVerticalGradient(
+            canvas, w, h,
+            intArrayOf(0xFFF6FAF5.toInt(), 0xFFE7F1E7.toInt(), 0xFFD7E7D9.toInt())
+        )
+        drawRadialOrb(canvas, w * 0.78f, h * 0.26f, w * 0.76f, 0x6286EFAC.toInt())
+        drawRadialOrb(canvas, w * 0.18f, h * 0.70f, w * 0.82f, 0x4E5EEAD4.toInt())
+    }
+
+    private fun drawSandstoneMist(canvas: Canvas, w: Float, h: Float) {
+        drawVerticalGradient(
+            canvas, w, h,
+            intArrayOf(0xFFFAF7F2.toInt(), 0xFFF0E9DE.toInt(), 0xFFE5DBCD.toInt())
+        )
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.color = 0x45FFFFFF
+        canvas.drawRect(w * 0.14f, 0f, w * 0.42f, h, p)
+        p.color = 0x188C7A62
+        canvas.drawRect(w * 0.56f, 0f, w * 0.82f, h, p)
+        drawRadialOrb(canvas, w * 0.52f, h * 0.30f, w * 0.78f, 0x52FDE68A.toInt())
     }
 
     private fun drawVerticalGradient(canvas: Canvas, w: Float, h: Float, colors: IntArray) {

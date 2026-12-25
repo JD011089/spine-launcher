@@ -1,0 +1,164 @@
+package com.spinelauncher.ui.components
+
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+
+/**
+ * Renders Spine's Living Halo Progress Ring around the circular Dome / Orbit Hub.
+ * - Supports Material 3 Expressive sinusoidal wavy progress while audio is actively playing,
+ *   smoothly flattening to a crisp circular arc when paused or showing Battery / Timer / Weather.
+ * - Optionally draws a glowing playhead bead at the exact live tip of the progress arc.
+ */
+internal fun DrawScope.drawLivingHaloRing(
+    center: Offset,
+    haloDiameterPx: Float,
+    progress: Float,
+    accentColor: Color,
+    trackColor: Color,
+    bloomAlpha: Float,
+    trackStrokePx: Float,
+    bloomStrokePx: Float,
+    coreStrokePx: Float,
+    waveAmplitudePx: Float = 0f,
+    wavePhaseRad: Float = 0f,
+    wavesPerFullCircle: Float = 16f,
+    showPlayheadDot: Boolean = false
+) {
+    val clampedProgress = progress.coerceIn(0.02f, 1f)
+    val sweepDeg = 360f * clampedProgress
+    val baseRadius = haloDiameterPx / 2f
+    val topLeft = Offset(
+        x = center.x - baseRadius,
+        y = center.y - baseRadius
+    )
+    val arcSize = Size(haloDiameterPx, haloDiameterPx)
+
+    // 1. Subtle frosted full-circle rim track (flat remaining portion)
+    drawArc(
+        color = trackColor,
+        startAngle = -90f,
+        sweepAngle = 360f,
+        useCenter = false,
+        topLeft = topLeft,
+        size = arcSize,
+        style = Stroke(width = trackStrokePx, cap = StrokeCap.Round)
+    )
+
+    // 2. Active progress arc (Material 3 Expressive wavy path when playing audio, smooth arc otherwise)
+    if (waveAmplitudePx > 0.12f) {
+        val wavyPath = buildWavyCircularArcPath(
+            center = center,
+            baseRadius = baseRadius,
+            startAngleDeg = -90f,
+            sweepAngleDeg = sweepDeg,
+            amplitudePx = waveAmplitudePx,
+            phaseRad = wavePhaseRad,
+            wavesPerFullCircle = wavesPerFullCircle
+        )
+        drawPath(
+            path = wavyPath,
+            color = accentColor.copy(alpha = bloomAlpha),
+            style = Stroke(width = bloomStrokePx, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        )
+        drawPath(
+            path = wavyPath,
+            color = accentColor,
+            style = Stroke(width = coreStrokePx, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        )
+    } else {
+        drawArc(
+            color = accentColor.copy(alpha = bloomAlpha),
+            startAngle = -90f,
+            sweepAngle = sweepDeg,
+            useCenter = false,
+            topLeft = topLeft,
+            size = arcSize,
+            style = Stroke(width = bloomStrokePx, cap = StrokeCap.Round)
+        )
+        drawArc(
+            color = accentColor,
+            startAngle = -90f,
+            sweepAngle = sweepDeg,
+            useCenter = false,
+            topLeft = topLeft,
+            size = arcSize,
+            style = Stroke(width = coreStrokePx, cap = StrokeCap.Round)
+        )
+    }
+
+    // 3. Glowing playhead indicator dot right at the live tip of the audio progress ring
+    if (showPlayheadDot) {
+        val tipAngleRad = (-90.0 + sweepDeg.toDouble()) * PI / 180.0
+        val tip = Offset(
+            x = center.x + (baseRadius * cos(tipAngleRad)).toFloat(),
+            y = center.y + (baseRadius * sin(tipAngleRad)).toFloat()
+        )
+        drawCircle(
+            color = accentColor.copy(alpha = (bloomAlpha + 0.16f).coerceIn(0.25f, 0.55f)),
+            radius = coreStrokePx * 2.0f,
+            center = tip
+        )
+        drawCircle(
+            color = Color.White,
+            radius = coreStrokePx * 1.15f,
+            center = tip
+        )
+        drawCircle(
+            color = accentColor,
+            radius = coreStrokePx * 0.72f,
+            center = tip
+        )
+    }
+}
+
+internal fun buildWavyCircularArcPath(
+    center: Offset,
+    baseRadius: Float,
+    startAngleDeg: Float,
+    sweepAngleDeg: Float,
+    amplitudePx: Float,
+    phaseRad: Float,
+    wavesPerFullCircle: Float
+): Path {
+    val path = Path()
+    val safeSweep = sweepAngleDeg.coerceIn(1f, 360f)
+    val steps = (safeSweep * 1.35f).toInt().coerceIn(28, 320)
+    val startRad = startAngleDeg.toDouble() * PI / 180.0
+    val sweepRad = safeSweep.toDouble() * PI / 180.0
+    val taperWindowDeg = minOf(12f, safeSweep * 0.25f)
+    val isFullLoop = safeSweep >= 358f
+
+    for (i in 0..steps) {
+        val frac = i.toFloat() / steps.toFloat()
+        val degAlong = safeSweep * frac
+        val theta = startRad + sweepRad * frac.toDouble()
+        val angleFromStartRad = sweepRad * frac.toDouble()
+
+        val taper = if (isFullLoop) {
+            1f
+        } else {
+            val startT = (degAlong / taperWindowDeg).coerceIn(0f, 1f)
+            val endT = ((safeSweep - degAlong) / taperWindowDeg).coerceIn(0f, 1f)
+            val edge = minOf(startT, endT)
+            // Smoothstep for silk-smooth entry and exit at start/playhead
+            edge * edge * (3f - 2f * edge)
+        }
+
+        val waveOffset = amplitudePx * taper * sin(wavesPerFullCircle.toDouble() * angleFromStartRad - phaseRad.toDouble()).toFloat()
+        val r = baseRadius + waveOffset
+        val x = center.x + (r * cos(theta)).toFloat()
+        val y = center.y + (r * sin(theta)).toFloat()
+
+        if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+    }
+    return path
+}

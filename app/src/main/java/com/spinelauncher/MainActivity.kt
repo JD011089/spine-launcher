@@ -53,11 +53,13 @@ import com.spinelauncher.ui.components.AlertDigestOverlay
 import com.spinelauncher.ui.components.BreathePauseOverlay
 import com.spinelauncher.ui.components.DockShortcutCustomizerOverlay
 import com.spinelauncher.ui.components.InlineTextPromptOverlay
+import com.spinelauncher.ui.components.MusicAppPickerOverlay
 import com.spinelauncher.ui.components.OrbitDialHomeScreen
 import com.spinelauncher.ui.components.SpineDrawerScreen
 import com.spinelauncher.ui.components.SpineHomeScreen
 import com.spinelauncher.ui.components.SpineSettingsSheet
 import com.spinelauncher.ui.components.ThumbArcHomeScreen
+import com.spinelauncher.ui.components.WeatherAppPickerOverlay
 import com.spinelauncher.ui.theme.LocalSpinePalette
 import com.spinelauncher.ui.theme.SpineArchitecturalBackdrop
 import com.spinelauncher.ui.theme.SpineTheme
@@ -103,6 +105,8 @@ class MainActivity : ComponentActivity() {
         viewModel.setSettingsOpen(false)
         viewModel.setAlertDigestOpen(false)
         viewModel.dismissMindfulPause()
+        viewModel.dismissMusicAppPicker()
+        viewModel.dismissWeatherAppPicker()
         viewModel.setEditingQuickNote(false)
         viewModel.setAddingFocusTask(false)
         viewModel.setEditingDockSlot(null)
@@ -119,6 +123,11 @@ private fun SpineLauncherRoot(
 ) {
     val view = LocalView.current
     val context = LocalContext.current
+    val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
+
+    LaunchedEffect(systemDark) {
+        viewModel.setSystemDarkMode(systemDark)
+    }
 
     SideEffect {
         val window = (view.context as? ComponentActivity)?.window ?: return@SideEffect
@@ -183,6 +192,18 @@ private fun SpineLauncherRoot(
                 viewModel.showStatusToast("Could not read backup file")
             }
         }
+    }
+
+    val pickDayPhotoLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) viewModel.saveCustomDayNightPhoto(uri, isDay = true)
+    }
+
+    val pickNightPhotoLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) viewModel.saveCustomDayNightPhoto(uri, isDay = false)
     }
 
     // Native Android AppWidget Picker + Optional Configuration Activity
@@ -258,6 +279,8 @@ private fun SpineLauncherRoot(
             state.managingAnchors -> viewModel.setManagingAnchors(false)
             state.managingMindfulApps -> viewModel.setManagingMindfulApps(false)
             state.managingHiddenApps -> viewModel.setManagingHiddenApps(false)
+            state.isPickingPreferredMusicApp -> viewModel.dismissMusicAppPicker()
+            state.isPickingPreferredWeatherApp -> viewModel.dismissWeatherAppPicker()
             state.isSettingsOpen -> viewModel.setSettingsOpen(false)
             state.isDrawerOpen -> viewModel.setDrawerOpen(false)
             state.expandedSubTrayAppId != null -> viewModel.closeSubTray()
@@ -275,6 +298,8 @@ private fun SpineLauncherRoot(
         !state.prefs.hasCompletedOnboarding ||
         showAccessibilityDisclosure ||
         state.isAlertDigestOpen ||
+        state.isPickingPreferredMusicApp ||
+        state.isPickingPreferredWeatherApp ||
         state.mindfulPauseRequest != null ||
         state.isEditingQuickNote ||
         state.isAddingFocusTask ||
@@ -298,7 +323,7 @@ private fun SpineLauncherRoot(
             if (!state.prefs.useSystemWallpaper) {
                 SpineArchitecturalBackdrop(
                     isLight = state.isLightMode,
-                    wallpaper = state.prefs.studioWallpaper,
+                    wallpaper = state.activeStudioWallpaper,
                     modifier = Modifier.blur(blurRadius)
                 )
             }
@@ -321,9 +346,18 @@ private fun SpineLauncherRoot(
                             onRefreshWeatherOrSettings = viewModel::refreshWeatherOrOpenSettings,
                             onOpenAlertDigest = { viewModel.setAlertDigestOpen(true) },
                             onOpenQuickNoteEditor = { viewModel.setEditingQuickNote(true) },
+                            onToggleFocusTask = viewModel::toggleFocusTask,
+                            onOpenAddFocusTask = { viewModel.setAddingFocusTask(true) },
                             onMediaPlayPause = viewModel::toggleMediaPlayPause,
                             onMediaSkipNext = viewModel::skipMediaNext,
                             onMediaSkipPrev = viewModel::skipMediaPrevious,
+                            onOpenMusicAppOrPicker = viewModel::openPreferredMusicAppOrPicker,
+                            onOpenMusicAppPicker = { viewModel.openMusicAppPicker(launchOnSelect = false) },
+                            onOpenWeatherAppOrPicker = viewModel::openPreferredWeatherAppOrPicker,
+                            onOpenWeatherAppPicker = { viewModel.openWeatherAppPicker(launchOnSelect = false) },
+                            onSelectCenterHubFace = viewModel::setCenterHubFace,
+                            onCycleCenterHubFace = viewModel::cycleCenterHubFace,
+                            onOpenNotificationAccess = viewModel::openNotificationAccessSettings,
                             onExecuteQuickAction = viewModel::executeQuickAction,
                             onExecuteDockSlot = viewModel::executeDockSlot,
                             onCustomizeDockSlot = viewModel::openDockSlotCustomizer,
@@ -356,9 +390,18 @@ private fun SpineLauncherRoot(
                             onOpenCalendarEvent = viewModel::openCalendarEvent,
                             onRefreshWeatherOrSettings = viewModel::refreshWeatherOrOpenSettings,
                             onOpenAlertDigest = { viewModel.setAlertDigestOpen(true) },
+                            onOpenQuickNoteEditor = { viewModel.setEditingQuickNote(true) },
+                            onToggleFocusTask = viewModel::toggleFocusTask,
+                            onOpenAddFocusTask = { viewModel.setAddingFocusTask(true) },
                             onMediaPlayPause = viewModel::toggleMediaPlayPause,
                             onMediaSkipNext = viewModel::skipMediaNext,
                             onMediaSkipPrev = viewModel::skipMediaPrevious,
+                            onOpenMusicAppOrPicker = viewModel::openPreferredMusicAppOrPicker,
+                            onOpenMusicAppPicker = { viewModel.openMusicAppPicker(launchOnSelect = false) },
+                            onOpenWeatherAppOrPicker = viewModel::openPreferredWeatherAppOrPicker,
+                            onOpenWeatherAppPicker = { viewModel.openWeatherAppPicker(launchOnSelect = false) },
+                            onCycleCenterHubFace = viewModel::cycleCenterHubFace,
+                            onOpenNotificationAccess = viewModel::openNotificationAccessSettings,
                             onExecuteQuickAction = viewModel::executeQuickAction,
                             onExecuteDockSlot = viewModel::executeDockSlot,
                             onCustomizeDockSlot = viewModel::openDockSlotCustomizer,
@@ -549,12 +592,19 @@ private fun SpineLauncherRoot(
                     onSetDrawerMode = viewModel::setDrawerMode,
                     onSetUseSystemWallpaper = viewModel::setUseSystemWallpaper,
                     onSetStudioWallpaper = viewModel::setStudioWallpaper,
+                    onSetAutoDayNightWallpaperPair = viewModel::setAutoDayNightWallpaperPair,
+                    onSetLightStudioWallpaper = viewModel::setLightStudioWallpaper,
+                    onSetDarkStudioWallpaper = viewModel::setDarkStudioWallpaper,
+                    onPickDayPhoto = { pickDayPhotoLauncher.launch(arrayOf("image/*")) },
+                    onPickNightPhoto = { pickNightPhotoLauncher.launch(arrayOf("image/*")) },
                     onApplyStudioWallpaperTo = viewModel::applyStudioWallpaperTo,
                     onSetMaterialYouEnabled = viewModel::setMaterialYouEnabled,
                     onOpenSystemWallpaperPicker = viewModel::openSystemWallpaperPicker,
                     onSetHideStatusBar = viewModel::setHideStatusBar,
                     onSetHideDeckBar = viewModel::setHideDeckBar,
+                    onSetShowOtherDeckAlerts = viewModel::setShowOtherDeckAlerts,
                     onSetCanvasMode = viewModel::setCanvasMode,
+                    onSetExpressiveWidget = viewModel::setExpressiveWidget,
                     onSetCanvasWidgetHeightDp = viewModel::setCanvasWidgetHeightDp,
                     onPickWidget = {
                         viewModel.setSettingsOpen(false)
@@ -626,7 +676,44 @@ private fun SpineLauncherRoot(
                         locationPermissionLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
                     },
                     onOpenDefaultLauncher = viewModel::openDefaultLauncherSettings,
+                    onPickPreferredMusicApp = { viewModel.openMusicAppPicker(launchOnSelect = false) },
+                    onPickPreferredWeatherApp = { viewModel.openWeatherAppPicker(launchOnSelect = false) },
                     onClose = { viewModel.setSettingsOpen(false) }
+                )
+            }
+
+            // Preferred Music App Picker Overlay (for Circular Music Dome & Settings)
+            AnimatedVisibility(
+                visible = state.isPickingPreferredMusicApp,
+                enter = fadeIn(tween(180)) + slideInVertically(tween(220)) { it / 10 },
+                exit = fadeOut(tween(150)) + slideOutVertically(tween(180)) { it / 12 }
+            ) {
+                MusicAppPickerOverlay(
+                    allApps = state.allApps,
+                    selectedAppId = state.prefs.preferredMusicAppId,
+                    prefs = state.prefs,
+                    iconCache = viewModel.iconCache,
+                    onSelectApp = viewModel::selectPreferredMusicApp,
+                    onClearPreferred = viewModel::clearPreferredMusicApp,
+                    onDismiss = viewModel::dismissMusicAppPicker
+                )
+            }
+
+            // Preferred Weather App Picker Overlay (for Circular Weather Dome & Settings — includes Google Weather)
+            AnimatedVisibility(
+                visible = state.isPickingPreferredWeatherApp,
+                enter = fadeIn(tween(180)) + slideInVertically(tween(220)) { it / 10 },
+                exit = fadeOut(tween(150)) + slideOutVertically(tween(180)) { it / 12 }
+            ) {
+                WeatherAppPickerOverlay(
+                    allApps = state.allApps,
+                    selectedAppId = state.prefs.preferredWeatherAppId,
+                    prefs = state.prefs,
+                    iconCache = viewModel.iconCache,
+                    onSelectGoogleWeather = viewModel::selectGoogleWeather,
+                    onSelectApp = viewModel::selectPreferredWeatherApp,
+                    onClearPreferred = viewModel::clearPreferredWeatherApp,
+                    onDismiss = viewModel::dismissWeatherAppPicker
                 )
             }
 

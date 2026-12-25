@@ -313,13 +313,18 @@ fun SpineArchitecturalBackdrop(
     wallpaper: StudioWallpaper = StudioWallpaper.SUNLIT_ATRIUM,
     modifier: Modifier = Modifier
 ) {
+    val effectiveLight = if (wallpaper.alwaysLight) true else isLight
     when (wallpaper) {
-        StudioWallpaper.SUNLIT_ATRIUM -> SunlitAtriumBackdrop(isLight, modifier)
-        StudioWallpaper.OBSIDIAN_RIDGE -> ObsidianRidgeBackdrop(isLight, modifier)
-        StudioWallpaper.BOTANICAL_MIST -> BotanicalMistBackdrop(isLight, modifier)
-        StudioWallpaper.AMBER_HORIZON -> AmberHorizonBackdrop(isLight, modifier)
-        StudioWallpaper.MONOLITH_LINEN -> MonolithLinenBackdrop(isLight, modifier)
-        StudioWallpaper.DEEP_AURORA -> DeepAuroraBackdrop(isLight, modifier)
+        StudioWallpaper.SUNLIT_ATRIUM -> SunlitAtriumBackdrop(effectiveLight, modifier)
+        StudioWallpaper.OBSIDIAN_RIDGE -> ObsidianRidgeBackdrop(effectiveLight, modifier)
+        StudioWallpaper.BOTANICAL_MIST -> BotanicalMistBackdrop(effectiveLight, modifier)
+        StudioWallpaper.AMBER_HORIZON -> AmberHorizonBackdrop(effectiveLight, modifier)
+        StudioWallpaper.MONOLITH_LINEN -> MonolithLinenBackdrop(effectiveLight, modifier)
+        StudioWallpaper.DEEP_AURORA -> DeepAuroraBackdrop(effectiveLight, modifier)
+        StudioWallpaper.PORCELAIN_DAWN -> PorcelainDawnBackdrop(modifier)
+        StudioWallpaper.SKY_CERAMIC -> SkyCeramicBackdrop(modifier)
+        StudioWallpaper.SAGE_TERRACE -> SageTerraceBackdrop(modifier)
+        StudioWallpaper.SANDSTONE_MIST -> SandstoneMistBackdrop(modifier)
     }
 }
 
@@ -514,6 +519,115 @@ private fun DeepAuroraBackdrop(isLight: Boolean, modifier: Modifier) {
                 brush = Brush.radialGradient(listOf(ribbonB, Color.Transparent), Offset(size.width * 0.78f, size.height * 0.70f), size.width * 0.80f),
                 center = Offset(size.width * 0.78f, size.height * 0.70f),
                 radius = size.width * 0.80f
+            )
+        }
+    }
+}
+
+@Composable
+private fun PorcelainDawnBackdrop(modifier: Modifier) {
+    val bg = listOf(Color(0xFFFFF8F0), Color(0xFFFBE9D7), Color(0xFFF3DAC6))
+    Box(modifier = modifier.fillMaxSize().background(Brush.verticalGradient(bg))) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            drawCircle(
+                brush = Brush.radialGradient(
+                    listOf(Color(0x70FDBA74), Color.Transparent),
+                    Offset(size.width * 0.76f, size.height * 0.24f),
+                    size.width * 0.82f
+                ),
+                center = Offset(size.width * 0.76f, size.height * 0.24f),
+                radius = size.width * 0.82f
+            )
+            drawCircle(
+                brush = Brush.radialGradient(
+                    listOf(Color(0x55FDA4AF), Color.Transparent),
+                    Offset(size.width * 0.20f, size.height * 0.72f),
+                    size.width * 0.78f
+                ),
+                center = Offset(size.width * 0.20f, size.height * 0.72f),
+                radius = size.width * 0.78f
+            )
+        }
+    }
+}
+
+@Composable
+private fun SkyCeramicBackdrop(modifier: Modifier) {
+    val bg = listOf(Color(0xFFF4F9FF), Color(0xFFE3F0FC), Color(0xFFD2E5F8))
+    Box(modifier = modifier.fillMaxSize().background(Brush.verticalGradient(bg))) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            drawCircle(
+                brush = Brush.radialGradient(
+                    listOf(Color(0x667DD3FC), Color.Transparent),
+                    Offset(size.width * 0.24f, size.height * 0.22f),
+                    size.width * 0.84f
+                ),
+                center = Offset(size.width * 0.24f, size.height * 0.22f),
+                radius = size.width * 0.84f
+            )
+            drawCircle(
+                brush = Brush.radialGradient(
+                    listOf(Color(0x52A5B4FC), Color.Transparent),
+                    Offset(size.width * 0.82f, size.height * 0.68f),
+                    size.width * 0.78f
+                ),
+                center = Offset(size.width * 0.82f, size.height * 0.68f),
+                radius = size.width * 0.78f
+            )
+        }
+    }
+}
+
+@Composable
+private fun SageTerraceBackdrop(modifier: Modifier) {
+    val bg = listOf(Color(0xFFF6FAF5), Color(0xFFE7F1E7), Color(0xFFD7E7D9))
+    Box(modifier = modifier.fillMaxSize().background(Brush.verticalGradient(bg))) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            drawCircle(
+                brush = Brush.radialGradient(
+                    listOf(Color(0x6286EFAC), Color.Transparent),
+                    Offset(size.width * 0.78f, size.height * 0.26f),
+                    size.width * 0.76f
+                ),
+                center = Offset(size.width * 0.78f, size.height * 0.26f),
+                radius = size.width * 0.76f
+            )
+            drawCircle(
+                brush = Brush.radialGradient(
+                    listOf(Color(0x4E5EEAD4), Color.Transparent),
+                    Offset(size.width * 0.18f, size.height * 0.70f),
+                    size.width * 0.82f
+                ),
+                center = Offset(size.width * 0.18f, size.height * 0.70f),
+                radius = size.width * 0.82f
+            )
+        }
+    }
+}
+
+@Composable
+private fun SandstoneMistBackdrop(modifier: Modifier) {
+    val bg = listOf(Color(0xFFFAF7F2), Color(0xFFF0E9DE), Color(0xFFE5DBCD))
+    Box(modifier = modifier.fillMaxSize().background(Brush.verticalGradient(bg))) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            drawRect(
+                color = Color(0x45FFFFFF),
+                topLeft = Offset(size.width * 0.14f, 0f),
+                size = Size(size.width * 0.28f, size.height)
+            )
+            drawRect(
+                color = Color(0x188C7A62),
+                topLeft = Offset(size.width * 0.56f, 0f),
+                size = Size(size.width * 0.26f, size.height)
+            )
+            drawCircle(
+                brush = Brush.radialGradient(
+                    listOf(Color(0x52FDE68A), Color.Transparent),
+                    Offset(size.width * 0.52f, size.height * 0.30f),
+                    size.width * 0.78f
+                ),
+                center = Offset(size.width * 0.52f, size.height * 0.30f),
+                radius = size.width * 0.78f
             )
         }
     }

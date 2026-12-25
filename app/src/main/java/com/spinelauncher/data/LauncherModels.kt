@@ -67,6 +67,21 @@ enum class CanvasMode {
     CLEAN
 }
 
+enum class ExpressiveHomeWidget(val title: String, val subtitle: String) {
+    NONE("None", "Clean open wallpaper"),
+    WEATHER_BLOOM("Weather Bloom", "Temp, sky glow & hourly"),
+    MUSIC_WAVE("Music Wave", "Album art & wavy bar"),
+    AGENDA_BATTERY("Agenda & Battery", "Next event + live gauge"),
+    FOCUS_BOARD("Focus & Note", "Tasks + quick home note")
+}
+
+enum class CenterHubFace {
+    PRIMARY,
+    MEDIA,
+    TIMER,
+    WEATHER
+}
+
 enum class QuickActionType(val label: String) {
     NOTE("Note"),
     TIMER("Timer"),
@@ -78,13 +93,21 @@ enum class QuickActionType(val label: String) {
     CAMERA("Camera")
 }
 
-enum class StudioWallpaper(val title: String, val subtitle: String) {
-    SUNLIT_ATRIUM("Sunlit Atrium", "Window light"),
-    OBSIDIAN_RIDGE("Obsidian Ridge", "Mountain silhouette"),
-    BOTANICAL_MIST("Botanical Mist", "Soft sage spheres"),
-    AMBER_HORIZON("Amber Horizon", "Warm dusk glow"),
-    MONOLITH_LINEN("Monolith Linen", "Architectural bands"),
-    DEEP_AURORA("Deep Aurora", "Glacial ribbon")
+enum class StudioWallpaper(
+    val title: String,
+    val subtitle: String,
+    val alwaysLight: Boolean = false
+) {
+    SUNLIT_ATRIUM("Sunlit Atrium", "Day/Night • Window light"),
+    OBSIDIAN_RIDGE("Obsidian Ridge", "Day/Night • Mountain ridge"),
+    BOTANICAL_MIST("Botanical Mist", "Day/Night • Soft sage"),
+    AMBER_HORIZON("Amber Horizon", "Day/Night • Warm glow"),
+    MONOLITH_LINEN("Monolith Linen", "Day/Night • Minimal bands"),
+    DEEP_AURORA("Deep Aurora", "Day/Night • Glacial ribbon"),
+    PORCELAIN_DAWN("Porcelain Dawn", "Light • Peach sunrise", alwaysLight = true),
+    SKY_CERAMIC("Sky Ceramic", "Light • Morning azure", alwaysLight = true),
+    SAGE_TERRACE("Sage Terrace", "Light • Sunlit botanical", alwaysLight = true),
+    SANDSTONE_MIST("Sandstone Mist", "Light • Warm travertine", alwaysLight = true)
 }
 
 enum class StudioWallpaperTarget(val label: String) {
@@ -232,10 +255,22 @@ data class LauncherPrefs(
     val doubleTapToSleep: Boolean = true,
     val swipeDownForShade: Boolean = true,
     val swipeRightForGoogleFeed: Boolean = true,
-    // Weather preferences
+    // Weather & Media preferences
     val weatherCity: String = "",
     val tempUnit: TempUnit = TempUnit.FAHRENHEIT,
+    val preferredMusicAppId: String? = null,
+    val preferredWeatherAppId: String? = null,
+    val expressiveWidget: ExpressiveHomeWidget = ExpressiveHomeWidget.NONE,
+    val centerHubFace: CenterHubFace = CenterHubFace.PRIMARY,
+    val showOtherDeckAlerts: Boolean = true,
+    val autoDayNightWallpaperPair: Boolean = false,
+    val lightStudioWallpaper: StudioWallpaper = StudioWallpaper.PORCELAIN_DAWN,
+    val darkStudioWallpaper: StudioWallpaper = StudioWallpaper.DEEP_AURORA,
 ) {
+    companion object {
+        const val GOOGLE_WEATHER_APP_ID = "__spine_google_weather__"
+    }
+
     fun isProfileHidden(type: AppProfileType): Boolean = when (type) {
         AppProfileType.PERSONAL -> false
         AppProfileType.WORK -> hideWorkProfile
@@ -249,6 +284,13 @@ data class LauncherPrefs(
         if (hideOtherProfiles) add(AppProfileType.OTHER)
     }
 }
+
+data class OffScreenDeckAlert(
+    val deckIndex: Int,
+    val deckName: String,
+    val unreadCount: Int,
+    val swipeDirection: Int // -1 = left, +1 = right
+)
 
 data class NotificationPeekItem(
     val key: String,
@@ -273,7 +315,11 @@ data class NowPlayingInfo(
     val artist: String,
     val packageName: String,
     val isPlaying: Boolean,
-    val albumArt: Bitmap? = null
+    val albumArt: Bitmap? = null,
+    val durationMs: Long = 0L,
+    val positionMs: Long = 0L,
+    val playbackSpeed: Float = 1f,
+    val positionUpdateElapsedMs: Long = 0L
 )
 
 data class CalendarEventGlance(

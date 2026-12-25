@@ -122,4 +122,52 @@ object DeckResolver {
         val byId = allApps.associateBy { it.id }
         return resolveSubTrayIds(primary.id, customSubTrays, byId.keys).mapNotNull { byId[it] }
     }
+
+    /**
+     * Computes unread notification counts per inactive deck (excluding packages already visible on
+     * the active deck and excluding any hidden Android profiles).
+     */
+    fun computeOtherDeckAlerts(
+        decks: List<DeckConfig>,
+        activeDeckIndex: Int,
+        appsById: Map<String, AppEntry>,
+        unreadCountsByPackage: Map<String, Int>,
+        hiddenProfiles: Set<AppProfileType>
+    ): List<OffScreenDeckAlert> {
+        if (decks.size <= 1 || unreadCountsByPackage.isEmpty()) return emptyList()
+        val activeDeck = decks.getOrNull(activeDeckIndex)
+        val activePackages = activeDeck?.appIds
+            ?.mapNotNull { appsById[it] }
+            ?.filter { it.profileType !in hiddenProfiles }
+            ?.map { it.packageName }
+            ?.toSet()
+            .orEmpty()
+
+        val result = mutableListOf<OffScreenDeckAlert>()
+        val n = decks.size
+        decks.forEachIndexed { idx, deck ->
+            if (idx == activeDeckIndex) return@forEachIndexed
+            val deckPackages = deck.appIds
+                .mapNotNull { appsById[it] }
+                .filter { it.profileType !in hiddenProfiles }
+                .map { it.packageName }
+                .toSet()
+                .minus(activePackages)
+            val unread = deckPackages.sumOf { pkg -> (unreadCountsByPackage[pkg] ?: 0).coerceAtLeast(0) }
+            if (unread > 0) {
+                val forwardDist = (idx - activeDeckIndex + n) % n
+                val backwardDist = (activeDeckIndex - idx + n) % n
+                val dir = if (forwardDist <= backwardDist) 1 else -1
+                result.add(
+                    OffScreenDeckAlert(
+                        deckIndex = idx,
+                        deckName = deck.name,
+                        unreadCount = unread,
+                        swipeDirection = dir
+                    )
+                )
+            }
+        }
+        return result.sortedByDescending { it.unreadCount }
+    }
 }

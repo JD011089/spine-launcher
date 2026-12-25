@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -52,7 +53,9 @@ fun TopDeckHeader(
     onEditDeckDirect: (Int) -> Unit,
     modifier: Modifier = Modifier,
     clockEndReserveDp: androidx.compose.ui.unit.Dp = 0.dp,
-    showDeckPills: Boolean = true
+    showDeckPills: Boolean = true,
+    unreadCountByDeckIndex: Map<Int, Int> = emptyMap(),
+    otherDeckAlerts: List<com.spinelauncher.data.OffScreenDeckAlert> = emptyList()
 ) {
     val palette = LocalSpinePalette.current
     val haptic = LocalHapticFeedback.current
@@ -124,6 +127,7 @@ fun TopDeckHeader(
             ) {
                 decks.forEachIndexed { idx, deck ->
                     val isSelected = idx == activeDeckIndex
+                    val hasOtherUnread = !isSelected && (unreadCountByDeckIndex[idx] ?: 0) > 0
                     val pillShape = RoundedCornerShape(999.dp)
                     Box(
                         modifier = Modifier
@@ -155,17 +159,88 @@ fun TopDeckHeader(
                             )
                             .padding(horizontal = 13.dp, vertical = 6.dp)
                     ) {
-                        Text(
-                            text = deck.name,
-                            color = if (isSelected) palette.onAccentContainer else palette.inkMuted,
-                            fontSize = 12.sp,
-                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                            maxLines = 1
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Text(
+                                text = deck.name,
+                                color = if (isSelected) palette.onAccentContainer else palette.inkMuted,
+                                fontSize = 12.sp,
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                maxLines = 1
+                            )
+                            if (hasOtherUnread) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(5.5.dp)
+                                        .clip(androidx.compose.foundation.shape.CircleShape)
+                                        .background(palette.accent)
+                                )
+                            }
+                        }
                     }
                 }
             }
+        } else if (otherDeckAlerts.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(10.dp))
+            OtherDeckAlertWhisperPill(
+                alerts = otherDeckAlerts,
+                onSelectDeck = onSelectDeck
+            )
         }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun OtherDeckAlertWhisperPill(
+    alerts: List<com.spinelauncher.data.OffScreenDeckAlert>,
+    onSelectDeck: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val top = alerts.firstOrNull() ?: return
+    val palette = LocalSpinePalette.current
+    val haptic = LocalHapticFeedback.current
+    val pillShape = RoundedCornerShape(999.dp)
+    val label = if (top.swipeDirection < 0) {
+        "← ${top.deckName} (${top.unreadCount})"
+    } else {
+        "${top.deckName} (${top.unreadCount}) →"
+    }
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = modifier
+            .clip(pillShape)
+            .background(palette.glassCard.copy(alpha = if (palette.isLight) 0.90f else 0.76f))
+            .border(1.dp, palette.accent.copy(alpha = 0.50f), pillShape)
+            .combinedClickable(
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onSelectDeck(top.deckIndex)
+                },
+                onLongClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onSelectDeck(top.deckIndex)
+                }
+            )
+            .padding(horizontal = 12.dp, vertical = 5.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(6.dp)
+                .clip(androidx.compose.foundation.shape.CircleShape)
+                .background(palette.accent)
+        )
+        Text(
+            text = label,
+            color = palette.ink,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1
+        )
     }
 }
 

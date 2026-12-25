@@ -82,6 +82,14 @@ object SpineBackupCodec {
         addBool("swipeRightForGoogleFeed", prefs.swipeRightForGoogleFeed)
         addStr("weatherCity", prefs.weatherCity)
         addStr("tempUnit", prefs.tempUnit.name)
+        addStr("preferredMusicAppId", prefs.preferredMusicAppId.orEmpty())
+        addStr("preferredWeatherAppId", prefs.preferredWeatherAppId.orEmpty())
+        addStr("expressiveWidget", prefs.expressiveWidget.name)
+        addStr("centerHubFace", prefs.centerHubFace.name)
+        addBool("showOtherDeckAlerts", prefs.showOtherDeckAlerts)
+        addBool("autoDayNightWallpaperPair", prefs.autoDayNightWallpaperPair)
+        addStr("lightStudioWallpaper", prefs.lightStudioWallpaper.name)
+        addStr("darkStudioWallpaper", prefs.darkStudioWallpaper.name)
 
         sb.append(fields.joinToString(",\n"))
         sb.append("\n}")
@@ -186,7 +194,23 @@ object SpineBackupCodec {
             swipeDownForShade = bool("swipeDownForShade", fallback.swipeDownForShade),
             swipeRightForGoogleFeed = bool("swipeRightForGoogleFeed", fallback.swipeRightForGoogleFeed),
             weatherCity = (str("weatherCity") ?: fallback.weatherCity).trim(),
-            tempUnit = tempUnit
+            tempUnit = tempUnit,
+            preferredMusicAppId = str("preferredMusicAppId")?.takeIf { it.isNotBlank() } ?: fallback.preferredMusicAppId,
+            preferredWeatherAppId = str("preferredWeatherAppId")?.takeIf { it.isNotBlank() } ?: fallback.preferredWeatherAppId,
+            expressiveWidget = str("expressiveWidget")
+                ?.let { runCatching { ExpressiveHomeWidget.valueOf(it) }.getOrNull() }
+                ?: fallback.expressiveWidget,
+            centerHubFace = str("centerHubFace")
+                ?.let { runCatching { CenterHubFace.valueOf(it) }.getOrNull() }
+                ?: fallback.centerHubFace,
+            showOtherDeckAlerts = bool("showOtherDeckAlerts", fallback.showOtherDeckAlerts),
+            autoDayNightWallpaperPair = bool("autoDayNightWallpaperPair", fallback.autoDayNightWallpaperPair),
+            lightStudioWallpaper = str("lightStudioWallpaper")
+                ?.let { runCatching { StudioWallpaper.valueOf(it) }.getOrNull() }
+                ?: fallback.lightStudioWallpaper,
+            darkStudioWallpaper = str("darkStudioWallpaper")
+                ?.let { runCatching { StudioWallpaper.valueOf(it) }.getOrNull() }
+                ?: fallback.darkStudioWallpaper
         )
     }
 

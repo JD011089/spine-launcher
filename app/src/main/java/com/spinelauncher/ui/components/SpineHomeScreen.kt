@@ -373,6 +373,8 @@ fun SpineHomeScreen(
                 onEditDeckDirect = onEditDeckDirect,
                 clockEndReserveDp = utilityReserveDp,
                 showDeckPills = !prefs.hideDeckBar,
+                unreadCountByDeckIndex = state.unreadCountByDeckIndex,
+                otherDeckAlerts = state.otherDeckAlerts,
                 modifier = Modifier
                     .align(if (railSide == RailSide.RIGHT) Alignment.TopStart else Alignment.TopEnd)
                     .padding(horizontal = 20.dp, vertical = 14.dp)

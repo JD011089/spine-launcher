@@ -76,6 +76,14 @@ class PreferencesRepository(private val context: Context) {
 
         val WEATHER_CITY = stringPreferencesKey("weather_city")
         val TEMP_UNIT = stringPreferencesKey("temp_unit")
+        val PREFERRED_MUSIC_APP_ID = stringPreferencesKey("preferred_music_app_id")
+        val PREFERRED_WEATHER_APP_ID = stringPreferencesKey("preferred_weather_app_id")
+        val EXPRESSIVE_WIDGET = stringPreferencesKey("expressive_widget")
+        val CENTER_HUB_FACE = stringPreferencesKey("center_hub_face")
+        val SHOW_OTHER_DECK_ALERTS = booleanPreferencesKey("show_other_deck_alerts")
+        val AUTO_DAY_NIGHT_WALLPAPER_PAIR = booleanPreferencesKey("auto_day_night_wallpaper_pair")
+        val LIGHT_STUDIO_WALLPAPER = stringPreferencesKey("light_studio_wallpaper")
+        val DARK_STUDIO_WALLPAPER = stringPreferencesKey("dark_studio_wallpaper")
     }
 
     val prefs: Flow<LauncherPrefs> = context.spineDataStore.data.map { p ->
@@ -181,7 +189,23 @@ class PreferencesRepository(private val context: Context) {
             swipeDownForShade = p[Keys.SWIPE_DOWN_SHADE] ?: true,
             swipeRightForGoogleFeed = p[Keys.SWIPE_RIGHT_GOOGLE_FEED] ?: true,
             weatherCity = p[Keys.WEATHER_CITY].orEmpty(),
-            tempUnit = tempUnit
+            tempUnit = tempUnit,
+            preferredMusicAppId = p[Keys.PREFERRED_MUSIC_APP_ID]?.takeIf { it.isNotBlank() },
+            preferredWeatherAppId = p[Keys.PREFERRED_WEATHER_APP_ID]?.takeIf { it.isNotBlank() },
+            expressiveWidget = p[Keys.EXPRESSIVE_WIDGET]
+                ?.let { runCatching { ExpressiveHomeWidget.valueOf(it) }.getOrNull() }
+                ?: ExpressiveHomeWidget.NONE,
+            centerHubFace = p[Keys.CENTER_HUB_FACE]
+                ?.let { runCatching { CenterHubFace.valueOf(it) }.getOrNull() }
+                ?: CenterHubFace.PRIMARY,
+            showOtherDeckAlerts = p[Keys.SHOW_OTHER_DECK_ALERTS] ?: true,
+            autoDayNightWallpaperPair = p[Keys.AUTO_DAY_NIGHT_WALLPAPER_PAIR] ?: false,
+            lightStudioWallpaper = p[Keys.LIGHT_STUDIO_WALLPAPER]
+                ?.let { runCatching { StudioWallpaper.valueOf(it) }.getOrNull() }
+                ?: StudioWallpaper.PORCELAIN_DAWN,
+            darkStudioWallpaper = p[Keys.DARK_STUDIO_WALLPAPER]
+                ?.let { runCatching { StudioWallpaper.valueOf(it) }.getOrNull() }
+                ?: StudioWallpaper.DEEP_AURORA
         )
     }
 
@@ -475,7 +499,47 @@ class PreferencesRepository(private val context: Context) {
             p[Keys.SWIPE_RIGHT_GOOGLE_FEED] = restored.swipeRightForGoogleFeed
             p[Keys.WEATHER_CITY] = restored.weatherCity.trim()
             p[Keys.TEMP_UNIT] = restored.tempUnit.name
+            p[Keys.PREFERRED_MUSIC_APP_ID] = restored.preferredMusicAppId.orEmpty()
+            p[Keys.PREFERRED_WEATHER_APP_ID] = restored.preferredWeatherAppId.orEmpty()
+            p[Keys.EXPRESSIVE_WIDGET] = restored.expressiveWidget.name
+            p[Keys.CENTER_HUB_FACE] = restored.centerHubFace.name
+            p[Keys.SHOW_OTHER_DECK_ALERTS] = restored.showOtherDeckAlerts
+            p[Keys.AUTO_DAY_NIGHT_WALLPAPER_PAIR] = restored.autoDayNightWallpaperPair
+            p[Keys.LIGHT_STUDIO_WALLPAPER] = restored.lightStudioWallpaper.name
+            p[Keys.DARK_STUDIO_WALLPAPER] = restored.darkStudioWallpaper.name
         }
+    }
+
+    suspend fun setPreferredMusicAppId(appId: String?) {
+        context.spineDataStore.edit { it[Keys.PREFERRED_MUSIC_APP_ID] = appId.orEmpty() }
+    }
+
+    suspend fun setPreferredWeatherAppId(appId: String?) {
+        context.spineDataStore.edit { it[Keys.PREFERRED_WEATHER_APP_ID] = appId.orEmpty() }
+    }
+
+    suspend fun setExpressiveWidget(widget: ExpressiveHomeWidget) {
+        context.spineDataStore.edit { it[Keys.EXPRESSIVE_WIDGET] = widget.name }
+    }
+
+    suspend fun setCenterHubFace(face: CenterHubFace) {
+        context.spineDataStore.edit { it[Keys.CENTER_HUB_FACE] = face.name }
+    }
+
+    suspend fun setShowOtherDeckAlerts(enabled: Boolean) {
+        context.spineDataStore.edit { it[Keys.SHOW_OTHER_DECK_ALERTS] = enabled }
+    }
+
+    suspend fun setAutoDayNightWallpaperPair(enabled: Boolean) {
+        context.spineDataStore.edit { it[Keys.AUTO_DAY_NIGHT_WALLPAPER_PAIR] = enabled }
+    }
+
+    suspend fun setLightStudioWallpaper(wallpaper: StudioWallpaper) {
+        context.spineDataStore.edit { it[Keys.LIGHT_STUDIO_WALLPAPER] = wallpaper.name }
+    }
+
+    suspend fun setDarkStudioWallpaper(wallpaper: StudioWallpaper) {
+        context.spineDataStore.edit { it[Keys.DARK_STUDIO_WALLPAPER] = wallpaper.name }
     }
 
     suspend fun setSeparateProfilesInDrawer(enabled: Boolean) {

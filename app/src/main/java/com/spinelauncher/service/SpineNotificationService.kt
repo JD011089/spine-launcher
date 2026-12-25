@@ -6,10 +6,6 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.ColorMatrix
-import android.graphics.ColorMatrixColorFilter
-import android.graphics.Paint
 import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
@@ -348,37 +344,52 @@ class SpineNotificationService : NotificationListenerService() {
         val rawArt = meta?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
             ?: meta?.getBitmap(MediaMetadata.METADATA_KEY_ART)
             ?: meta?.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
-        val monoArt = rawArt?.let { toMonochromeThumbnail(it) }
+        val artBmp = rawArt?.let { cropSquareArtwork(it) }
+
+        val pb = preferred.playbackState
+        val isPlaying = pb?.state == PlaybackState.STATE_PLAYING
+        val durationMs = meta?.getLong(MediaMetadata.METADATA_KEY_DURATION)?.coerceAtLeast(0L) ?: 0L
+        val positionMs = pb?.position?.coerceAtLeast(0L) ?: 0L
+        val rawSpeed = pb?.playbackSpeed ?: 0f
+        val playbackSpeed = when {
+            isPlaying && rawSpeed <= 0.01f -> 1f
+            isPlaying -> rawSpeed
+            else -> 0f
+        }
+        val nowElapsed = android.os.SystemClock.elapsedRealtime()
+        val rawUpdateTime = pb?.lastPositionUpdateTime ?: 0L
+        // Some players emit 0 or wall-clock epoch ms instead of elapsedRealtime(); sanitize to keep live ticking accurate
+        val positionUpdateElapsedMs = if (rawUpdateTime > 0L && rawUpdateTime <= nowElapsed + 5_000L && (nowElapsed - rawUpdateTime) < 86_400_000L) {
+            rawUpdateTime
+        } else {
+            nowElapsed
+        }
 
         NotificationStateHub.updateNowPlaying(
             NowPlayingInfo(
                 title = title,
                 artist = artist,
                 packageName = preferred.packageName,
-                isPlaying = preferred.playbackState?.state == PlaybackState.STATE_PLAYING,
-                albumArt = monoArt
+                isPlaying = isPlaying,
+                albumArt = artBmp,
+                durationMs = durationMs,
+                positionMs = positionMs,
+                playbackSpeed = playbackSpeed,
+                positionUpdateElapsedMs = positionUpdateElapsedMs
             )
         )
     }
 
-    private fun toMonochromeThumbnail(source: Bitmap): Bitmap? {
+    private fun cropSquareArtwork(source: Bitmap): Bitmap? {
         return runCatching {
-            val size = 96
+            val size = 224
             val minDim = min(source.width, source.height).coerceAtLeast(1)
             val xOff = (source.width - minDim) / 2
             val yOff = (source.height - minDim) / 2
             val cropped = Bitmap.createBitmap(source, xOff, yOff, minDim, minDim)
             val scaled = Bitmap.createScaledBitmap(cropped, size, size, true)
-            if (cropped !== source) cropped.recycle()
-
-            val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(out)
-            val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
-                colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0.15f) })
-            }
-            canvas.drawBitmap(scaled, 0f, 0f, paint)
-            if (scaled !== source) scaled.recycle()
-            out
+            if (cropped !== source && cropped !== scaled) cropped.recycle()
+            scaled
         }.getOrNull()
     }
 }

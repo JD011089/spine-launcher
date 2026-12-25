@@ -98,10 +98,19 @@ data class LauncherUiState(
     val clockBattery: ClockBatteryState = ClockBatteryState(),
     val weather: WeatherGlance? = null,
     val nowPlaying: NowPlayingInfo? = null,
+    val preferredMusicApp: AppEntry? = null,
+    val isPickingPreferredMusicApp: Boolean = false,
+    val preferredWeatherAppLabel: String? = null,
+    val isPickingPreferredWeatherApp: Boolean = false,
     val nextEvent: CalendarEventGlance? = null,
     val upcomingEvents: List<CalendarEventGlance> = emptyList(),
     val notificationsByPackage: Map<String, NotificationPeekItem> = emptyMap(),
     val unreadCountsByPackage: Map<String, Int> = emptyMap(),
+    val otherDeckAlerts: List<com.spinelauncher.data.OffScreenDeckAlert> = emptyList(),
+    val unreadCountByDeckIndex: Map<Int, Int> = emptyMap(),
+    val activeStudioWallpaper: StudioWallpaper = StudioWallpaper.SUNLIT_ATRIUM,
+    val hasCustomDayPhoto: Boolean = false,
+    val hasCustomNightPhoto: Boolean = false,
     val activeAlerts: List<NotificationPeekItem> = emptyList(),
     val notificationServiceConnected: Boolean = false,
     val accessibilityConnected: Boolean = false,
@@ -155,6 +164,8 @@ private data class InteractionState(
     val searchQuery: String = "",
     val t9Digits: String = "",
     val isSettingsOpen: Boolean = false,
+    val isPickingPreferredMusicApp: Boolean = false,
+    val isPickingPreferredWeatherApp: Boolean = false,
     val editingDeckIndex: Int? = null,
     val renamingDeckId: String? = null,
     val editingSubTrayAppId: String? = null,
@@ -169,6 +180,8 @@ private data class InteractionState(
     val mindfulPauseRequest: MindfulPauseRequest? = null,
     val updateCheckResult: UpdateCheckResult = UpdateCheckResult.Idle,
     val isApplyingWallpaper: Boolean = false,
+    val hasCustomDayPhoto: Boolean = false,
+    val hasCustomNightPhoto: Boolean = false,
     val statusMessage: String? = null
 )
 
@@ -216,6 +229,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private val installedPacks = MutableStateFlow<List<IconPackInfo>>(emptyList())
     private val timerState = MutableStateFlow(TimerState())
     private val permissionState = MutableStateFlow(readPermissionSnapshot())
+    private val systemDarkMode = MutableStateFlow(readSystemDarkMode())
     private var searchJob: Job? = null
     private var t9SearchJob: Job? = null
     private var subTrayShortcutJob: Job? = null
@@ -224,8 +238,51 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private var wallpaperSyncJob: Job? = null
     private var updateCheckJob: Job? = null
     private var lastAutoSuggestedDeck: Int? = null
+    private var launchAfterMusicPick: Boolean = false
+    private var launchAfterWeatherPick: Boolean = false
+
+    private var lastAutoAppliedLightMode: Boolean? = null
+
+    private fun readSystemDarkMode(): Boolean {
+        val nightFlags = getApplication<Application>().resources.configuration.uiMode and
+            android.content.res.Configuration.UI_MODE_NIGHT_MASK
+        return nightFlags == android.content.res.Configuration.UI_MODE_NIGHT_YES
+    }
+
+    fun setSystemDarkMode(isDark: Boolean) {
+        if (systemDarkMode.value != isDark) {
+            systemDarkMode.value = isDark
+            maybeAutoSyncDayNightWallpaper(isLight = !isDark)
+        }
+    }
+
+    private fun maybeAutoSyncDayNightWallpaper(isLight: Boolean) {
+        val prefs = uiState.value.prefs
+        if (prefs.themeMode != ThemeMode.AUTO_WALLPAPER || !prefs.autoDayNightWallpaperPair) return
+        if (lastAutoAppliedLightMode == isLight) return
+        lastAutoAppliedLightMode = isLight
+        val ctx = getApplication<Application>()
+        val target = prefs.studioWallpaperTarget
+        if (prefs.useSystemWallpaper) {
+            if (com.spinelauncher.data.StudioWallpaperManager.hasCustomPhotoWallpaper(ctx, isDay = isLight)) {
+                wallpaperSyncJob?.cancel()
+                wallpaperSyncJob = viewModelScope.launch {
+                    com.spinelauncher.data.StudioWallpaperManager.applyCustomPhotoWallpaper(ctx, isDay = isLight, target = target)
+                }
+            }
+        } else {
+            val wp = if (isLight) prefs.lightStudioWallpaper else prefs.darkStudioWallpaper
+            syncStudioWallpaperToAndroid(wallpaper = wp, isLight = isLight, target = target, showToast = false)
+        }
+    }
 
     init {
+        val ctx = getApplication<Application>()
+        interaction.value = interaction.value.copy(
+            hasCustomDayPhoto = com.spinelauncher.data.StudioWallpaperManager.hasCustomPhotoWallpaper(ctx, isDay = true),
+            hasCustomNightPhoto = com.spinelauncher.data.StudioWallpaperManager.hasCustomPhotoWallpaper(ctx, isDay = false)
+        )
+
         viewModelScope.launch {
             prefsRepo.ensureV22ThumbArcMigration()
         }
@@ -297,9 +354,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         prefsRepo.prefs,
         glanceRepo.clockBattery,
         glanceRepo.upcomingEvents,
-        glanceRepo.wallpaperPrefersLightUi
-    ) { (apps, profiles), prefs, clockBattery, upcomingEvents, wallpaperLight ->
-        CoreSnapshot(apps, profiles, prefs, clockBattery, upcomingEvents, wallpaperLight)
+        systemDarkMode
+    ) { (apps, profiles), prefs, clockBattery, upcomingEvents, isSystemDark ->
+        CoreSnapshot(apps, profiles, prefs, clockBattery, upcomingEvents, !isSystemDark)
     }
 
     private val notificationsBundleFlow = combine(
@@ -430,6 +487,24 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             availableProfiles = availableProfileTypes
         ).mapNotNull { type -> core.profiles.firstOrNull { it.type == type } }
 
+        val otherDeckAlerts = if (core.prefs.showOtherDeckAlerts) {
+            DeckResolver.computeOtherDeckAlerts(
+                decks = decks,
+                activeDeckIndex = deckIdx,
+                appsById = appsById,
+                unreadCountsByPackage = live.unreadCounts,
+                hiddenProfiles = hiddenProfiles
+            )
+        } else {
+            emptyList()
+        }
+        val unreadCountByDeckIndex = otherDeckAlerts.associate { it.deckIndex to it.unreadCount }
+        val activeStudioWallpaper = if (core.prefs.themeMode == ThemeMode.AUTO_WALLPAPER && core.prefs.autoDayNightWallpaperPair) {
+            if (isLight) core.prefs.lightStudioWallpaper else core.prefs.darkStudioWallpaper
+        } else {
+            core.prefs.studioWallpaper
+        }
+
         LauncherUiState(
             allApps = aliasedApps,
             deviceProfiles = core.profiles,
@@ -452,10 +527,23 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             clockBattery = core.clockBattery,
             weather = live.weather,
             nowPlaying = live.nowPlaying,
+            preferredMusicApp = core.prefs.preferredMusicAppId?.let { appsById[it] },
+            isPickingPreferredMusicApp = ui.isPickingPreferredMusicApp,
+            preferredWeatherAppLabel = when (val wxId = core.prefs.preferredWeatherAppId) {
+                null -> null
+                LauncherPrefs.GOOGLE_WEATHER_APP_ID -> "Google Weather"
+                else -> appsById[wxId]?.label
+            },
+            isPickingPreferredWeatherApp = ui.isPickingPreferredWeatherApp,
             nextEvent = core.upcomingEvents.firstOrNull(),
             upcomingEvents = core.upcomingEvents,
             notificationsByPackage = live.notifications,
             unreadCountsByPackage = live.unreadCounts,
+            otherDeckAlerts = otherDeckAlerts,
+            unreadCountByDeckIndex = unreadCountByDeckIndex,
+            activeStudioWallpaper = activeStudioWallpaper,
+            hasCustomDayPhoto = ui.hasCustomDayPhoto,
+            hasCustomNightPhoto = ui.hasCustomNightPhoto,
             activeAlerts = live.activeAlerts,
             notificationServiceConnected = live.connected,
             accessibilityConnected = hw.accessibility,
@@ -560,11 +648,207 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun openMusicFallback() {
+        uiState.value.preferredMusicApp?.let { preferred ->
+            launchApp(preferred)
+            return
+        }
         val hints = listOf("spotify", "youtubemusic", "music", "tidal", "soundcloud", "podcasts")
         val app = uiState.value.allApps.firstOrNull { entry ->
             hints.any { h -> entry.packageName.lowercase().contains(h) || entry.label.lowercase().contains(h) }
         }
         if (app != null) launchApp(app) else setDrawerOpen(true)
+    }
+
+    fun openPreferredMusicAppOrPicker() {
+        val current = uiState.value
+        val activePkg = current.nowPlaying?.packageName
+        if (!activePkg.isNullOrBlank()) {
+            val activeApp = current.allApps.firstOrNull { it.packageName == activePkg }
+            if (activeApp != null) {
+                launchApp(activeApp)
+                return
+            }
+        }
+        val preferred = current.preferredMusicApp
+        if (preferred != null) {
+            launchApp(preferred)
+        } else {
+            openMusicAppPicker(launchOnSelect = true)
+        }
+    }
+
+    fun openMusicAppPicker(launchOnSelect: Boolean = false) {
+        launchAfterMusicPick = launchOnSelect
+        interaction.value = interaction.value.copy(isPickingPreferredMusicApp = true)
+    }
+
+    fun selectPreferredMusicApp(app: AppEntry) {
+        val shouldLaunch = launchAfterMusicPick
+        launchAfterMusicPick = false
+        interaction.value = interaction.value.copy(isPickingPreferredMusicApp = false)
+        viewModelScope.launch {
+            prefsRepo.setPreferredMusicAppId(app.id)
+        }
+        showStatusToast("Music app set to ${app.label} ✓")
+        if (shouldLaunch) {
+            launchApp(app)
+        }
+    }
+
+    fun clearPreferredMusicApp() {
+        launchAfterMusicPick = false
+        interaction.value = interaction.value.copy(isPickingPreferredMusicApp = false)
+        viewModelScope.launch {
+            prefsRepo.setPreferredMusicAppId(null)
+        }
+        showStatusToast("Preferred music app cleared")
+    }
+
+    fun dismissMusicAppPicker() {
+        launchAfterMusicPick = false
+        interaction.value = interaction.value.copy(isPickingPreferredMusicApp = false)
+    }
+
+    fun openPreferredWeatherAppOrPicker() {
+        val current = uiState.value
+        when (val prefId = current.prefs.preferredWeatherAppId) {
+            null -> openWeatherAppPicker(launchOnSelect = true)
+            LauncherPrefs.GOOGLE_WEATHER_APP_ID -> launchGoogleWeather()
+            else -> {
+                val app = current.allApps.firstOrNull { it.id == prefId }
+                if (app != null) {
+                    launchApp(app)
+                } else {
+                    openWeatherAppPicker(launchOnSelect = true)
+                }
+            }
+        }
+    }
+
+    fun openWeatherAppPicker(launchOnSelect: Boolean = false) {
+        launchAfterWeatherPick = launchOnSelect
+        interaction.value = interaction.value.copy(isPickingPreferredWeatherApp = true)
+    }
+
+    fun selectGoogleWeather() {
+        val shouldLaunch = launchAfterWeatherPick
+        launchAfterWeatherPick = false
+        interaction.value = interaction.value.copy(isPickingPreferredWeatherApp = false)
+        viewModelScope.launch {
+            prefsRepo.setPreferredWeatherAppId(LauncherPrefs.GOOGLE_WEATHER_APP_ID)
+        }
+        showStatusToast("Weather app set to Google Weather ✓")
+        if (shouldLaunch) {
+            launchGoogleWeather()
+        }
+    }
+
+    fun selectPreferredWeatherApp(app: AppEntry) {
+        val shouldLaunch = launchAfterWeatherPick
+        launchAfterWeatherPick = false
+        interaction.value = interaction.value.copy(isPickingPreferredWeatherApp = false)
+        viewModelScope.launch {
+            prefsRepo.setPreferredWeatherAppId(app.id)
+        }
+        showStatusToast("Weather app set to ${app.label} ✓")
+        if (shouldLaunch) {
+            launchApp(app)
+        }
+    }
+
+    fun clearPreferredWeatherApp() {
+        launchAfterWeatherPick = false
+        interaction.value = interaction.value.copy(isPickingPreferredWeatherApp = false)
+        viewModelScope.launch {
+            prefsRepo.setPreferredWeatherAppId(null)
+        }
+        showStatusToast("Preferred weather app cleared")
+    }
+
+    fun dismissWeatherAppPicker() {
+        launchAfterWeatherPick = false
+        interaction.value = interaction.value.copy(isPickingPreferredWeatherApp = false)
+    }
+
+    fun launchGoogleWeather() {
+        // 1. Standalone Pixel Weather app if installed
+        val pixelWeather = uiState.value.allApps.firstOrNull {
+            it.packageName == "com.google.android.apps.weather"
+        }
+        if (pixelWeather != null) {
+            launchApp(pixelWeather)
+            return
+        }
+
+        val ctx = getApplication<Application>()
+        val googlePkg = "com.google.android.googlequicksearchbox"
+
+        // 2. Native Google Weather (Froggy) proxy inside the Google app (works on Samsung & most Android phones)
+        val launchedProxy = runCatching {
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("dynact://velour/weather/ProxyActivity")).apply {
+                setPackage(googlePkg)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            ctx.startActivity(intent)
+            true
+        }.getOrDefault(false)
+        if (launchedProxy) return
+
+        val city = uiState.value.prefs.weatherCity.trim()
+        val query = if (city.isNotEmpty()) "weather ${Uri.encode(city)}" else "weather"
+        val weatherUri = Uri.parse("https://www.google.com/search?q=$query")
+
+        // 3. Google Weather card inside Google app
+        val launchedGoogleSearch = runCatching {
+            val intent = Intent(Intent.ACTION_VIEW, weatherUri).apply {
+                setPackage(googlePkg)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            ctx.startActivity(intent)
+            true
+        }.getOrDefault(false)
+        if (launchedGoogleSearch) return
+
+        // 4. Fallback to default browser
+        val launchedBrowser = runCatching {
+            val intent = Intent(Intent.ACTION_VIEW, weatherUri).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            ctx.startActivity(intent)
+            true
+        }.getOrDefault(false)
+        if (!launchedBrowser) {
+            showStatusToast("Could not open Google Weather")
+        }
+    }
+
+    fun setExpressiveWidget(widget: com.spinelauncher.data.ExpressiveHomeWidget) {
+        viewModelScope.launch {
+            prefsRepo.setExpressiveWidget(widget)
+            if (widget != com.spinelauncher.data.ExpressiveHomeWidget.NONE && uiState.value.prefs.canvasWidgetId > 0) {
+                // Keep widget slot uncluttered by clearing any pinned system widget when choosing an M3 Expressive widget
+                clearCanvasWidget()
+            }
+        }
+        val msg = if (widget == com.spinelauncher.data.ExpressiveHomeWidget.NONE) {
+            "Home widget cleared"
+        } else {
+            "${widget.title} widget added ✓"
+        }
+        showStatusToast(msg)
+    }
+
+    fun setCenterHubFace(face: com.spinelauncher.data.CenterHubFace) {
+        viewModelScope.launch {
+            prefsRepo.setCenterHubFace(face)
+        }
+    }
+
+    fun cycleCenterHubFace(delta: Int) {
+        val faces = com.spinelauncher.data.CenterHubFace.entries
+        val currentIdx = faces.indexOf(uiState.value.prefs.centerHubFace).coerceAtLeast(0)
+        val nextFace = faces[(currentIdx + delta + faces.size) % faces.size]
+        setCenterHubFace(nextFace)
     }
 
     fun openCalendarEvent(startTimeMillis: Long?) {
@@ -735,6 +1019,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             prefsRepo.setCanvasWidgetId(widgetId)
             if (widgetId > 0) {
                 prefsRepo.setCanvasMode(CanvasMode.WIDGET)
+                prefsRepo.setExpressiveWidget(com.spinelauncher.data.ExpressiveHomeWidget.NONE)
             }
         }
     }
@@ -1240,11 +1525,11 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun applyStudioWallpaperTo(
         target: StudioWallpaperTarget,
-        wallpaper: StudioWallpaper = uiState.value.prefs.studioWallpaper
+        wallpaper: StudioWallpaper = uiState.value.activeStudioWallpaper
     ) {
         val currentState = uiState.value
         viewModelScope.launch {
-            if (target != StudioWallpaperTarget.LOCK_ONLY) {
+            if (target != StudioWallpaperTarget.LOCK_ONLY && !currentState.prefs.autoDayNightWallpaperPair) {
                 prefsRepo.setStudioWallpaper(wallpaper)
             }
             prefsRepo.setStudioWallpaperTarget(target)
@@ -1255,6 +1540,84 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             target = target,
             showToast = true
         )
+    }
+
+    fun setShowOtherDeckAlerts(enabled: Boolean) {
+        viewModelScope.launch { prefsRepo.setShowOtherDeckAlerts(enabled) }
+    }
+
+    fun setAutoDayNightWallpaperPair(enabled: Boolean) {
+        viewModelScope.launch { prefsRepo.setAutoDayNightWallpaperPair(enabled) }
+        if (enabled) {
+            lastAutoAppliedLightMode = null
+            val current = uiState.value
+            val isLight = !systemDarkMode.value
+            val ctx = getApplication<Application>()
+            val target = current.prefs.studioWallpaperTarget
+            if (current.prefs.useSystemWallpaper) {
+                if (com.spinelauncher.data.StudioWallpaperManager.hasCustomPhotoWallpaper(ctx, isDay = isLight)) {
+                    lastAutoAppliedLightMode = isLight
+                    wallpaperSyncJob?.cancel()
+                    wallpaperSyncJob = viewModelScope.launch {
+                        com.spinelauncher.data.StudioWallpaperManager.applyCustomPhotoWallpaper(ctx, isDay = isLight, target = target)
+                    }
+                }
+            } else {
+                lastAutoAppliedLightMode = isLight
+                val wp = if (isLight) current.prefs.lightStudioWallpaper else current.prefs.darkStudioWallpaper
+                syncStudioWallpaperToAndroid(wallpaper = wp, isLight = isLight, target = target, showToast = false)
+            }
+            showStatusToast("Auto Day/Night wallpaper pair enabled ✓")
+        }
+    }
+
+    fun setLightStudioWallpaper(wallpaper: StudioWallpaper) {
+        val current = uiState.value
+        viewModelScope.launch { prefsRepo.setLightStudioWallpaper(wallpaper) }
+        if (current.isLightMode && !current.prefs.useSystemWallpaper && current.prefs.autoDayNightWallpaperPair) {
+            syncStudioWallpaperToAndroid(wallpaper, isLight = true, target = current.prefs.studioWallpaperTarget, showToast = true)
+        } else {
+            showStatusToast("Day wallpaper set to ${wallpaper.title} ✓")
+        }
+    }
+
+    fun setDarkStudioWallpaper(wallpaper: StudioWallpaper) {
+        val current = uiState.value
+        viewModelScope.launch { prefsRepo.setDarkStudioWallpaper(wallpaper) }
+        if (!current.isLightMode && !current.prefs.useSystemWallpaper && current.prefs.autoDayNightWallpaperPair) {
+            syncStudioWallpaperToAndroid(wallpaper, isLight = false, target = current.prefs.studioWallpaperTarget, showToast = true)
+        } else {
+            showStatusToast("Night wallpaper set to ${wallpaper.title} ✓")
+        }
+    }
+
+    fun saveCustomDayNightPhoto(uri: Uri, isDay: Boolean) {
+        val ctx = getApplication<Application>()
+        val current = uiState.value
+        wallpaperSyncJob?.cancel()
+        wallpaperSyncJob = viewModelScope.launch {
+            interaction.value = interaction.value.copy(isApplyingWallpaper = true)
+            val saved = com.spinelauncher.data.StudioWallpaperManager.saveCustomPhotoWallpaper(ctx, uri, isDay)
+            if (saved) {
+                interaction.value = interaction.value.copy(
+                    hasCustomDayPhoto = if (isDay) true else interaction.value.hasCustomDayPhoto,
+                    hasCustomNightPhoto = if (!isDay) true else interaction.value.hasCustomNightPhoto
+                )
+                val matchesNow = (isDay && current.isLightMode) || (!isDay && !current.isLightMode)
+                if (matchesNow && current.prefs.autoDayNightWallpaperPair && current.prefs.useSystemWallpaper) {
+                    com.spinelauncher.data.StudioWallpaperManager.applyCustomPhotoWallpaper(
+                        context = ctx,
+                        isDay = isDay,
+                        target = current.prefs.studioWallpaperTarget
+                    )
+                    lastAutoAppliedLightMode = current.isLightMode
+                }
+                showStatusToast(if (isDay) "Day (Light) photo saved ✓" else "Night (Dark) photo saved ✓")
+            } else {
+                showStatusToast("Could not load selected image")
+            }
+            interaction.value = interaction.value.copy(isApplyingWallpaper = false)
+        }
     }
 
     fun setMaterialYouEnabled(enabled: Boolean) {
@@ -1570,6 +1933,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun refreshGlances(forceWeather: Boolean = false) {
         syncWallClockTimer()
+        systemDarkMode.value = readSystemDarkMode()
         glanceRepo.refreshNow()
         appRepo.refresh()
         smartDeckController.refresh()
