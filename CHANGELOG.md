@@ -1,8 +1,6 @@
-# What's New in Spine Launcher v2.4.5
+# What's New in Spine Launcher v2.4.6
 
-- **Cleaner, Searchable Settings:** Settings is now grouped into 6 clear categories with an instant search bar so you can find any toggle in seconds.
-- **Circular Music & Weather Dome:** Enjoy full-bleed album art, larger Play/Pause and skip buttons, a live Material 3 Expressive wavy audio progress ring, and first-tap pickers for your preferred Music app and Weather app (including built-in **Google Weather**). Your center circle now stays on whichever face you leave it on.
-- **Live Weather Halo Colors:** The glowing Weather ring shifts live based on temperature and sky conditions (deep blue when freezing, light blue when cold, orange when warm, red when hot, plus cloudy gray, rain blue, and storm violet) and tracks today's Low-to-High range.
-- **Custom Material 3 Expressive Home Widgets:** Choose built-in **Weather Bloom**, **Music Wave**, **Agenda & Battery**, or **Focus & Note** widgets right from **Settings → Home & Decks**.
-- **True Auto Light/Dark Mode + Day/Night Wallpaper Pair:** Auto mode now follows your phone's real Light/Dark schedule automatically. Includes 4 new bright **Light Studio Wallpapers** plus an option to set separate **Day** and **Night** wallpapers (or your own gallery photos) that switch automatically.
-- **Other-Deck Notification Indicator:** Optional subtle dot on inactive decks—or a tap-to-jump whisper pill when Deck Pills are hidden—so you never miss notifications in Work or Chill even with the status bar hidden.
+- **Futuristic Crescent Island Bottom Dock (Thumb Arc):** Redesigned the Thumb Arc bottom section into a floating, smoothly rounded frosted-glass crescent hovering above the gesture bar, with symmetrically curved shortcut buttons, a recessed concentric dome bay, and a cleaner idle Music dome.
+- **Smoother Touch & Dome Motion:** Added GPU-accelerated spring press feedback on shortcuts, app orbs, and the center dome, plus damped swipe-follow and directional vertical slide animations when switching dome faces.
+- **Layout-Matched Charging Animation & Screen Saver:** Plugging in your phone now plays a custom charging animation that matches your chosen home layout (**Thumb Arc** wavy dome, **Orbit Dial** pulse rings, or **Spine Rail** rising liquid rail). You can also enable **Spine Charging** under **Settings → Home & Decks** (Android Screen Saver) to display an OLED-friendly charging screen with burn-in protection over the lock screen while charging.
+- **Stability & Android 14/15 Hardening:** Split large UI screens into leaner modules for faster, safer startup on all devices, hardened Android 14/15 battery broadcasts, and added automatic crash-loop protection.

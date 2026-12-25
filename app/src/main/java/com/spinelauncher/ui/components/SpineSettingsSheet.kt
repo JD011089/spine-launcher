@@ -71,6 +71,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import android.content.Intent
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -124,93 +126,100 @@ private fun categoryIcon(category: SettingsCategory): ImageVector = when (catego
     SettingsCategory.SYSTEM_UPDATES -> Icons.Outlined.Settings
 }
 
+@androidx.compose.runtime.Immutable
+class SpineSettingsCallbacks(
+    val onLivePreviewChange: (Boolean) -> Unit,
+    val onApplyMoodPreset: (StudioMoodPreset) -> Unit,
+    val onSetHomeLayout: (HomeLayout) -> Unit,
+    val onSetHaloRingEnabled: (Boolean) -> Unit,
+    val onSetChargingAnimationEnabled: (Boolean) -> Unit,
+    val onSetNotificationBadgeStyle: (NotificationBadgeStyle) -> Unit,
+    val onSetThemeMode: (ThemeMode) -> Unit,
+    val onSetRailSide: (RailSide) -> Unit,
+    val onSetDrawerMode: (com.spinelauncher.data.DrawerMode) -> Unit,
+    val onSetUseSystemWallpaper: (Boolean) -> Unit,
+    val onSetStudioWallpaper: (StudioWallpaper) -> Unit,
+    val onSetAutoDayNightWallpaperPair: (Boolean) -> Unit,
+    val onSetLightStudioWallpaper: (StudioWallpaper) -> Unit,
+    val onSetDarkStudioWallpaper: (StudioWallpaper) -> Unit,
+    val onPickDayPhoto: () -> Unit,
+    val onPickNightPhoto: () -> Unit,
+    val onApplyStudioWallpaperTo: (StudioWallpaperTarget) -> Unit,
+    val onSetMaterialYouEnabled: (Boolean) -> Unit,
+    val onOpenSystemWallpaperPicker: () -> Unit,
+    val onSetHideStatusBar: (Boolean) -> Unit,
+    val onSetHideDeckBar: (Boolean) -> Unit,
+    val onSetShowOtherDeckAlerts: (Boolean) -> Unit,
+    val onSetCanvasMode: (CanvasMode) -> Unit,
+    val onSetExpressiveWidget: (com.spinelauncher.data.ExpressiveHomeWidget) -> Unit,
+    val onSetCanvasWidgetHeightDp: (Float) -> Unit,
+    val onPickWidget: () -> Unit,
+    val onClearWidget: () -> Unit,
+    val onToggleQuickAction: (QuickActionType) -> Unit,
+    val onSetIconShapeStyle: (IconShapeStyle) -> Unit,
+    val onSetIconColorStyle: (IconColorStyle) -> Unit,
+    val onSetIconRenderStyle: (IconRenderStyle) -> Unit,
+    val onSetIconPack: (String?) -> Unit,
+    val onSetUseBespokeVectors: (Boolean) -> Unit,
+    val onSetShowAppLabels: (Boolean) -> Unit,
+    val onSetIconSizeDp: (Float) -> Unit,
+    val onSetRailBottomOffsetDp: (Float) -> Unit,
+    val onSetClockSizeSp: (Float) -> Unit,
+    val onSetGlassStrength: (Float) -> Unit,
+    val onSetWallpaperVignette: (Boolean) -> Unit,
+    val onSetSmartAutoDecks: (Boolean) -> Unit,
+    val onSetSmartAutoDecksUseBluetooth: (Boolean) -> Unit,
+    val onSetDoubleTapToSleep: (Boolean) -> Unit,
+    val onSetSwipeDownForShade: (Boolean) -> Unit,
+    val onSetSwipeRightForGoogleFeed: (Boolean) -> Unit,
+    val onSetWeatherCity: (String) -> Unit,
+    val onSetTempUnit: (TempUnit) -> Unit,
+    val onEditDeck: (Int?) -> Unit,
+    val onRenameDeck: (String) -> Unit,
+    val onToggleAppInDeck: (Int, String) -> Unit,
+    val onMoveAppInDeck: (Int, String, Int) -> Unit,
+    val onEditSubTray: (String?) -> Unit,
+    val onToggleAppInSubTray: (String, String) -> Unit,
+    val onResetSubTray: (String) -> Unit,
+    val onRenameApp: (String?) -> Unit,
+    val onManageAnchors: (Boolean) -> Unit,
+    val onTogglePinnedAnchor: (String) -> Unit,
+    val onClearPinnedAnchors: () -> Unit,
+    val onManageMindfulApps: (Boolean) -> Unit,
+    val onToggleMindfulApp: (String) -> Unit,
+    val onManageHiddenApps: (Boolean) -> Unit,
+    val onToggleHiddenApp: (String) -> Unit,
+    val onSetSeparateProfilesInDrawer: (Boolean) -> Unit,
+    val onSetHideWorkProfile: (Boolean) -> Unit,
+    val onSetHidePrivateSpace: (Boolean) -> Unit,
+    val onSetHideOtherProfiles: (Boolean) -> Unit,
+    val onToggleProfileQuietMode: (AppProfileType) -> Unit,
+    val onExportBackup: () -> Unit,
+    val onImportBackup: () -> Unit,
+    val onReplayOnboarding: () -> Unit,
+    val onSetAutoCheckUpdates: (Boolean) -> Unit,
+    val onCheckForUpdates: () -> Unit,
+    val onOpenUpdateDownload: (GitHubReleaseInfo?) -> Unit,
+    val onOpenFeedbackGitHub: () -> Unit,
+    val onOpenNotificationAccess: () -> Unit,
+    val onOpenAccessibilitySettings: () -> Unit,
+    val onOpenUsageAccessSettings: () -> Unit,
+    val onRequestCalendarPermission: () -> Unit,
+    val onRequestContactsPermission: () -> Unit,
+    val onRequestLocationPermission: () -> Unit,
+    val onOpenDefaultLauncher: () -> Unit,
+    val onPickPreferredMusicApp: () -> Unit,
+    val onPickPreferredWeatherApp: () -> Unit,
+    val onClose: () -> Unit
+)
+
 @Composable
 fun SpineSettingsSheet(
     state: LauncherUiState,
     iconCache: MonochromeIconCache,
-    onLivePreviewChange: (Boolean) -> Unit,
-    onApplyMoodPreset: (StudioMoodPreset) -> Unit,
-    onSetHomeLayout: (HomeLayout) -> Unit,
-    onSetHaloRingEnabled: (Boolean) -> Unit,
-    onSetNotificationBadgeStyle: (NotificationBadgeStyle) -> Unit,
-    onSetThemeMode: (ThemeMode) -> Unit,
-    onSetRailSide: (RailSide) -> Unit,
-    onSetDrawerMode: (com.spinelauncher.data.DrawerMode) -> Unit,
-    onSetUseSystemWallpaper: (Boolean) -> Unit,
-    onSetStudioWallpaper: (StudioWallpaper) -> Unit,
-    onSetAutoDayNightWallpaperPair: (Boolean) -> Unit,
-    onSetLightStudioWallpaper: (StudioWallpaper) -> Unit,
-    onSetDarkStudioWallpaper: (StudioWallpaper) -> Unit,
-    onPickDayPhoto: () -> Unit,
-    onPickNightPhoto: () -> Unit,
-    onApplyStudioWallpaperTo: (StudioWallpaperTarget) -> Unit,
-    onSetMaterialYouEnabled: (Boolean) -> Unit,
-    onOpenSystemWallpaperPicker: () -> Unit,
-    onSetHideStatusBar: (Boolean) -> Unit,
-    onSetHideDeckBar: (Boolean) -> Unit,
-    onSetShowOtherDeckAlerts: (Boolean) -> Unit,
-    onSetCanvasMode: (CanvasMode) -> Unit,
-    onSetExpressiveWidget: (com.spinelauncher.data.ExpressiveHomeWidget) -> Unit,
-    onSetCanvasWidgetHeightDp: (Float) -> Unit,
-    onPickWidget: () -> Unit,
-    onClearWidget: () -> Unit,
-    onToggleQuickAction: (QuickActionType) -> Unit,
-    onSetIconShapeStyle: (IconShapeStyle) -> Unit,
-    onSetIconColorStyle: (IconColorStyle) -> Unit,
-    onSetIconRenderStyle: (IconRenderStyle) -> Unit,
-    onSetIconPack: (String?) -> Unit,
-    onSetUseBespokeVectors: (Boolean) -> Unit,
-    onSetShowAppLabels: (Boolean) -> Unit,
-    onSetIconSizeDp: (Float) -> Unit,
-    onSetRailBottomOffsetDp: (Float) -> Unit,
-    onSetClockSizeSp: (Float) -> Unit,
-    onSetGlassStrength: (Float) -> Unit,
-    onSetWallpaperVignette: (Boolean) -> Unit,
-    onSetSmartAutoDecks: (Boolean) -> Unit,
-    onSetSmartAutoDecksUseBluetooth: (Boolean) -> Unit,
-    onSetDoubleTapToSleep: (Boolean) -> Unit,
-    onSetSwipeDownForShade: (Boolean) -> Unit,
-    onSetSwipeRightForGoogleFeed: (Boolean) -> Unit,
-    onSetWeatherCity: (String) -> Unit,
-    onSetTempUnit: (TempUnit) -> Unit,
-    onEditDeck: (Int?) -> Unit,
-    onRenameDeck: (String) -> Unit,
-    onToggleAppInDeck: (Int, String) -> Unit,
-    onMoveAppInDeck: (Int, String, Int) -> Unit,
-    onEditSubTray: (String?) -> Unit,
-    onToggleAppInSubTray: (String, String) -> Unit,
-    onResetSubTray: (String) -> Unit,
-    onRenameApp: (String?) -> Unit,
-    onManageAnchors: (Boolean) -> Unit,
-    onTogglePinnedAnchor: (String) -> Unit,
-    onClearPinnedAnchors: () -> Unit,
-    onManageMindfulApps: (Boolean) -> Unit,
-    onToggleMindfulApp: (String) -> Unit,
-    onManageHiddenApps: (Boolean) -> Unit,
-    onToggleHiddenApp: (String) -> Unit,
-    onSetSeparateProfilesInDrawer: (Boolean) -> Unit,
-    onSetHideWorkProfile: (Boolean) -> Unit,
-    onSetHidePrivateSpace: (Boolean) -> Unit,
-    onSetHideOtherProfiles: (Boolean) -> Unit,
-    onToggleProfileQuietMode: (AppProfileType) -> Unit,
-    onExportBackup: () -> Unit,
-    onImportBackup: () -> Unit,
-    onReplayOnboarding: () -> Unit,
-    onSetAutoCheckUpdates: (Boolean) -> Unit,
-    onCheckForUpdates: () -> Unit,
-    onOpenUpdateDownload: (GitHubReleaseInfo?) -> Unit,
-    onOpenFeedbackGitHub: () -> Unit,
-    onOpenNotificationAccess: () -> Unit,
-    onOpenAccessibilitySettings: () -> Unit,
-    onOpenUsageAccessSettings: () -> Unit,
-    onRequestCalendarPermission: () -> Unit,
-    onRequestContactsPermission: () -> Unit,
-    onRequestLocationPermission: () -> Unit,
-    onOpenDefaultLauncher: () -> Unit,
-    onPickPreferredMusicApp: () -> Unit,
-    onPickPreferredWeatherApp: () -> Unit,
-    onClose: () -> Unit
-) {
+    callbacks: SpineSettingsCallbacks
+) { with(callbacks) {
+
     val palette = LocalSpinePalette.current
     val prefs = state.prefs
     val editingIdx = state.editingDeckIndex
@@ -368,445 +377,26 @@ fun SpineSettingsSheet(
             Spacer(modifier = Modifier.height(14.dp))
 
             when {
-                // Sub-Tray Editor (pick up to 3 hidden sub-apps for any Spine app)
-                editingSubTrayId != null -> {
-                    val primary = state.allApps.firstOrNull { it.id == editingSubTrayId }
-                    val currentSubIds = if (primary != null) {
-                        prefs.customSubTrays[editingSubTrayId]
-                            ?: DeckResolver.resolveSubTray(primary, state.allApps, emptyMap()).map { it.id }
-                    } else emptyList()
-                    val selectedSet = currentSubIds.toSet()
-                    val q = pickerQuery.trim().lowercase()
-                    val filteredApps = state.allApps.filter {
-                        it.id != editingSubTrayId && (q.isEmpty() || it.label.lowercase().contains(q) || it.originalLabel.lowercase().contains(q))
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = "Pick up to 3 sub-apps for ${primary?.label ?: "this icon"}.",
-                            color = palette.inkMuted,
-                            fontSize = 12.sp,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        ActionPill(
-                            label = "Reset",
-                            onClick = { onResetSubTray(editingSubTrayId) }
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    PickerSearchField(query = pickerQuery, onQueryChange = { pickerQuery = it })
-                    Spacer(modifier = Modifier.height(10.dp))
-                    LazyColumn(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        items(filteredApps, key = { "sub_${it.id}" }) { app ->
-                            val isSelected = app.id in selectedSet
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(if (isSelected) palette.glassSurface else Color.Transparent)
-                                    .clickable { onToggleAppInSubTray(editingSubTrayId, app.id) }
-                                    .padding(horizontal = 10.dp, vertical = 8.dp)
-                            ) {
-                                MonochromeGlassIcon(
-                                    app = app,
-                                    iconCache = iconCache,
-                                    size = 36.dp,
-                                    cornerRadius = 11.dp,
-                                    shapeStyle = prefs.iconShapeStyle,
-                                    colorStyle = prefs.iconColorStyle,
-                                    renderStyle = prefs.iconRenderStyle,
-                                    iconPackPackage = prefs.iconPackPackage,
-                                    useBespokeVectors = prefs.useBespokeVectors,
-                                    railSide = prefs.railSide,
-                                    onClick = { onToggleAppInSubTray(editingSubTrayId, app.id) }
-                                )
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Text(
-                                    text = if (app.profileType == AppProfileType.PERSONAL) app.label else "${app.label} (${app.profileType.label})",
-                                    color = palette.ink,
-                                    fontSize = 14.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                if (isSelected) {
-                                    Icon(Icons.Outlined.Check, "Selected", tint = palette.ink, modifier = Modifier.size(18.dp))
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // Deck Editor with Up/Down Reordering, Search, Rename Deck, Rename App & Sub-Tray Editing
-                editingIdx != null -> {
-                    val deck = state.decks.getOrNull(editingIdx)
-                    val appsById = remember(state.allApps) { state.allApps.associateBy { it.id } }
-                    val pinnedApps = deck?.appIds?.mapNotNull { appsById[it] }.orEmpty()
-                    val selectedIds = deck?.appIds?.toSet().orEmpty()
-                    val q = pickerQuery.trim().lowercase()
-                    val addableApps = state.allApps.filter {
-                        it.id !in selectedIds && (q.isEmpty() || it.label.lowercase().contains(q) || it.originalLabel.lowercase().contains(q))
-                    }
-
-                    val deckCap = if (prefs.homeLayout == HomeLayout.SPINE_RAIL) 7 else 6
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = "Up to $deckCap apps. Reorder with ↑↓, or search below to add.",
-                            color = palette.inkMuted,
-                            fontSize = 12.sp,
-                            modifier = Modifier.weight(1f)
-                        )
-                        if (deck != null) {
-                            Spacer(modifier = Modifier.width(8.dp))
-                            ActionPill(
-                                label = "Rename",
-                                onClick = { onRenameDeck(deck.id) }
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    PickerSearchField(query = pickerQuery, onQueryChange = { pickerQuery = it })
-                    Spacer(modifier = Modifier.height(10.dp))
-                    LazyColumn(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        if (pinnedApps.isNotEmpty() && q.isEmpty()) {
-                            item { SectionLabel("PINNED ORDER (LEFT → RIGHT / TOP → BOTTOM)") }
-                            itemsIndexed(pinnedApps, key = { _, app -> "pin_${app.id}" }) { idx, app ->
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .background(palette.glassSurface)
-                                        .border(0.75.dp, palette.glassBorder, RoundedCornerShape(14.dp))
-                                        .padding(horizontal = 10.dp, vertical = 7.dp)
-                                ) {
-                                    MonochromeGlassIcon(
-                                        app = app,
-                                        iconCache = iconCache,
-                                        size = 34.dp,
-                                        cornerRadius = 10.dp,
-                                        shapeStyle = prefs.iconShapeStyle,
-                                        colorStyle = prefs.iconColorStyle,
-                                        renderStyle = prefs.iconRenderStyle,
-                                        iconPackPackage = prefs.iconPackPackage,
-                                        useBespokeVectors = prefs.useBespokeVectors,
-                                        railSide = prefs.railSide,
-                                        onClick = {}
-                                    )
-                                    Spacer(modifier = Modifier.width(10.dp))
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = if (app.profileType == AppProfileType.PERSONAL) app.label else "${app.label} (${app.profileType.label})",
-                                            color = palette.ink,
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.Medium,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                            Text(
-                                                text = "Sub-Tray",
-                                                color = palette.inkMuted,
-                                                fontSize = 10.5.sp,
-                                                modifier = Modifier.clickable { onEditSubTray(app.id) }
-                                            )
-                                            Text(
-                                                text = "Rename",
-                                                color = palette.inkMuted,
-                                                fontSize = 10.5.sp,
-                                                modifier = Modifier.clickable { onRenameApp(app.id) }
-                                            )
-                                        }
-                                    }
-                                    Icon(
-                                        imageVector = Icons.Outlined.ArrowUpward,
-                                        contentDescription = "Move Up",
-                                        tint = if (idx > 0) palette.ink else palette.inkFaint,
-                                        modifier = Modifier
-                                            .size(20.dp)
-                                            .clickable(enabled = idx > 0) { onMoveAppInDeck(editingIdx, app.id, -1) }
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Icon(
-                                        imageVector = Icons.Outlined.ArrowDownward,
-                                        contentDescription = "Move Down",
-                                        tint = if (idx < pinnedApps.lastIndex) palette.ink else palette.inkFaint,
-                                        modifier = Modifier
-                                            .size(20.dp)
-                                            .clickable(enabled = idx < pinnedApps.lastIndex) { onMoveAppInDeck(editingIdx, app.id, 1) }
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Icon(
-                                        imageVector = Icons.Outlined.Close,
-                                        contentDescription = "Remove",
-                                        tint = palette.inkMuted,
-                                        modifier = Modifier
-                                            .size(18.dp)
-                                            .clickable { onToggleAppInDeck(editingIdx, app.id) }
-                                    )
-                                }
-                            }
-                            item {
-                                Spacer(modifier = Modifier.height(6.dp))
-                                SectionLabel("ALL APPS (TAP TO ADD)")
-                            }
-                        }
-
-                        items(addableApps, key = { "add_${it.id}" }) { app ->
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .clickable { onToggleAppInDeck(editingIdx, app.id) }
-                                    .padding(horizontal = 10.dp, vertical = 7.dp)
-                            ) {
-                                MonochromeGlassIcon(
-                                    app = app,
-                                    iconCache = iconCache,
-                                    size = 36.dp,
-                                    cornerRadius = 11.dp,
-                                    shapeStyle = prefs.iconShapeStyle,
-                                    colorStyle = prefs.iconColorStyle,
-                                    renderStyle = prefs.iconRenderStyle,
-                                    iconPackPackage = prefs.iconPackPackage,
-                                    useBespokeVectors = prefs.useBespokeVectors,
-                                    railSide = prefs.railSide,
-                                    onClick = { onToggleAppInDeck(editingIdx, app.id) }
-                                )
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Text(
-                                    text = if (app.profileType == AppProfileType.PERSONAL) app.label else "${app.label} (${app.profileType.label})",
-                                    color = palette.ink,
-                                    fontSize = 14.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Icon(
-                                    imageVector = Icons.Outlined.Edit,
-                                    contentDescription = "Rename",
-                                    tint = palette.inkMuted,
-                                    modifier = Modifier
-                                        .size(16.dp)
-                                        .clickable { onRenameApp(app.id) }
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // Pinned Anchor Slots Picker (0..2 apps locked at the bottom across ALL decks)
-                state.managingAnchors -> {
-                    val q = pickerQuery.trim().lowercase()
-                    val filtered = state.allApps.filter {
-                        q.isEmpty() || it.label.lowercase().contains(q) || it.originalLabel.lowercase().contains(q)
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = "Lock up to 2 apps at the bottom of your Spine rail across decks.",
-                            color = palette.inkMuted,
-                            fontSize = 12.sp,
-                            modifier = Modifier.weight(1f)
-                        )
-                        if (prefs.pinnedAnchorIds.isNotEmpty()) {
-                            Spacer(modifier = Modifier.width(8.dp))
-                            ActionPill(label = "Clear", onClick = onClearPinnedAnchors)
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    PickerSearchField(query = pickerQuery, onQueryChange = { pickerQuery = it })
-                    Spacer(modifier = Modifier.height(10.dp))
-                    LazyColumn(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        items(filtered, key = { "anc_${it.id}" }) { app ->
-                            val isAnchored = app.id in prefs.pinnedAnchorIds
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(if (isAnchored) palette.glassSurface else Color.Transparent)
-                                    .clickable { onTogglePinnedAnchor(app.id) }
-                                    .padding(horizontal = 10.dp, vertical = 8.dp)
-                            ) {
-                                MonochromeGlassIcon(
-                                    app = app,
-                                    iconCache = iconCache,
-                                    size = 36.dp,
-                                    cornerRadius = 11.dp,
-                                    shapeStyle = prefs.iconShapeStyle,
-                                    colorStyle = prefs.iconColorStyle,
-                                    renderStyle = prefs.iconRenderStyle,
-                                    iconPackPackage = prefs.iconPackPackage,
-                                    useBespokeVectors = prefs.useBespokeVectors,
-                                    railSide = prefs.railSide,
-                                    onClick = { onTogglePinnedAnchor(app.id) }
-                                )
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Text(
-                                    text = if (app.profileType == AppProfileType.PERSONAL) app.label else "${app.label} (${app.profileType.label})",
-                                    color = palette.ink,
-                                    fontSize = 14.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Icon(
-                                    imageVector = Icons.Outlined.PushPin,
-                                    contentDescription = if (isAnchored) "Anchored" else "Pin",
-                                    tint = if (isAnchored) palette.ink else palette.inkFaint,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // Mindful Pause Apps Picker
-                state.managingMindfulApps -> {
-                    val q = pickerQuery.trim().lowercase()
-                    val filtered = state.allApps.filter {
-                        q.isEmpty() || it.label.lowercase().contains(q) || it.originalLabel.lowercase().contains(q)
-                    }
-                    Text(
-                        text = "Selected apps trigger a 3-second calm Breathe Pause + today's Screen-Time Pulse before opening.",
-                        color = palette.inkMuted,
-                        fontSize = 12.sp
+                isInSubPicker -> {
+                    SpineSettingsAppPickerBranch(
+                        state = state,
+                        iconCache = iconCache,
+                        editingSubTrayId = editingSubTrayId,
+                        editingIdx = editingIdx,
+                        pickerQuery = pickerQuery,
+                        onPickerQueryChange = { pickerQuery = it },
+                        onToggleAppInSubTray = onToggleAppInSubTray,
+                        onResetSubTray = onResetSubTray,
+                        onEditSubTray = onEditSubTray,
+                        onToggleAppInDeck = onToggleAppInDeck,
+                        onMoveAppInDeck = onMoveAppInDeck,
+                        onRenameDeck = onRenameDeck,
+                        onRenameApp = onRenameApp,
+                        onTogglePinnedAnchor = onTogglePinnedAnchor,
+                        onClearPinnedAnchors = onClearPinnedAnchors,
+                        onToggleMindfulApp = onToggleMindfulApp,
+                        onToggleHiddenApp = onToggleHiddenApp
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    PickerSearchField(query = pickerQuery, onQueryChange = { pickerQuery = it })
-                    Spacer(modifier = Modifier.height(10.dp))
-                    LazyColumn(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        items(filtered, key = { "mnd_${it.id}" }) { app ->
-                            val isMindful = app.id in prefs.mindfulAppIds
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(if (isMindful) palette.glassSurface else Color.Transparent)
-                                    .clickable { onToggleMindfulApp(app.id) }
-                                    .padding(horizontal = 10.dp, vertical = 8.dp)
-                            ) {
-                                MonochromeGlassIcon(
-                                    app = app,
-                                    iconCache = iconCache,
-                                    size = 36.dp,
-                                    cornerRadius = 11.dp,
-                                    shapeStyle = prefs.iconShapeStyle,
-                                    colorStyle = prefs.iconColorStyle,
-                                    renderStyle = prefs.iconRenderStyle,
-                                    iconPackPackage = prefs.iconPackPackage,
-                                    useBespokeVectors = prefs.useBespokeVectors,
-                                    railSide = prefs.railSide,
-                                    onClick = { onToggleMindfulApp(app.id) }
-                                )
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Text(
-                                    text = if (app.profileType == AppProfileType.PERSONAL) app.label else "${app.label} (${app.profileType.label})",
-                                    color = palette.ink,
-                                    fontSize = 14.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Icon(
-                                    imageVector = Icons.Outlined.HourglassBottom,
-                                    contentDescription = if (isMindful) "Mindful Active" else "Off",
-                                    tint = if (isMindful) palette.ink else palette.inkFaint,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // Hidden Apps Picker
-                state.managingHiddenApps -> {
-                    val q = pickerQuery.trim().lowercase()
-                    val filtered = state.allApps.filter {
-                        q.isEmpty() || it.label.lowercase().contains(q) || it.originalLabel.lowercase().contains(q)
-                    }
-                    Text(
-                        text = "Hidden apps stay out of the drawer list. Tap any app to hide or unhide it.",
-                        color = palette.inkMuted,
-                        fontSize = 12.sp
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    PickerSearchField(query = pickerQuery, onQueryChange = { pickerQuery = it })
-                    Spacer(modifier = Modifier.height(10.dp))
-                    LazyColumn(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        items(filtered, key = { "hid_${it.id}" }) { app ->
-                            val isHidden = app.id in prefs.hiddenAppIds
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(if (isHidden) palette.glassSurface else Color.Transparent)
-                                    .clickable { onToggleHiddenApp(app.id) }
-                                    .padding(horizontal = 10.dp, vertical = 8.dp)
-                            ) {
-                                MonochromeGlassIcon(
-                                    app = app,
-                                    iconCache = iconCache,
-                                    size = 36.dp,
-                                    cornerRadius = 11.dp,
-                                    shapeStyle = prefs.iconShapeStyle,
-                                    colorStyle = prefs.iconColorStyle,
-                                    renderStyle = prefs.iconRenderStyle,
-                                    iconPackPackage = prefs.iconPackPackage,
-                                    useBespokeVectors = prefs.useBespokeVectors,
-                                    railSide = prefs.railSide,
-                                    onClick = { onToggleHiddenApp(app.id) }
-                                )
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Text(
-                                    text = if (app.profileType == AppProfileType.PERSONAL) app.label else "${app.label} (${app.profileType.label})",
-                                    color = if (isHidden) palette.inkMuted else palette.ink,
-                                    fontSize = 14.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Icon(
-                                    imageVector = if (isHidden) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                                    contentDescription = if (isHidden) "Hidden" else "Visible",
-                                    tint = if (isHidden) palette.ink else palette.inkMuted,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
-                    }
                 }
 
                 // Main Settings: Category Hub + Instant Search + 6 Focused Sub-Pages
@@ -1034,6 +624,40 @@ fun SpineSettingsSheet(
                                                     ),
                                                     selected = prefs.homeLayout,
                                                     onSelect = onSetHomeLayout
+                                                )
+                                                Spacer(modifier = Modifier.height(6.dp))
+                                                ToggleRow(
+                                                    title = "Charging Animation",
+                                                    subtitle = "Plays a charging animation matching your layout when you plug in",
+                                                    checked = prefs.chargingAnimationEnabled,
+                                                    onCheckedChange = onSetChargingAnimationEnabled
+                                                )
+                                                Spacer(modifier = Modifier.height(6.dp))
+                                                val chargingContext = LocalContext.current
+                                                ActionPill(
+                                                    label = "Charging Screen Saver (Lock Screen)",
+                                                    onClick = {
+                                                        try {
+                                                            chargingContext.startActivity(
+                                                                Intent(android.provider.Settings.ACTION_DREAM_SETTINGS)
+                                                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                                            )
+                                                        } catch (_: android.content.ActivityNotFoundException) {
+                                                            android.widget.Toast.makeText(
+                                                                chargingContext,
+                                                                "Screen saver settings unavailable on this device",
+                                                                android.widget.Toast.LENGTH_LONG
+                                                            ).show()
+                                                        }
+                                                    },
+                                                    modifier = Modifier.fillMaxWidth()
+                                                )
+                                                Text(
+                                                    text = "Choose Spine Charging → While charging in Android settings to show it over the lock screen when plugged in.",
+                                                    color = palette.inkMuted,
+                                                    fontSize = 11.sp,
+                                                    lineHeight = 14.sp,
+                                                    modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)
                                                 )
                                                 if (prefs.homeLayout != HomeLayout.SPINE_RAIL) {
                                                     Spacer(modifier = Modifier.height(6.dp))
@@ -2642,6 +2266,474 @@ fun SpineSettingsSheet(
                 }
             }
         }
+    }
+}
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.ColumnScope.SpineSettingsAppPickerBranch(
+    state: LauncherUiState,
+    iconCache: MonochromeIconCache,
+    editingSubTrayId: String?,
+    editingIdx: Int?,
+    pickerQuery: String,
+    onPickerQueryChange: (String) -> Unit,
+    onToggleAppInSubTray: (String, String) -> Unit,
+    onResetSubTray: (String) -> Unit,
+    onEditSubTray: (String?) -> Unit,
+    onToggleAppInDeck: (Int, String) -> Unit,
+    onMoveAppInDeck: (Int, String, Int) -> Unit,
+    onRenameDeck: (String) -> Unit,
+    onRenameApp: (String) -> Unit,
+    onTogglePinnedAnchor: (String) -> Unit,
+    onClearPinnedAnchors: () -> Unit,
+    onToggleMindfulApp: (String) -> Unit,
+    onToggleHiddenApp: (String) -> Unit
+) {
+    val palette = LocalSpinePalette.current
+    val prefs = state.prefs
+    when {
+        // Sub-Tray Editor (pick up to 3 hidden sub-apps for any Spine app)
+        editingSubTrayId != null -> {
+            val primary = state.allApps.firstOrNull { it.id == editingSubTrayId }
+            val currentSubIds = if (primary != null) {
+                prefs.customSubTrays[editingSubTrayId]
+                    ?: DeckResolver.resolveSubTray(primary, state.allApps, emptyMap()).map { it.id }
+            } else emptyList()
+            val selectedSet = currentSubIds.toSet()
+            val q = pickerQuery.trim().lowercase()
+            val filteredApps = state.allApps.filter {
+                it.id != editingSubTrayId && (q.isEmpty() || it.label.lowercase().contains(q) || it.originalLabel.lowercase().contains(q))
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = "Pick up to 3 sub-apps for ${primary?.label ?: "this icon"}.",
+                    color = palette.inkMuted,
+                    fontSize = 12.sp,
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                ActionPill(
+                    label = "Reset",
+                    onClick = { onResetSubTray(editingSubTrayId) }
+                )
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            PickerSearchField(query = pickerQuery, onQueryChange = onPickerQueryChange)
+            Spacer(modifier = Modifier.height(10.dp))
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(filteredApps, key = { "sub_${it.id}" }) { app ->
+                    val isSelected = app.id in selectedSet
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(if (isSelected) palette.glassSurface else Color.Transparent)
+                            .clickable { onToggleAppInSubTray(editingSubTrayId, app.id) }
+                            .padding(horizontal = 10.dp, vertical = 8.dp)
+                    ) {
+                        MonochromeGlassIcon(
+                            app = app,
+                            iconCache = iconCache,
+                            size = 36.dp,
+                            cornerRadius = 11.dp,
+                            shapeStyle = prefs.iconShapeStyle,
+                            colorStyle = prefs.iconColorStyle,
+                            renderStyle = prefs.iconRenderStyle,
+                            iconPackPackage = prefs.iconPackPackage,
+                            useBespokeVectors = prefs.useBespokeVectors,
+                            railSide = prefs.railSide,
+                            onClick = { onToggleAppInSubTray(editingSubTrayId, app.id) }
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text(
+                            text = if (app.profileType == AppProfileType.PERSONAL) app.label else "${app.label} (${app.profileType.label})",
+                            color = palette.ink,
+                            fontSize = 14.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (isSelected) {
+                            Icon(Icons.Outlined.Check, "Selected", tint = palette.ink, modifier = Modifier.size(18.dp))
+                        }
+                    }
+                }
+            }
+        }
+
+        // Deck Editor with Up/Down Reordering, Search, Rename Deck, Rename App & Sub-Tray Editing
+        editingIdx != null -> {
+            val deck = state.decks.getOrNull(editingIdx)
+            val appsById = remember(state.allApps) { state.allApps.associateBy { it.id } }
+            val pinnedApps = deck?.appIds?.mapNotNull { appsById[it] }.orEmpty()
+            val selectedIds = deck?.appIds?.toSet().orEmpty()
+            val q = pickerQuery.trim().lowercase()
+            val addableApps = state.allApps.filter {
+                it.id !in selectedIds && (q.isEmpty() || it.label.lowercase().contains(q) || it.originalLabel.lowercase().contains(q))
+            }
+
+            val deckCap = if (prefs.homeLayout == HomeLayout.SPINE_RAIL) 7 else 6
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = "Up to $deckCap apps. Reorder with ↑↓, or search below to add.",
+                    color = palette.inkMuted,
+                    fontSize = 12.sp,
+                    modifier = Modifier.weight(1f)
+                )
+                if (deck != null) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                    ActionPill(
+                        label = "Rename",
+                        onClick = { onRenameDeck(deck.id) }
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            PickerSearchField(query = pickerQuery, onQueryChange = onPickerQueryChange)
+            Spacer(modifier = Modifier.height(10.dp))
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (pinnedApps.isNotEmpty() && q.isEmpty()) {
+                    item { SectionLabel("PINNED ORDER (LEFT → RIGHT / TOP → BOTTOM)") }
+                    itemsIndexed(pinnedApps, key = { _, app -> "pin_${app.id}" }) { idx, app ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(palette.glassSurface)
+                                .border(0.75.dp, palette.glassBorder, RoundedCornerShape(14.dp))
+                                .padding(horizontal = 10.dp, vertical = 7.dp)
+                        ) {
+                            MonochromeGlassIcon(
+                                app = app,
+                                iconCache = iconCache,
+                                size = 34.dp,
+                                cornerRadius = 10.dp,
+                                shapeStyle = prefs.iconShapeStyle,
+                                colorStyle = prefs.iconColorStyle,
+                                renderStyle = prefs.iconRenderStyle,
+                                iconPackPackage = prefs.iconPackPackage,
+                                useBespokeVectors = prefs.useBespokeVectors,
+                                railSide = prefs.railSide,
+                                onClick = {}
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = if (app.profileType == AppProfileType.PERSONAL) app.label else "${app.label} (${app.profileType.label})",
+                                    color = palette.ink,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Text(
+                                        text = "Sub-Tray",
+                                        color = palette.inkMuted,
+                                        fontSize = 10.5.sp,
+                                        modifier = Modifier.clickable { onEditSubTray(app.id) }
+                                    )
+                                    Text(
+                                        text = "Rename",
+                                        color = palette.inkMuted,
+                                        fontSize = 10.5.sp,
+                                        modifier = Modifier.clickable { onRenameApp(app.id) }
+                                    )
+                                }
+                            }
+                            Icon(
+                                imageVector = Icons.Outlined.ArrowUpward,
+                                contentDescription = "Move Up",
+                                tint = if (idx > 0) palette.ink else palette.inkFaint,
+                                modifier = Modifier
+                                    .size(20.dp)
+                                    .clickable(enabled = idx > 0) { onMoveAppInDeck(editingIdx, app.id, -1) }
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Icon(
+                                imageVector = Icons.Outlined.ArrowDownward,
+                                contentDescription = "Move Down",
+                                tint = if (idx < pinnedApps.lastIndex) palette.ink else palette.inkFaint,
+                                modifier = Modifier
+                                    .size(20.dp)
+                                    .clickable(enabled = idx < pinnedApps.lastIndex) { onMoveAppInDeck(editingIdx, app.id, 1) }
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Icon(
+                                imageVector = Icons.Outlined.Close,
+                                contentDescription = "Remove",
+                                tint = palette.inkMuted,
+                                modifier = Modifier
+                                    .size(18.dp)
+                                    .clickable { onToggleAppInDeck(editingIdx, app.id) }
+                            )
+                        }
+                    }
+                    item {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        SectionLabel("ALL APPS (TAP TO ADD)")
+                    }
+                }
+
+                items(addableApps, key = { "add_${it.id}" }) { app ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable { onToggleAppInDeck(editingIdx, app.id) }
+                            .padding(horizontal = 10.dp, vertical = 7.dp)
+                    ) {
+                        MonochromeGlassIcon(
+                            app = app,
+                            iconCache = iconCache,
+                            size = 36.dp,
+                            cornerRadius = 11.dp,
+                            shapeStyle = prefs.iconShapeStyle,
+                            colorStyle = prefs.iconColorStyle,
+                            renderStyle = prefs.iconRenderStyle,
+                            iconPackPackage = prefs.iconPackPackage,
+                            useBespokeVectors = prefs.useBespokeVectors,
+                            railSide = prefs.railSide,
+                            onClick = { onToggleAppInDeck(editingIdx, app.id) }
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text(
+                            text = if (app.profileType == AppProfileType.PERSONAL) app.label else "${app.label} (${app.profileType.label})",
+                            color = palette.ink,
+                            fontSize = 14.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Icon(
+                            imageVector = Icons.Outlined.Edit,
+                            contentDescription = "Rename",
+                            tint = palette.inkMuted,
+                            modifier = Modifier
+                                .size(16.dp)
+                                .clickable { onRenameApp(app.id) }
+                        )
+                    }
+                }
+            }
+        }
+
+        // Pinned Anchor Slots Picker (0..2 apps locked at the bottom across ALL decks)
+        state.managingAnchors -> {
+            val q = pickerQuery.trim().lowercase()
+            val filtered = state.allApps.filter {
+                q.isEmpty() || it.label.lowercase().contains(q) || it.originalLabel.lowercase().contains(q)
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = "Lock up to 2 apps at the bottom of your Spine rail across decks.",
+                    color = palette.inkMuted,
+                    fontSize = 12.sp,
+                    modifier = Modifier.weight(1f)
+                )
+                if (prefs.pinnedAnchorIds.isNotEmpty()) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                    ActionPill(label = "Clear", onClick = onClearPinnedAnchors)
+                }
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            PickerSearchField(query = pickerQuery, onQueryChange = onPickerQueryChange)
+            Spacer(modifier = Modifier.height(10.dp))
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(filtered, key = { "anc_${it.id}" }) { app ->
+                    val isAnchored = app.id in prefs.pinnedAnchorIds
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(if (isAnchored) palette.glassSurface else Color.Transparent)
+                            .clickable { onTogglePinnedAnchor(app.id) }
+                            .padding(horizontal = 10.dp, vertical = 8.dp)
+                    ) {
+                        MonochromeGlassIcon(
+                            app = app,
+                            iconCache = iconCache,
+                            size = 36.dp,
+                            cornerRadius = 11.dp,
+                            shapeStyle = prefs.iconShapeStyle,
+                            colorStyle = prefs.iconColorStyle,
+                            renderStyle = prefs.iconRenderStyle,
+                            iconPackPackage = prefs.iconPackPackage,
+                            useBespokeVectors = prefs.useBespokeVectors,
+                            railSide = prefs.railSide,
+                            onClick = { onTogglePinnedAnchor(app.id) }
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text(
+                            text = if (app.profileType == AppProfileType.PERSONAL) app.label else "${app.label} (${app.profileType.label})",
+                            color = palette.ink,
+                            fontSize = 14.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Icon(
+                            imageVector = Icons.Outlined.PushPin,
+                            contentDescription = if (isAnchored) "Anchored" else "Pin",
+                            tint = if (isAnchored) palette.ink else palette.inkFaint,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        // Mindful Pause Apps Picker
+        state.managingMindfulApps -> {
+            val q = pickerQuery.trim().lowercase()
+            val filtered = state.allApps.filter {
+                q.isEmpty() || it.label.lowercase().contains(q) || it.originalLabel.lowercase().contains(q)
+            }
+            Text(
+                text = "Selected apps trigger a 3-second calm Breathe Pause + today's Screen-Time Pulse before opening.",
+                color = palette.inkMuted,
+                fontSize = 12.sp
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            PickerSearchField(query = pickerQuery, onQueryChange = onPickerQueryChange)
+            Spacer(modifier = Modifier.height(10.dp))
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(filtered, key = { "mnd_${it.id}" }) { app ->
+                    val isMindful = app.id in prefs.mindfulAppIds
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(if (isMindful) palette.glassSurface else Color.Transparent)
+                            .clickable { onToggleMindfulApp(app.id) }
+                            .padding(horizontal = 10.dp, vertical = 8.dp)
+                    ) {
+                        MonochromeGlassIcon(
+                            app = app,
+                            iconCache = iconCache,
+                            size = 36.dp,
+                            cornerRadius = 11.dp,
+                            shapeStyle = prefs.iconShapeStyle,
+                            colorStyle = prefs.iconColorStyle,
+                            renderStyle = prefs.iconRenderStyle,
+                            iconPackPackage = prefs.iconPackPackage,
+                            useBespokeVectors = prefs.useBespokeVectors,
+                            railSide = prefs.railSide,
+                            onClick = { onToggleMindfulApp(app.id) }
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text(
+                            text = if (app.profileType == AppProfileType.PERSONAL) app.label else "${app.label} (${app.profileType.label})",
+                            color = palette.ink,
+                            fontSize = 14.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Icon(
+                            imageVector = Icons.Outlined.HourglassBottom,
+                            contentDescription = if (isMindful) "Mindful Active" else "Off",
+                            tint = if (isMindful) palette.ink else palette.inkFaint,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        // Hidden Apps Picker
+        state.managingHiddenApps -> {
+            val q = pickerQuery.trim().lowercase()
+            val filtered = state.allApps.filter {
+                q.isEmpty() || it.label.lowercase().contains(q) || it.originalLabel.lowercase().contains(q)
+            }
+            Text(
+                text = "Hidden apps stay out of the drawer list. Tap any app to hide or unhide it.",
+                color = palette.inkMuted,
+                fontSize = 12.sp
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            PickerSearchField(query = pickerQuery, onQueryChange = onPickerQueryChange)
+            Spacer(modifier = Modifier.height(10.dp))
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(filtered, key = { "hid_${it.id}" }) { app ->
+                    val isHidden = app.id in prefs.hiddenAppIds
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(if (isHidden) palette.glassSurface else Color.Transparent)
+                            .clickable { onToggleHiddenApp(app.id) }
+                            .padding(horizontal = 10.dp, vertical = 8.dp)
+                    ) {
+                        MonochromeGlassIcon(
+                            app = app,
+                            iconCache = iconCache,
+                            size = 36.dp,
+                            cornerRadius = 11.dp,
+                            shapeStyle = prefs.iconShapeStyle,
+                            colorStyle = prefs.iconColorStyle,
+                            renderStyle = prefs.iconRenderStyle,
+                            iconPackPackage = prefs.iconPackPackage,
+                            useBespokeVectors = prefs.useBespokeVectors,
+                            railSide = prefs.railSide,
+                            onClick = { onToggleHiddenApp(app.id) }
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text(
+                            text = if (app.profileType == AppProfileType.PERSONAL) app.label else "${app.label} (${app.profileType.label})",
+                            color = if (isHidden) palette.inkMuted else palette.ink,
+                            fontSize = 14.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Icon(
+                            imageVector = if (isHidden) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                            contentDescription = if (isHidden) "Hidden" else "Visible",
+                            tint = if (isHidden) palette.ink else palette.inkMuted,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+        }
+
     }
 }
 

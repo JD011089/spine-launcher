@@ -34,6 +34,7 @@ object SpineBackupCodec {
         addStr("themeMode", prefs.themeMode.name)
         addStr("homeLayout", prefs.homeLayout.name)
         addBool("haloRingEnabled", prefs.haloRingEnabled)
+        addBool("chargingAnimationEnabled", prefs.chargingAnimationEnabled)
         addStr("notificationBadgeStyle", prefs.notificationBadgeStyle.name)
         addStr("railSide", prefs.railSide.name)
         addStr("drawerMode", prefs.drawerMode.name)
@@ -150,6 +151,7 @@ object SpineBackupCodec {
             themeMode = theme,
             homeLayout = homeLayout,
             haloRingEnabled = bool("haloRingEnabled", fallback.haloRingEnabled),
+            chargingAnimationEnabled = bool("chargingAnimationEnabled", fallback.chargingAnimationEnabled),
             notificationBadgeStyle = badgeStyle,
             railSide = rail,
             drawerMode = drawer,

@@ -203,6 +203,7 @@ data class LauncherPrefs(
     val themeMode: ThemeMode = ThemeMode.AUTO_WALLPAPER,
     val homeLayout: HomeLayout = HomeLayout.THUMB_ARC,
     val haloRingEnabled: Boolean = true,
+    val chargingAnimationEnabled: Boolean = true,
     val notificationBadgeStyle: NotificationBadgeStyle = NotificationBadgeStyle.COUNT,
     val railSide: RailSide = RailSide.RIGHT,
     val drawerMode: DrawerMode = DrawerMode.T9_DIAL,

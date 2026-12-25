@@ -21,11 +21,14 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -69,18 +72,32 @@ class MainActivity : ComponentActivity() {
     private val viewModel: LauncherViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        CrashGuard.install(this)
         super.onCreate(savedInstanceState)
         if (resources.configuration.smallestScreenWidthDp < 600) {
             requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         }
         enableEdgeToEdge()
 
+        val initialCrash = CrashGuard.recentCrashReport(this)
+
         setContent {
-            val state by viewModel.uiState.collectAsStateWithLifecycle()
-            SpineLauncherRoot(
-                state = state,
-                viewModel = viewModel
-            )
+            var crashReport by remember { mutableStateOf(initialCrash) }
+            if (crashReport != null) {
+                CrashRecoveryScreen(
+                    report = crashReport!!,
+                    onRetry = {
+                        CrashGuard.clearRecentCrash(this)
+                        crashReport = null
+                    }
+                )
+            } else {
+                val state by viewModel.uiState.collectAsStateWithLifecycle()
+                SpineLauncherRoot(
+                    state = state,
+                    viewModel = viewModel
+                )
+            }
         }
     }
 
@@ -340,7 +357,8 @@ private fun SpineLauncherRoot(
                             state = state,
                             iconCache = viewModel.iconCache,
                             widgetHostManager = viewModel.widgetHostManager,
-                            onLaunchApp = { app -> viewModel.launchApp(app) },
+                            callbacks = com.spinelauncher.ui.components.ThumbArcCallbacks(
+                                onLaunchApp = { app -> viewModel.launchApp(app) },
                             onLaunchShortcut = viewModel::launchShortcut,
                             onOpenCalendarEvent = viewModel::openCalendarEvent,
                             onRefreshWeatherOrSettings = viewModel::refreshWeatherOrOpenSettings,
@@ -376,7 +394,8 @@ private fun SpineLauncherRoot(
                             onExpandShade = viewModel::expandNotificationShade,
                             onDoubleTapSleep = viewModel::triggerDoubleTapSleep,
                             onOpenGoogleFeed = viewModel::openGoogleDiscoverFeed,
-                            onOpenSettings = { viewModel.setSettingsOpen(true) },
+                            onOpenSettings = { viewModel.setSettingsOpen(true) }
+                            ),
                             modifier = Modifier.blur(blurRadius)
                         )
                     }
@@ -385,7 +404,8 @@ private fun SpineLauncherRoot(
                         OrbitDialHomeScreen(
                             state = state,
                             iconCache = viewModel.iconCache,
-                            onLaunchApp = { app -> viewModel.launchApp(app) },
+                            callbacks = com.spinelauncher.ui.components.OrbitDialCallbacks(
+                                onLaunchApp = { app -> viewModel.launchApp(app) },
                             onLaunchShortcut = viewModel::launchShortcut,
                             onOpenCalendarEvent = viewModel::openCalendarEvent,
                             onRefreshWeatherOrSettings = viewModel::refreshWeatherOrOpenSettings,
@@ -420,7 +440,8 @@ private fun SpineLauncherRoot(
                             onExpandShade = viewModel::expandNotificationShade,
                             onDoubleTapSleep = viewModel::triggerDoubleTapSleep,
                             onOpenGoogleFeed = viewModel::openGoogleDiscoverFeed,
-                            onOpenSettings = { viewModel.setSettingsOpen(true) },
+                            onOpenSettings = { viewModel.setSettingsOpen(true) }
+                            ),
                             modifier = Modifier.blur(blurRadius)
                         )
                     }
@@ -582,10 +603,12 @@ private fun SpineLauncherRoot(
                 SpineSettingsSheet(
                     state = state,
                     iconCache = viewModel.iconCache,
-                    onLivePreviewChange = { isLivePreviewingSlider = it },
+                    callbacks = com.spinelauncher.ui.components.SpineSettingsCallbacks(
+                        onLivePreviewChange = { isLivePreviewingSlider = it },
                     onApplyMoodPreset = viewModel::applyMoodPreset,
                     onSetHomeLayout = viewModel::setHomeLayout,
                     onSetHaloRingEnabled = viewModel::setHaloRingEnabled,
+                    onSetChargingAnimationEnabled = viewModel::setChargingAnimationEnabled,
                     onSetNotificationBadgeStyle = viewModel::setNotificationBadgeStyle,
                     onSetThemeMode = viewModel::setThemeMode,
                     onSetRailSide = viewModel::setRailSide,
@@ -679,6 +702,7 @@ private fun SpineLauncherRoot(
                     onPickPreferredMusicApp = { viewModel.openMusicAppPicker(launchOnSelect = false) },
                     onPickPreferredWeatherApp = { viewModel.openWeatherAppPicker(launchOnSelect = false) },
                     onClose = { viewModel.setSettingsOpen(false) }
+                    )
                 )
             }
 
@@ -842,6 +866,164 @@ private fun SpineLauncherRoot(
                     }
                 }
             }
+
+            ChargingOverlayHost(state = state)
+        }
+    }
+}
+
+/** Plays the layout-matched charging animation for a few seconds when the charger is plugged in. */
+@Composable
+private fun ChargingOverlayHost(state: LauncherUiState) {
+    val context = LocalContext.current
+    var visible by remember { mutableStateOf(false) }
+    var level by remember { mutableIntStateOf(state.clockBattery.batteryPercent.coerceIn(0, 100)) }
+    var showToken by remember { mutableIntStateOf(0) }
+    var settled by remember { mutableStateOf(false) }
+    val enabled = state.prefs.chargingAnimationEnabled
+
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(1200)
+        settled = true
+    }
+
+    var prevCharging by remember { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(state.clockBattery.isCharging, state.clockBattery.batteryPercent, enabled, settled) {
+        val nowCharging = state.clockBattery.isCharging
+        val wasCharging = prevCharging
+        prevCharging = nowCharging
+        if (visible && nowCharging) {
+            level = state.clockBattery.batteryPercent.coerceIn(0, 100)
+        }
+        if (enabled && settled && wasCharging == false && nowCharging) {
+            level = state.clockBattery.batteryPercent.coerceIn(0, 100)
+            visible = true
+            showToken++
+        } else if (!nowCharging && visible) {
+            visible = false
+        }
+    }
+
+    LaunchedEffect(showToken) {
+        if (showToken > 0) {
+            kotlinx.coroutines.delay(4200)
+            visible = false
+        }
+    }
+
+    val timeText = remember(showToken) {
+        val pattern = if (android.text.format.DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm"
+        android.text.format.DateFormat.format(pattern, java.util.Calendar.getInstance()).toString()
+    }
+
+    AnimatedVisibility(visible = visible, enter = fadeIn(tween(350)), exit = fadeOut(tween(450))) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clickable(
+                    interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                    indication = null
+                ) { visible = false }
+        ) {
+            com.spinelauncher.ui.components.ChargingAnimation(
+                layout = state.prefs.homeLayout,
+                level = level,
+                isFull = level >= 100,
+                isLight = state.isLightMode,
+                railSide = state.prefs.railSide,
+                timeText = timeText
+            )
+        }
+    }
+}
+
+/** Safe fallback recovery card shown only if Spine crashes repeatedly within 15 seconds. */
+@Composable
+private fun CrashRecoveryScreen(
+    report: String,
+    onRetry: () -> Unit
+) {
+    val context = LocalContext.current
+    val scroll = androidx.compose.foundation.rememberScrollState()
+    var copied by remember { mutableStateOf(false) }
+
+    androidx.compose.foundation.layout.Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(androidx.compose.ui.graphics.Color(0xFF0B110E))
+            .padding(horizontal = 20.dp, vertical = 48.dp)
+            .navigationBarsPadding()
+    ) {
+        Text(
+            text = "Spine Launcher Recovery",
+            color = androidx.compose.ui.graphics.Color(0xFFF1F7F3),
+            fontSize = 22.sp,
+            fontWeight = FontWeight.SemiBold
+        )
+        androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = "Spine caught a startup crash so it wouldn't loop. Copy the details below to share, or tap Retry.",
+            color = androidx.compose.ui.graphics.Color(0xFFA7B8AE),
+            fontSize = 13.sp
+        )
+        androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(14.dp))
+        androidx.compose.foundation.layout.Row(
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)
+        ) {
+            val pill = RoundedCornerShape(14.dp)
+            Box(
+                modifier = Modifier
+                    .clip(pill)
+                    .background(androidx.compose.ui.graphics.Color(0xFF2D6A4F))
+                    .clickable {
+                        runCatching {
+                            val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                            cm.setPrimaryClip(android.content.ClipData.newPlainText("Spine Crash", report))
+                            copied = true
+                        }
+                    }
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
+            ) {
+                Text(
+                    text = if (copied) "Copied ✓" else "Copy Error",
+                    color = androidx.compose.ui.graphics.Color.White,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .clip(pill)
+                    .background(androidx.compose.ui.graphics.Color(0xFF1B2822))
+                    .border(1.dp, androidx.compose.ui.graphics.Color(0xFF395246), pill)
+                    .clickable(onClick = onRetry)
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
+            ) {
+                Text(
+                    text = "Retry Launch",
+                    color = androidx.compose.ui.graphics.Color(0xFFF1F7F3),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+        }
+        androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(14.dp))
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxSize()
+                .clip(RoundedCornerShape(14.dp))
+                .background(androidx.compose.ui.graphics.Color(0xFF111A16))
+                .border(1.dp, androidx.compose.ui.graphics.Color(0xFF25352E), RoundedCornerShape(14.dp))
+                .padding(12.dp)
+                .verticalScroll(scroll)
+        ) {
+            Text(
+                text = report,
+                color = androidx.compose.ui.graphics.Color(0xFFD7E6DD),
+                fontSize = 11.sp,
+                lineHeight = 15.sp
+            )
         }
     }
 }

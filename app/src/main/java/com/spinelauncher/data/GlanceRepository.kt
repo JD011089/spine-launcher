@@ -79,7 +79,12 @@ class GlanceRepository(
     init {
         runCatching {
             val filter = IntentFilter(Intent.ACTION_BATTERY_CHANGED)
-            context.registerReceiver(batteryReceiver, filter)
+            androidx.core.content.ContextCompat.registerReceiver(
+                context,
+                batteryReceiver,
+                filter,
+                androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED
+            )
         }
         runCatching {
             updateWallpaperHint(wallpaperManager.getWallpaperColors(WallpaperManager.FLAG_SYSTEM))

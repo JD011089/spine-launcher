@@ -445,7 +445,7 @@ private fun ExpandedMediaCard(
                     .border(0.75.dp, palette.glassBorder, artShape),
                 contentAlignment = Alignment.Center
             ) {
-                val art = nowPlaying?.albumArt
+                val art = nowPlaying?.albumArt?.takeIf { !it.isRecycled }
                 if (art != null) {
                     Image(
                         bitmap = art.asImageBitmap(),

@@ -3,4 +3,5 @@
     <string name="notification_service_label">Spine Glances &amp; Notifications</string>
     <string name="accessibility_service_label">Spine Gestures (Double-Tap Lock)</string>
     <string name="accessibility_service_description">Optional service used exclusively for double-tap to lock the screen and swipe-down notification shade expansion on the Spine home screen.</string>
+    <string name="charging_dream">Spine Charging</string>
 </resources>

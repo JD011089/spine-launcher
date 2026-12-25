@@ -348,6 +348,7 @@ private fun SunlitAtriumBackdrop(isLight: Boolean, modifier: Modifier) {
             )
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
+            if (size.width <= 0f || size.height <= 0f) return@Canvas
             rotate(degrees = -16f, pivot = Offset(size.width * 0.65f, size.height * 0.35f)) {
                 val paneW = size.width * 0.34f
                 val paneH = size.height * 0.24f
@@ -398,6 +399,7 @@ private fun ObsidianRidgeBackdrop(isLight: Boolean, modifier: Modifier) {
 
     Box(modifier = modifier.fillMaxSize().background(Brush.verticalGradient(sky))) {
         Canvas(modifier = Modifier.fillMaxSize()) {
+            if (size.width <= 0f || size.height <= 0f) return@Canvas
             val w = size.width
             val h = size.height
             drawPath(
@@ -446,6 +448,7 @@ private fun BotanicalMistBackdrop(isLight: Boolean, modifier: Modifier) {
 
     Box(modifier = modifier.fillMaxSize().background(Brush.verticalGradient(bg))) {
         Canvas(modifier = Modifier.fillMaxSize()) {
+            if (size.width <= 0f || size.height <= 0f) return@Canvas
             drawCircle(
                 brush = Brush.radialGradient(listOf(orbA, Color.Transparent), Offset(size.width * 0.82f, size.height * 0.22f), size.width * 0.72f),
                 center = Offset(size.width * 0.82f, size.height * 0.22f),
@@ -471,6 +474,7 @@ private fun AmberHorizonBackdrop(isLight: Boolean, modifier: Modifier) {
 
     Box(modifier = modifier.fillMaxSize().background(Brush.verticalGradient(bg))) {
         Canvas(modifier = Modifier.fillMaxSize()) {
+            if (size.width <= 0f || size.height <= 0f) return@Canvas
             drawCircle(
                 brush = Brush.radialGradient(listOf(glow, Color.Transparent), Offset(size.width * 0.5f, size.height * 0.42f), size.width * 0.85f),
                 center = Offset(size.width * 0.5f, size.height * 0.42f),
@@ -492,6 +496,7 @@ private fun MonolithLinenBackdrop(isLight: Boolean, modifier: Modifier) {
 
     Box(modifier = modifier.fillMaxSize().background(Brush.verticalGradient(bg))) {
         Canvas(modifier = Modifier.fillMaxSize()) {
+            if (size.width <= 0f || size.height <= 0f) return@Canvas
             drawRect(color = bandA, topLeft = Offset(size.width * 0.18f, 0f), size = Size(size.width * 0.24f, size.height))
             drawRect(color = bandB, topLeft = Offset(size.width * 0.56f, 0f), size = Size(size.width * 0.28f, size.height))
         }
@@ -510,6 +515,7 @@ private fun DeepAuroraBackdrop(isLight: Boolean, modifier: Modifier) {
 
     Box(modifier = modifier.fillMaxSize().background(Brush.verticalGradient(bg))) {
         Canvas(modifier = Modifier.fillMaxSize()) {
+            if (size.width <= 0f || size.height <= 0f) return@Canvas
             drawCircle(
                 brush = Brush.radialGradient(listOf(ribbonA, Color.Transparent), Offset(size.width * 0.25f, size.height * 0.28f), size.width * 0.85f),
                 center = Offset(size.width * 0.25f, size.height * 0.28f),
@@ -529,6 +535,7 @@ private fun PorcelainDawnBackdrop(modifier: Modifier) {
     val bg = listOf(Color(0xFFFFF8F0), Color(0xFFFBE9D7), Color(0xFFF3DAC6))
     Box(modifier = modifier.fillMaxSize().background(Brush.verticalGradient(bg))) {
         Canvas(modifier = Modifier.fillMaxSize()) {
+            if (size.width <= 0f || size.height <= 0f) return@Canvas
             drawCircle(
                 brush = Brush.radialGradient(
                     listOf(Color(0x70FDBA74), Color.Transparent),
@@ -556,6 +563,7 @@ private fun SkyCeramicBackdrop(modifier: Modifier) {
     val bg = listOf(Color(0xFFF4F9FF), Color(0xFFE3F0FC), Color(0xFFD2E5F8))
     Box(modifier = modifier.fillMaxSize().background(Brush.verticalGradient(bg))) {
         Canvas(modifier = Modifier.fillMaxSize()) {
+            if (size.width <= 0f || size.height <= 0f) return@Canvas
             drawCircle(
                 brush = Brush.radialGradient(
                     listOf(Color(0x667DD3FC), Color.Transparent),
@@ -583,6 +591,7 @@ private fun SageTerraceBackdrop(modifier: Modifier) {
     val bg = listOf(Color(0xFFF6FAF5), Color(0xFFE7F1E7), Color(0xFFD7E7D9))
     Box(modifier = modifier.fillMaxSize().background(Brush.verticalGradient(bg))) {
         Canvas(modifier = Modifier.fillMaxSize()) {
+            if (size.width <= 0f || size.height <= 0f) return@Canvas
             drawCircle(
                 brush = Brush.radialGradient(
                     listOf(Color(0x6286EFAC), Color.Transparent),
@@ -610,6 +619,7 @@ private fun SandstoneMistBackdrop(modifier: Modifier) {
     val bg = listOf(Color(0xFFFAF7F2), Color(0xFFF0E9DE), Color(0xFFE5DBCD))
     Box(modifier = modifier.fillMaxSize().background(Brush.verticalGradient(bg))) {
         Canvas(modifier = Modifier.fillMaxSize()) {
+            if (size.width <= 0f || size.height <= 0f) return@Canvas
             drawRect(
                 color = Color(0x45FFFFFF),
                 topLeft = Offset(size.width * 0.14f, 0f),

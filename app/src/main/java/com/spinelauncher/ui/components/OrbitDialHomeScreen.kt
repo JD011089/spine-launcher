@@ -191,46 +191,52 @@ object OrbitDialGeometry {
  * and 4 flippable hub faces, surrounded by 6 customizable orbiting app satellites with
  * numeric/dot notification badges.
  */
+@androidx.compose.runtime.Immutable
+class OrbitDialCallbacks(
+    val onLaunchApp: (AppEntry) -> Unit,
+    val onLaunchShortcut: (ShortcutSearchResult) -> Unit,
+    val onOpenCalendarEvent: (Long?) -> Unit,
+    val onRefreshWeatherOrSettings: () -> Unit,
+    val onOpenAlertDigest: () -> Unit,
+    val onOpenQuickNoteEditor: () -> Unit,
+    val onToggleFocusTask: (String) -> Unit,
+    val onOpenAddFocusTask: () -> Unit,
+    val onMediaPlayPause: () -> Unit,
+    val onMediaSkipNext: () -> Unit,
+    val onMediaSkipPrev: () -> Unit,
+    val onOpenMusicAppOrPicker: () -> Unit,
+    val onOpenMusicAppPicker: () -> Unit,
+    val onOpenWeatherAppOrPicker: () -> Unit,
+    val onOpenWeatherAppPicker: () -> Unit,
+    val onCycleCenterHubFace: (Int) -> Unit,
+    val onOpenNotificationAccess: () -> Unit,
+    val onExecuteQuickAction: (QuickActionType) -> Unit,
+    val onExecuteDockSlot: (DockSlotTarget) -> Unit,
+    val onCustomizeDockSlot: (String) -> Unit,
+    val onResetTimer: () -> Unit,
+    val onToggleSubTray: (AppEntry) -> Unit,
+    val onCloseSubTray: () -> Unit,
+    val onCustomizeSubTray: (String) -> Unit,
+    val onDismissNotification: (String) -> Unit,
+    val onSelectDeck: (Int) -> Unit,
+    val onEditDeckDirect: (Int) -> Unit,
+    val onCycleDeck: (Int) -> Unit,
+    val onOpenDrawer: () -> Unit,
+    val onExpandShade: () -> Unit,
+    val onDoubleTapSleep: () -> Unit,
+    val onOpenGoogleFeed: () -> Unit,
+    val onOpenSettings: () -> Unit
+)
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun OrbitDialHomeScreen(
     state: LauncherUiState,
     iconCache: MonochromeIconCache,
-    onLaunchApp: (AppEntry) -> Unit,
-    onLaunchShortcut: (ShortcutSearchResult) -> Unit,
-    onOpenCalendarEvent: (Long?) -> Unit,
-    onRefreshWeatherOrSettings: () -> Unit,
-    onOpenAlertDigest: () -> Unit,
-    onOpenQuickNoteEditor: () -> Unit,
-    onToggleFocusTask: (String) -> Unit,
-    onOpenAddFocusTask: () -> Unit,
-    onMediaPlayPause: () -> Unit,
-    onMediaSkipNext: () -> Unit,
-    onMediaSkipPrev: () -> Unit,
-    onOpenMusicAppOrPicker: () -> Unit,
-    onOpenMusicAppPicker: () -> Unit,
-    onOpenWeatherAppOrPicker: () -> Unit,
-    onOpenWeatherAppPicker: () -> Unit,
-    onCycleCenterHubFace: (Int) -> Unit,
-    onOpenNotificationAccess: () -> Unit,
-    onExecuteQuickAction: (QuickActionType) -> Unit,
-    onExecuteDockSlot: (DockSlotTarget) -> Unit,
-    onCustomizeDockSlot: (String) -> Unit,
-    onResetTimer: () -> Unit,
-    onToggleSubTray: (AppEntry) -> Unit,
-    onCloseSubTray: () -> Unit,
-    onCustomizeSubTray: (String) -> Unit,
-    onDismissNotification: (String) -> Unit,
-    onSelectDeck: (Int) -> Unit,
-    onEditDeckDirect: (Int) -> Unit,
-    onCycleDeck: (Int) -> Unit,
-    onOpenDrawer: () -> Unit,
-    onExpandShade: () -> Unit,
-    onDoubleTapSleep: () -> Unit,
-    onOpenGoogleFeed: () -> Unit,
-    onOpenSettings: () -> Unit,
+    callbacks: OrbitDialCallbacks,
     modifier: Modifier = Modifier
-) {
+) { with(callbacks) {
+
     val palette = LocalSpinePalette.current
     val haptic = LocalHapticFeedback.current
     val prefs = state.prefs
@@ -244,26 +250,6 @@ fun OrbitDialHomeScreen(
         targetValue = feedPullProgress,
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "orbitFeedPull"
-    )
-
-    val infiniteTransition = rememberInfiniteTransition(label = "orbitHalo")
-    val haloAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.22f,
-        targetValue = 0.52f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2600, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "orbitHaloAlpha"
-    )
-    val haloWavePhaseRad by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = (2.0 * PI).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1500, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "orbitHaloWavePhase"
     )
 
     Box(modifier = modifier.fillMaxSize()) {
@@ -594,725 +580,29 @@ fun OrbitDialHomeScreen(
                     }
                 }
 
-                // 2. Center Spatial Orbit Dial Hub + Orbiting App Satellites
-                val orbitApps = state.activeDeckApps.take(6)
-                BoxWithConstraints(
+                OrbitDialSpatialStage(
+                    state = state,
+                    iconCache = iconCache,
+                    onLaunchApp = onLaunchApp,
+                    onToggleSubTray = onToggleSubTray,
+                    onRefreshWeatherOrSettings = onRefreshWeatherOrSettings,
+                    onMediaPlayPause = onMediaPlayPause,
+                    onMediaSkipNext = onMediaSkipNext,
+                    onMediaSkipPrev = onMediaSkipPrev,
+                    onOpenMusicAppOrPicker = onOpenMusicAppOrPicker,
+                    onOpenMusicAppPicker = onOpenMusicAppPicker,
+                    onOpenWeatherAppOrPicker = onOpenWeatherAppOrPicker,
+                    onOpenWeatherAppPicker = onOpenWeatherAppPicker,
+                    onCycleCenterHubFace = onCycleCenterHubFace,
+                    onOpenNotificationAccess = onOpenNotificationAccess,
+                    onExecuteQuickAction = onExecuteQuickAction,
+                    onResetTimer = onResetTimer,
+                    onCycleDeck = onCycleDeck,
+                    onOpenDrawer = onOpenDrawer,
                     modifier = Modifier
                         .weight(1f)
-                        .fillMaxWidth(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    val metrics = remember(maxWidth, maxHeight, prefs.iconSizeDp, orbitApps.size, prefs.showAppLabels) {
-                        OrbitDialGeometry.computeMetrics(
-                            availableWidthDp = maxWidth.value,
-                            availableHeightDp = maxHeight.value,
-                            requestedIconSizeDp = prefs.iconSizeDp,
-                            itemCount = orbitApps.size,
-                            showLabels = prefs.showAppLabels
-                        )
-                    }
-                    val hubDiameter = metrics.hubDiameterDp.dp
-                    val iconSize = metrics.iconSizeDp.dp
-                    val orbitRadiusDp = metrics.orbitRadiusDp.dp
-                    val labelWidth = metrics.labelWidthDp.dp
-                    val labelHalfShiftDp = if (prefs.showAppLabels) 8.dp else 0.dp
-
-                    val hubFace = when (prefs.centerHubFace) {
-                        com.spinelauncher.data.CenterHubFace.PRIMARY -> OrbitHubFace.CLOCK
-                        com.spinelauncher.data.CenterHubFace.MEDIA -> OrbitHubFace.MEDIA
-                        com.spinelauncher.data.CenterHubFace.TIMER -> OrbitHubFace.TIMER
-                        com.spinelauncher.data.CenterHubFace.WEATHER -> OrbitHubFace.WEATHER
-                    }
-
-                    var mediaClockElapsedMs by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
-                    LaunchedEffect(hubFace, state.nowPlaying) {
-                        mediaClockElapsedMs = SystemClock.elapsedRealtime()
-                        val np = state.nowPlaying
-                        if (hubFace == OrbitHubFace.MEDIA && np != null && np.isPlaying) {
-                            while (true) {
-                                delay(250L)
-                                mediaClockElapsedMs = SystemClock.elapsedRealtime()
-                            }
-                        }
-                    }
-
-                    val isMediaWavePlaying = hubFace == OrbitHubFace.MEDIA && state.nowPlaying?.isPlaying == true
-                    val animatedWaveAmpDp by animateFloatAsState(
-                        targetValue = if (isMediaWavePlaying) 2.4f else 0f,
-                        animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),
-                        label = "orbitHaloWaveAmp"
-                    )
-
-                    // Living Halo Progress Ring state (all 4 faces live: Timer, Music timeline, Weather temp/sky, Battery)
-                    val targetHaloProgress = when {
-                        state.isTimerRunning || hubFace == OrbitHubFace.TIMER ->
-                            (state.timerSecondsRemaining / 900f).coerceIn(0.03f, 1f)
-                        hubFace == OrbitHubFace.MEDIA ->
-                            LivingHaloResolver.musicProgress(state.nowPlaying, mediaClockElapsedMs)
-                        hubFace == OrbitHubFace.WEATHER ->
-                            LivingHaloResolver.weatherProgress(state.weather)
-                        else ->
-                            (state.clockBattery.batteryPercent / 100f).coerceIn(0.05f, 1f)
-                    }
-                    val targetHaloColor = when {
-                        state.isTimerRunning || hubFace == OrbitHubFace.TIMER -> Color(0xFFFB923C) // Warm Amber
-                        hubFace == OrbitHubFace.MEDIA -> when {
-                            state.nowPlaying?.isPlaying == true -> Color(0xFF4ADE80)
-                            state.nowPlaying != null -> Color(0xFF4ADE80).copy(alpha = 0.52f)
-                            else -> palette.inkMuted
-                        }
-                        hubFace == OrbitHubFace.WEATHER ->
-                            Color(LivingHaloResolver.weatherColorArgb(state.weather))
-                        state.clockBattery.isCharging -> Color(0xFF34D399) // Charging Emerald
-                        state.clockBattery.batteryPercent <= 20 -> Color(0xFFFBBF24) // Low Battery Gold
-                        else -> palette.accent // Material You Dynamic Halo Accent
-                    }
-                    val animatedHaloProgress by animateFloatAsState(
-                        targetValue = targetHaloProgress,
-                        animationSpec = if (isMediaWavePlaying) tween(durationMillis = 260, easing = LinearEasing)
-                            else tween(durationMillis = 480, easing = FastOutSlowInEasing),
-                        label = "livingHaloProgress"
-                    )
-                    val animatedHaloColor by animateColorAsState(
-                        targetValue = targetHaloColor,
-                        animationSpec = tween(durationMillis = 360),
-                        label = "livingHaloColor"
-                    )
-
-                    // Subtle dashed orbital track ring + Living Halo Progress Arc around the Center Hub
-                    Canvas(modifier = Modifier.size(orbitRadiusDp * 2f + 16.dp)) {
-                        val ringRadius = orbitRadiusDp.toPx()
-                        drawCircle(
-                            color = palette.inkFaint.copy(alpha = 0.34f),
-                            radius = ringRadius,
-                            style = Stroke(
-                                width = 1.25.dp.toPx(),
-                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 11f), 0f)
-                            )
-                        )
-                        val glowColor = if (prefs.haloRingEnabled) animatedHaloColor else palette.ink
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = listOf(
-                                    glowColor.copy(alpha = haloAlpha * if (prefs.haloRingEnabled) 0.56f else 0.28f),
-                                    glowColor.copy(alpha = haloAlpha * if (prefs.haloRingEnabled) 0.16f else 0.06f),
-                                    Color.Transparent
-                                ),
-                                radius = hubDiameter.toPx() * 0.96f
-                            ),
-                            radius = hubDiameter.toPx() * 0.96f
-                        )
-
-                        if (prefs.haloRingEnabled) {
-                            val haloDiameterPx = hubDiameter.toPx() + 8.dp.toPx()
-                            drawLivingHaloRing(
-                                center = Offset(size.width / 2f, size.height / 2f),
-                                haloDiameterPx = haloDiameterPx,
-                                progress = animatedHaloProgress,
-                                accentColor = animatedHaloColor,
-                                trackColor = palette.glassBorder.copy(alpha = 0.45f),
-                                bloomAlpha = (haloAlpha + 0.18f).coerceIn(0.24f, 0.48f),
-                                trackStrokePx = 2.5.dp.toPx(),
-                                bloomStrokePx = 8.5.dp.toPx(),
-                                coreStrokePx = 3.4.dp.toPx(),
-                                waveAmplitudePx = animatedWaveAmpDp.dp.toPx(),
-                                wavePhaseRad = haloWavePhaseRad,
-                                wavesPerFullCircle = 18f,
-                                showPlayheadDot = hubFace == OrbitHubFace.MEDIA && state.nowPlaying != null
-                            )
-                        }
-                    }
-
-                    // 6 Orbiting App Satellites (Animated smoothly when switching Daily / Work / Chill!)
-                    AnimatedContent(
-                        targetState = state.activeDeckIndex to orbitApps,
-                        transitionSpec = {
-                            (fadeIn(tween(240)) + scaleIn(initialScale = 0.88f, animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy))) togetherWith
-                                (fadeOut(tween(150)) + scaleOut(targetScale = 0.90f))
-                        },
-                        label = "orbitSatellites"
-                    ) { (_, apps) ->
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            val count = apps.size.coerceAtLeast(1)
-                            apps.forEachIndexed { idx, app ->
-                                val angleDeg = -90.0 + (360.0 / count) * idx
-                                val angleRad = angleDeg * PI / 180.0
-                                val unreadCount = state.unreadCountsByPackage[app.packageName] ?: 0
-                                val isFocused = state.expandedSubTrayAppId == app.id
-                                val isDimmed = state.expandedSubTrayAppId != null && !isFocused
-
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    modifier = Modifier
-                                        .offset {
-                                            val rPx = orbitRadiusDp.toPx()
-                                            IntOffset(
-                                                x = (cos(angleRad) * rPx).roundToInt(),
-                                                y = (sin(angleRad) * rPx + labelHalfShiftDp.toPx()).roundToInt()
-                                            )
-                                        }
-                                        .width(labelWidth)
-                                ) {
-                                    MonochromeGlassIcon(
-                                        app = app,
-                                        iconCache = iconCache,
-                                        size = iconSize,
-                                        cornerRadius = (metrics.iconSizeDp * 0.30f).dp,
-                                        shapeStyle = prefs.iconShapeStyle,
-                                        colorStyle = prefs.iconColorStyle,
-                                        renderStyle = prefs.iconRenderStyle,
-                                        iconPackPackage = prefs.iconPackPackage,
-                                        useBespokeVectors = prefs.useBespokeVectors,
-                                        hasUnreadDot = unreadCount > 0,
-                                        unreadCount = unreadCount,
-                                        badgeStyle = prefs.notificationBadgeStyle,
-                                        isFocused = isFocused,
-                                        isDimmed = isDimmed,
-                                        railSide = prefs.railSide,
-                                        onClick = { onLaunchApp(app) },
-                                        onLongClick = { onToggleSubTray(app) }
-                                    )
-                                    if (prefs.showAppLabels) {
-                                        Spacer(modifier = Modifier.height(3.dp))
-                                        val labelPillShape = RoundedCornerShape(999.dp)
-                                        Box(
-                                            modifier = Modifier
-                                                .clip(labelPillShape)
-                                                .background(
-                                                    if (palette.isLight) palette.glassSurface.copy(alpha = 0.72f)
-                                                    else Color.Black.copy(alpha = 0.30f)
-                                                )
-                                                .padding(horizontal = 5.dp, vertical = 1.5.dp),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Text(
-                                                text = app.label,
-                                                color = if (isDimmed) palette.inkFaint else palette.ink,
-                                                style = TextStyle(
-                                                    fontSize = 10.sp,
-                                                    lineHeight = 12.sp,
-                                                    fontWeight = if (palette.isLight) FontWeight.SemiBold else FontWeight.Medium,
-                                                    shadow = adaptiveTextShadow(palette.isLight)
-                                                ),
-                                                textAlign = TextAlign.Center,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // Center Living Ambient Glass Hub
-                    // Tap (Clock) -> T9 Quick-Dial | Swipe L/R -> Spin Decks | Swipe U/D or tap dots -> Flip Hub Face!
-                    var hubSwipeAccumX by remember { mutableFloatStateOf(0f) }
-                    var hubSwipedX by remember { mutableStateOf(false) }
-                    var hubSwipeAccumY by remember { mutableFloatStateOf(0f) }
-                    var hubSwipedY by remember { mutableStateOf(false) }
-
-                    fun cycleHubFace(delta: Int) {
-                        onCycleCenterHubFace(delta)
-                    }
-
-                    val orbGlassBrush = remember(state.isLightMode, palette.glassCard, animatedHaloColor) {
-                        Brush.verticalGradient(
-                            colors = if (state.isLightMode) {
-                                listOf(
-                                    Color.White.copy(alpha = 0.84f),
-                                    palette.glassCard.copy(alpha = 0.92f)
-                                )
-                            } else {
-                                listOf(
-                                    Color(0xFF1E2636).copy(alpha = 0.88f),
-                                    Color(0xFF0E131D).copy(alpha = 0.94f)
-                                )
-                            }
-                        )
-                    }
-
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .size(hubDiameter)
-                            .shadow(20.dp, CircleShape, ambientColor = palette.glassDropHalo, spotColor = palette.glassDropHalo)
-                            .clip(CircleShape)
-                            .background(orbGlassBrush)
-                            .then(
-                                if (!prefs.haloRingEnabled) {
-                                    Modifier.border(1.25.dp, palette.glassBorder, CircleShape)
-                                } else {
-                                    Modifier
-                                }
-                            )
-                            .pointerInput(state.activeDeckIndex) {
-                                detectHorizontalDragGestures(
-                                    onDragStart = {
-                                        hubSwipeAccumX = 0f
-                                        hubSwipedX = false
-                                    },
-                                    onDragEnd = {
-                                        hubSwipeAccumX = 0f
-                                        hubSwipedX = false
-                                    },
-                                    onHorizontalDrag = { change, amount ->
-                                        hubSwipeAccumX += amount
-                                        if (!hubSwipedX) {
-                                            if (hubSwipeAccumX < -36f) {
-                                                change.consume()
-                                                hubSwipedX = true
-                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                onCycleDeck(1)
-                                            } else if (hubSwipeAccumX > 36f) {
-                                                change.consume()
-                                                hubSwipedX = true
-                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                onCycleDeck(-1)
-                                            }
-                                        }
-                                    }
-                                )
-                            }
-                            .pointerInput(Unit) {
-                                detectVerticalDragGestures(
-                                    onDragStart = {
-                                        hubSwipeAccumY = 0f
-                                        hubSwipedY = false
-                                    },
-                                    onDragEnd = {
-                                        hubSwipeAccumY = 0f
-                                        hubSwipedY = false
-                                    },
-                                    onVerticalDrag = { change, amount ->
-                                        hubSwipeAccumY += amount
-                                        if (!hubSwipedY) {
-                                            if (hubSwipeAccumY < -28f) {
-                                                change.consume()
-                                                hubSwipedY = true
-                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                cycleHubFace(1)
-                                            } else if (hubSwipeAccumY > 28f) {
-                                                change.consume()
-                                                hubSwipedY = true
-                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                cycleHubFace(-1)
-                                            }
-                                        }
-                                    }
-                                )
-                            }
-                            .combinedClickable(
-                                onClick = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    when (hubFace) {
-                                        OrbitHubFace.CLOCK -> onOpenDrawer()
-                                        OrbitHubFace.MEDIA -> onOpenMusicAppOrPicker()
-                                        OrbitHubFace.TIMER -> onExecuteQuickAction(QuickActionType.TIMER)
-                                        OrbitHubFace.WEATHER -> onOpenWeatherAppOrPicker()
-                                    }
-                                },
-                                onLongClick = {
-                                    when (hubFace) {
-                                        OrbitHubFace.MEDIA -> {
-                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            onOpenMusicAppPicker()
-                                        }
-                                        OrbitHubFace.WEATHER -> {
-                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            onOpenWeatherAppPicker()
-                                        }
-                                        else -> Unit
-                                    }
-                                }
-                            )
-                    ) {
-                        val showHubMusicArt = hubFace == OrbitHubFace.MEDIA && state.nowPlaying?.albumArt != null
-                        if (showHubMusicArt) {
-                            state.nowPlaying?.albumArt?.let { art ->
-                                Image(
-                                    bitmap = art.asImageBitmap(),
-                                    contentDescription = null,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .background(
-                                            Brush.verticalGradient(
-                                                colors = listOf(
-                                                    Color.Black.copy(alpha = 0.56f),
-                                                    Color.Black.copy(alpha = 0.42f),
-                                                    Color.Black.copy(alpha = 0.68f)
-                                                )
-                                            )
-                                        )
-                                )
-                            }
-                        }
-
-                        AnimatedContent(
-                            targetState = hubFace,
-                            transitionSpec = {
-                                (fadeIn(tween(200)) + scaleIn(initialScale = 0.92f)) togetherWith
-                                    (fadeOut(tween(130)) + scaleOut(targetScale = 0.94f))
-                            },
-                            label = "livingHubFace",
-                            modifier = Modifier.padding(
-                                start = if (hubFace == OrbitHubFace.MEDIA) 4.dp else 10.dp,
-                                end = if (hubFace == OrbitHubFace.MEDIA) 4.dp else 10.dp,
-                                top = 10.dp,
-                                bottom = 22.dp
-                            )
-                        ) { face ->
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center
-                            ) {
-                                when (face) {
-                                    OrbitHubFace.CLOCK -> {
-                                        val clockSp = minOf(prefs.clockSizeSp * 0.62f, metrics.hubDiameterDp * 0.29f)
-                                            .coerceIn(26f, 42f)
-                                        Text(
-                                            text = state.clockBattery.timeText,
-                                            color = palette.ink,
-                                            fontSize = clockSp.sp,
-                                            fontWeight = FontWeight.Light,
-                                            letterSpacing = (-1.5).sp,
-                                            maxLines = 1,
-                                            softWrap = false
-                                        )
-                                        Spacer(modifier = Modifier.height(3.dp))
-                                        val cleanDate = remember(state.clockBattery.dateText) {
-                                            val parts = state.clockBattery.dateText.trim().split(Regex("\\s+"))
-                                            if (parts.size >= 3) {
-                                                val day = parts[0].lowercase().replaceFirstChar { it.uppercase() }.trimEnd(',', '·')
-                                                val mon = parts[1].lowercase().replaceFirstChar { it.uppercase() }
-                                                "$day, $mon ${parts[2]}"
-                                            } else {
-                                                state.clockBattery.dateText
-                                            }
-                                        }
-                                        val subInfo = buildString {
-                                            append(cleanDate)
-                                            val w = state.weather
-                                            if (w != null) {
-                                                append(" • ${w.tempDisplay}°")
-                                            } else {
-                                                append(" • ${state.clockBattery.batteryPercent}%")
-                                                if (state.clockBattery.isCharging) append(" ⚡")
-                                            }
-                                        }
-                                        Text(
-                                            text = subInfo,
-                                            color = palette.inkMuted,
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Medium,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-
-                                    OrbitHubFace.MEDIA -> {
-                                        val nowPlaying = state.nowPlaying
-                                        if (nowPlaying != null) {
-                                            val hasArt = nowPlaying.albumArt != null
-                                            val titleInk = if (hasArt) Color.White else palette.ink
-                                            val artistInk = if (hasArt) Color.White.copy(alpha = 0.78f) else palette.inkMuted
-                                            val skipBg = if (hasArt) Color.Black.copy(alpha = 0.40f) else palette.glassSurface
-                                            val skipBorder = if (hasArt) Color.White.copy(alpha = 0.24f) else palette.glassBorder
-                                            val skipTint = if (hasArt) Color.White else palette.ink
-                                            val hubDp = metrics.hubDiameterDp.dp
-                                            val playSize = (hubDp * 0.34f).coerceIn(38.dp, 46.dp)
-                                            val skipSize = (hubDp * 0.24f).coerceIn(26.dp, 34.dp)
-
-                                            Text(
-                                                text = nowPlaying.title,
-                                                color = titleInk,
-                                                fontSize = 12.5.sp,
-                                                fontWeight = FontWeight.SemiBold,
-                                                maxLines = 1,
-                                                textAlign = TextAlign.Center,
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(horizontal = 12.dp)
-                                                    .basicMarquee()
-                                            )
-                                            if (nowPlaying.artist.isNotBlank()) {
-                                                Text(
-                                                    text = nowPlaying.artist,
-                                                    color = artistInk,
-                                                    fontSize = 10.sp,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                    textAlign = TextAlign.Center,
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .padding(horizontal = 14.dp)
-                                                )
-                                            }
-                                            Spacer(modifier = Modifier.height(7.dp))
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                            ) {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .size(skipSize)
-                                                        .clip(CircleShape)
-                                                        .background(skipBg)
-                                                        .border(0.75.dp, skipBorder, CircleShape)
-                                                        .clickable {
-                                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                            onMediaSkipPrev()
-                                                        },
-                                                    contentAlignment = Alignment.Center
-                                                ) {
-                                                    Icon(
-                                                        imageVector = Icons.Outlined.SkipPrevious,
-                                                        contentDescription = "Previous",
-                                                        tint = skipTint,
-                                                        modifier = Modifier.size(19.dp)
-                                                    )
-                                                }
-                                                Box(
-                                                    modifier = Modifier
-                                                        .size(playSize)
-                                                        .clip(CircleShape)
-                                                        .background(palette.accent)
-                                                        .border(1.dp, Color.White.copy(alpha = 0.32f), CircleShape)
-                                                        .clickable {
-                                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                            onMediaPlayPause()
-                                                        },
-                                                    contentAlignment = Alignment.Center
-                                                ) {
-                                                    Icon(
-                                                        imageVector = if (nowPlaying.isPlaying) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
-                                                        contentDescription = if (nowPlaying.isPlaying) "Pause" else "Play",
-                                                        tint = palette.onAccent,
-                                                        modifier = Modifier.size(24.dp)
-                                                    )
-                                                }
-                                                Box(
-                                                    modifier = Modifier
-                                                        .size(skipSize)
-                                                        .clip(CircleShape)
-                                                        .background(skipBg)
-                                                        .border(0.75.dp, skipBorder, CircleShape)
-                                                        .clickable {
-                                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                            onMediaSkipNext()
-                                                        },
-                                                    contentAlignment = Alignment.Center
-                                                ) {
-                                                    Icon(
-                                                        imageVector = Icons.Outlined.SkipNext,
-                                                        contentDescription = "Next",
-                                                        tint = skipTint,
-                                                        modifier = Modifier.size(19.dp)
-                                                    )
-                                                }
-                                            }
-                                        } else {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(38.dp)
-                                                    .clip(CircleShape)
-                                                    .background(palette.accentContainer)
-                                                    .border(0.75.dp, palette.accent.copy(alpha = 0.35f), CircleShape),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Outlined.MusicNote,
-                                                    contentDescription = "Music",
-                                                    tint = palette.onAccentContainer,
-                                                    modifier = Modifier.size(21.dp)
-                                                )
-                                            }
-                                            Spacer(modifier = Modifier.height(6.dp))
-                                            Text(
-                                                text = state.preferredMusicApp?.label ?: "Pick Music App",
-                                                color = palette.ink,
-                                                fontSize = 12.sp,
-                                                fontWeight = FontWeight.SemiBold,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                                textAlign = TextAlign.Center,
-                                                modifier = Modifier.padding(horizontal = 8.dp)
-                                            )
-                                            Spacer(modifier = Modifier.height(2.dp))
-                                            if (!state.notificationServiceConnected) {
-                                                Text(
-                                                    text = "Enable access",
-                                                    color = palette.accent,
-                                                    fontSize = 10.sp,
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    maxLines = 1,
-                                                    modifier = Modifier
-                                                        .clip(RoundedCornerShape(999.dp))
-                                                        .clickable {
-                                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                            onOpenNotificationAccess()
-                                                        }
-                                                        .padding(horizontal = 6.dp, vertical = 1.dp)
-                                                )
-                                            } else {
-                                                Text(
-                                                    text = if (state.preferredMusicApp != null) "Tap to open • Hold to swap" else "Tap to choose",
-                                                    color = palette.inkMuted,
-                                                    fontSize = 9.5.sp,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                    textAlign = TextAlign.Center,
-                                                    modifier = Modifier.padding(horizontal = 8.dp)
-                                                )
-                                            }
-                                        }
-                                    }
-
-                                    OrbitHubFace.TIMER -> {
-                                        val mins = state.timerSecondsRemaining / 60
-                                        val secs = state.timerSecondsRemaining % 60
-                                        Text(
-                                            text = if (state.isTimerRunning) "FOCUS ACTIVE" else "FOCUS TIMER",
-                                            color = animatedHaloColor,
-                                            fontSize = 9.5.sp,
-                                            letterSpacing = 1.4.sp,
-                                            fontWeight = FontWeight.SemiBold
-                                        )
-                                        Spacer(modifier = Modifier.height(3.dp))
-                                        Text(
-                                            text = "%02d:%02d".format(mins, secs),
-                                            color = palette.ink,
-                                            fontSize = 32.sp,
-                                            fontWeight = FontWeight.ExtraLight,
-                                            letterSpacing = (-1).sp,
-                                            maxLines = 1
-                                        )
-                                        Spacer(modifier = Modifier.height(5.dp))
-                                        Row(
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Text(
-                                                text = if (state.isTimerRunning) "Tap to pause" else "Tap to start",
-                                                color = palette.inkMuted,
-                                                fontSize = 10.sp
-                                            )
-                                            if (state.timerSecondsRemaining != 900) {
-                                                Text(
-                                                    text = "Reset",
-                                                    color = palette.ink,
-                                                    fontSize = 10.sp,
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    modifier = Modifier.clickable {
-                                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                        onResetTimer()
-                                                    }
-                                                )
-                                            }
-                                        }
-                                    }
-
-                                    OrbitHubFace.WEATHER -> {
-                                        val w = state.weather
-                                        if (w != null) {
-                                            Text(
-                                                text = "${w.tempDisplay}°",
-                                                color = palette.ink,
-                                                fontSize = 36.sp,
-                                                fontWeight = FontWeight.ExtraLight,
-                                                maxLines = 1
-                                            )
-                                            Text(
-                                                text = w.condition,
-                                                color = palette.inkMuted,
-                                                fontSize = 11.sp,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                            Spacer(modifier = Modifier.height(3.dp))
-                                            Text(
-                                                text = "H:${w.highDisplay}°  L:${w.lowDisplay}°",
-                                                color = palette.inkFaint,
-                                                fontSize = 10.sp,
-                                                maxLines = 1
-                                            )
-                                        } else {
-                                            Text(
-                                                text = state.preferredWeatherAppLabel ?: "WEATHER",
-                                                color = animatedHaloColor,
-                                                fontSize = 10.sp,
-                                                letterSpacing = 1.1.sp,
-                                                fontWeight = FontWeight.SemiBold,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                            Spacer(modifier = Modifier.height(4.dp))
-                                            Text(
-                                                text = if (state.preferredWeatherAppLabel != null) "Tap to open" else "Tap to pick app",
-                                                color = palette.ink,
-                                                fontSize = 11.sp,
-                                                fontWeight = FontWeight.Medium
-                                            )
-                                            Spacer(modifier = Modifier.height(3.dp))
-                                            Text(
-                                                text = "Set city",
-                                                color = palette.accent,
-                                                fontSize = 10.sp,
-                                                fontWeight = FontWeight.SemiBold,
-                                                modifier = Modifier
-                                                    .clip(RoundedCornerShape(999.dp))
-                                                    .clickable {
-                                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                        onRefreshWeatherOrSettings()
-                                                    }
-                                                    .padding(horizontal = 6.dp, vertical = 1.dp)
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        // Subtle 4-dot face indicator at bottom rim of the orb (tap to flip!)
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(5.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .padding(bottom = 10.dp)
-                                .clip(RoundedCornerShape(999.dp))
-                                .clickable {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    cycleHubFace(1)
-                                }
-                                .padding(horizontal = 8.dp, vertical = 4.dp)
-                        ) {
-                            OrbitHubFace.entries.forEach { dotFace ->
-                                val active = dotFace == hubFace
-                                Box(
-                                    modifier = Modifier
-                                        .size(if (active) 5.5.dp else 4.dp)
-                                        .clip(CircleShape)
-                                        .background(
-                                            when {
-                                                showHubMusicArt && active -> Color.White
-                                                showHubMusicArt -> Color.White.copy(alpha = 0.45f)
-                                                active -> animatedHaloColor
-                                                else -> palette.inkFaint
-                                            }
-                                        )
-                                )
-                            }
-                        }
-                    }
-                }
+                        .fillMaxWidth()
+                )
 
                 // 4. Refined Seamless Frosted Bottom Shortcut Dock (long-press any shortcut to customize!)
                 if (prefs.enabledQuickActions.isNotEmpty()) {
@@ -1399,6 +689,773 @@ fun OrbitDialHomeScreen(
             }
         }
     }
+}
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun OrbitDialSpatialStage(
+    state: LauncherUiState,
+    iconCache: MonochromeIconCache,
+    onLaunchApp: (AppEntry) -> Unit,
+    onToggleSubTray: (AppEntry) -> Unit,
+    onRefreshWeatherOrSettings: () -> Unit,
+    onMediaPlayPause: () -> Unit,
+    onMediaSkipNext: () -> Unit,
+    onMediaSkipPrev: () -> Unit,
+    onOpenMusicAppOrPicker: () -> Unit,
+    onOpenMusicAppPicker: () -> Unit,
+    onOpenWeatherAppOrPicker: () -> Unit,
+    onOpenWeatherAppPicker: () -> Unit,
+    onCycleCenterHubFace: (Int) -> Unit,
+    onOpenNotificationAccess: () -> Unit,
+    onExecuteQuickAction: (QuickActionType) -> Unit,
+    onResetTimer: () -> Unit,
+    onCycleDeck: (Int) -> Unit,
+    onOpenDrawer: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalSpinePalette.current
+    val haptic = LocalHapticFeedback.current
+    val prefs = state.prefs
+    val infiniteTransition = rememberInfiniteTransition(label = "orbitHalo")
+    val haloAlpha by infiniteTransition.animateFloat(
+        initialValue = 0.22f,
+        targetValue = 0.52f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2600, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "orbitHaloAlpha"
+    )
+    val haloWavePhaseRad by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = (2.0 * PI).toFloat(),
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1500, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "orbitHaloWavePhase"
+    )
+
+
+    // 2. Center Spatial Orbit Dial Hub + Orbiting App Satellites
+    val orbitApps = state.activeDeckApps.take(6)
+    BoxWithConstraints(
+        modifier = modifier,
+        contentAlignment = Alignment.Center
+    ) {
+        val metrics = remember(maxWidth, maxHeight, prefs.iconSizeDp, orbitApps.size, prefs.showAppLabels) {
+            OrbitDialGeometry.computeMetrics(
+                availableWidthDp = maxWidth.value,
+                availableHeightDp = maxHeight.value,
+                requestedIconSizeDp = prefs.iconSizeDp,
+                itemCount = orbitApps.size,
+                showLabels = prefs.showAppLabels
+            )
+        }
+        val hubDiameter = metrics.hubDiameterDp.dp
+        val iconSize = metrics.iconSizeDp.dp
+        val orbitRadiusDp = metrics.orbitRadiusDp.dp
+        val labelWidth = metrics.labelWidthDp.dp
+        val labelHalfShiftDp = if (prefs.showAppLabels) 8.dp else 0.dp
+
+        val hubFace = when (prefs.centerHubFace) {
+            com.spinelauncher.data.CenterHubFace.PRIMARY -> OrbitHubFace.CLOCK
+            com.spinelauncher.data.CenterHubFace.MEDIA -> OrbitHubFace.MEDIA
+            com.spinelauncher.data.CenterHubFace.TIMER -> OrbitHubFace.TIMER
+            com.spinelauncher.data.CenterHubFace.WEATHER -> OrbitHubFace.WEATHER
+        }
+
+        var mediaClockElapsedMs by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
+        LaunchedEffect(hubFace, state.nowPlaying) {
+            mediaClockElapsedMs = SystemClock.elapsedRealtime()
+            val np = state.nowPlaying
+            if (hubFace == OrbitHubFace.MEDIA && np != null && np.isPlaying) {
+                while (true) {
+                    delay(250L)
+                    mediaClockElapsedMs = SystemClock.elapsedRealtime()
+                }
+            }
+        }
+
+        val isMediaWavePlaying = hubFace == OrbitHubFace.MEDIA && state.nowPlaying?.isPlaying == true
+        val animatedWaveAmpDp by animateFloatAsState(
+            targetValue = if (isMediaWavePlaying) 2.4f else 0f,
+            animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),
+            label = "orbitHaloWaveAmp"
+        )
+
+        // Living Halo Progress Ring state (all 4 faces live: Timer, Music timeline, Weather temp/sky, Battery)
+        val targetHaloProgress = when {
+            state.isTimerRunning || hubFace == OrbitHubFace.TIMER ->
+                (state.timerSecondsRemaining / 900f).coerceIn(0.03f, 1f)
+            hubFace == OrbitHubFace.MEDIA ->
+                LivingHaloResolver.musicProgress(state.nowPlaying, mediaClockElapsedMs)
+            hubFace == OrbitHubFace.WEATHER ->
+                LivingHaloResolver.weatherProgress(state.weather)
+            else ->
+                (state.clockBattery.batteryPercent / 100f).coerceIn(0.05f, 1f)
+        }
+        val targetHaloColor = when {
+            state.isTimerRunning || hubFace == OrbitHubFace.TIMER -> Color(0xFFFB923C) // Warm Amber
+            hubFace == OrbitHubFace.MEDIA -> when {
+                state.nowPlaying?.isPlaying == true -> Color(0xFF4ADE80)
+                state.nowPlaying != null -> Color(0xFF4ADE80).copy(alpha = 0.52f)
+                else -> palette.inkMuted
+            }
+            hubFace == OrbitHubFace.WEATHER ->
+                Color(LivingHaloResolver.weatherColorArgb(state.weather))
+            state.clockBattery.isCharging -> Color(0xFF34D399) // Charging Emerald
+            state.clockBattery.batteryPercent <= 20 -> Color(0xFFFBBF24) // Low Battery Gold
+            else -> palette.accent // Material You Dynamic Halo Accent
+        }
+        val animatedHaloProgress by animateFloatAsState(
+            targetValue = targetHaloProgress,
+            animationSpec = if (isMediaWavePlaying) tween(durationMillis = 260, easing = LinearEasing)
+                else tween(durationMillis = 480, easing = FastOutSlowInEasing),
+            label = "livingHaloProgress"
+        )
+        val animatedHaloColor by animateColorAsState(
+            targetValue = targetHaloColor,
+            animationSpec = tween(durationMillis = 360),
+            label = "livingHaloColor"
+        )
+
+        // Subtle dashed orbital track ring + Living Halo Progress Arc around the Center Hub
+        Canvas(modifier = Modifier.size(orbitRadiusDp * 2f + 16.dp)) {
+            val ringRadius = orbitRadiusDp.toPx()
+            drawCircle(
+                color = palette.inkFaint.copy(alpha = 0.34f),
+                radius = ringRadius,
+                style = Stroke(
+                    width = 1.25.dp.toPx(),
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 11f), 0f)
+                )
+            )
+            val glowColor = if (prefs.haloRingEnabled) animatedHaloColor else palette.ink
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        glowColor.copy(alpha = haloAlpha * if (prefs.haloRingEnabled) 0.56f else 0.28f),
+                        glowColor.copy(alpha = haloAlpha * if (prefs.haloRingEnabled) 0.16f else 0.06f),
+                        Color.Transparent
+                    ),
+                    radius = hubDiameter.toPx() * 0.96f
+                ),
+                radius = hubDiameter.toPx() * 0.96f
+            )
+
+            if (prefs.haloRingEnabled) {
+                val haloDiameterPx = hubDiameter.toPx() + 8.dp.toPx()
+                drawLivingHaloRing(
+                    center = Offset(size.width / 2f, size.height / 2f),
+                    haloDiameterPx = haloDiameterPx,
+                    progress = animatedHaloProgress,
+                    accentColor = animatedHaloColor,
+                    trackColor = palette.glassBorder.copy(alpha = 0.45f),
+                    bloomAlpha = (haloAlpha + 0.18f).coerceIn(0.24f, 0.48f),
+                    trackStrokePx = 2.5.dp.toPx(),
+                    bloomStrokePx = 8.5.dp.toPx(),
+                    coreStrokePx = 3.4.dp.toPx(),
+                    waveAmplitudePx = animatedWaveAmpDp.dp.toPx(),
+                    wavePhaseRad = haloWavePhaseRad,
+                    wavesPerFullCircle = 18f,
+                    showPlayheadDot = hubFace == OrbitHubFace.MEDIA && state.nowPlaying != null
+                )
+            }
+        }
+
+        // 6 Orbiting App Satellites (Animated smoothly when switching Daily / Work / Chill!)
+        AnimatedContent(
+            targetState = state.activeDeckIndex to orbitApps,
+            transitionSpec = {
+                (fadeIn(tween(240)) + scaleIn(initialScale = 0.88f, animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy))) togetherWith
+                    (fadeOut(tween(150)) + scaleOut(targetScale = 0.90f))
+            },
+            label = "orbitSatellites"
+        ) { (_, apps) ->
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                val count = apps.size.coerceAtLeast(1)
+                apps.forEachIndexed { idx, app ->
+                    val angleDeg = -90.0 + (360.0 / count) * idx
+                    val angleRad = angleDeg * PI / 180.0
+                    val unreadCount = state.unreadCountsByPackage[app.packageName] ?: 0
+                    val isFocused = state.expandedSubTrayAppId == app.id
+                    val isDimmed = state.expandedSubTrayAppId != null && !isFocused
+
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .offset {
+                                val rPx = orbitRadiusDp.toPx()
+                                IntOffset(
+                                    x = (cos(angleRad) * rPx).roundToInt(),
+                                    y = (sin(angleRad) * rPx + labelHalfShiftDp.toPx()).roundToInt()
+                                )
+                            }
+                            .width(labelWidth)
+                    ) {
+                        MonochromeGlassIcon(
+                            app = app,
+                            iconCache = iconCache,
+                            size = iconSize,
+                            cornerRadius = (metrics.iconSizeDp * 0.30f).dp,
+                            shapeStyle = prefs.iconShapeStyle,
+                            colorStyle = prefs.iconColorStyle,
+                            renderStyle = prefs.iconRenderStyle,
+                            iconPackPackage = prefs.iconPackPackage,
+                            useBespokeVectors = prefs.useBespokeVectors,
+                            hasUnreadDot = unreadCount > 0,
+                            unreadCount = unreadCount,
+                            badgeStyle = prefs.notificationBadgeStyle,
+                            isFocused = isFocused,
+                            isDimmed = isDimmed,
+                            railSide = prefs.railSide,
+                            onClick = { onLaunchApp(app) },
+                            onLongClick = { onToggleSubTray(app) }
+                        )
+                        if (prefs.showAppLabels) {
+                            Spacer(modifier = Modifier.height(3.dp))
+                            val labelPillShape = RoundedCornerShape(999.dp)
+                            Box(
+                                modifier = Modifier
+                                    .clip(labelPillShape)
+                                    .background(
+                                        if (palette.isLight) palette.glassSurface.copy(alpha = 0.72f)
+                                        else Color.Black.copy(alpha = 0.30f)
+                                    )
+                                    .padding(horizontal = 5.dp, vertical = 1.5.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = app.label,
+                                    color = if (isDimmed) palette.inkFaint else palette.ink,
+                                    style = TextStyle(
+                                        fontSize = 10.sp,
+                                        lineHeight = 12.sp,
+                                        fontWeight = if (palette.isLight) FontWeight.SemiBold else FontWeight.Medium,
+                                        shadow = adaptiveTextShadow(palette.isLight)
+                                    ),
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Center Living Ambient Glass Hub
+        // Tap (Clock) -> T9 Quick-Dial | Swipe L/R -> Spin Decks | Swipe U/D or tap dots -> Flip Hub Face!
+        var hubSwipeAccumX by remember { mutableFloatStateOf(0f) }
+        var hubSwipedX by remember { mutableStateOf(false) }
+        var hubSwipeAccumY by remember { mutableFloatStateOf(0f) }
+        var hubSwipedY by remember { mutableStateOf(false) }
+
+        fun cycleHubFace(delta: Int) {
+            onCycleCenterHubFace(delta)
+        }
+
+        val orbGlassBrush = remember(state.isLightMode, palette.glassCard, animatedHaloColor) {
+            Brush.verticalGradient(
+                colors = if (state.isLightMode) {
+                    listOf(
+                        Color.White.copy(alpha = 0.84f),
+                        palette.glassCard.copy(alpha = 0.92f)
+                    )
+                } else {
+                    listOf(
+                        Color(0xFF1E2636).copy(alpha = 0.88f),
+                        Color(0xFF0E131D).copy(alpha = 0.94f)
+                    )
+                }
+            )
+        }
+
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(hubDiameter)
+                .shadow(20.dp, CircleShape, ambientColor = palette.glassDropHalo, spotColor = palette.glassDropHalo)
+                .clip(CircleShape)
+                .background(orbGlassBrush)
+                .then(
+                    if (!prefs.haloRingEnabled) {
+                        Modifier.border(1.25.dp, palette.glassBorder, CircleShape)
+                    } else {
+                        Modifier
+                    }
+                )
+                .pointerInput(state.activeDeckIndex) {
+                    detectHorizontalDragGestures(
+                        onDragStart = {
+                            hubSwipeAccumX = 0f
+                            hubSwipedX = false
+                        },
+                        onDragEnd = {
+                            hubSwipeAccumX = 0f
+                            hubSwipedX = false
+                        },
+                        onHorizontalDrag = { change, amount ->
+                            hubSwipeAccumX += amount
+                            if (!hubSwipedX) {
+                                if (hubSwipeAccumX < -36f) {
+                                    change.consume()
+                                    hubSwipedX = true
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onCycleDeck(1)
+                                } else if (hubSwipeAccumX > 36f) {
+                                    change.consume()
+                                    hubSwipedX = true
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onCycleDeck(-1)
+                                }
+                            }
+                        }
+                    )
+                }
+                .pointerInput(Unit) {
+                    detectVerticalDragGestures(
+                        onDragStart = {
+                            hubSwipeAccumY = 0f
+                            hubSwipedY = false
+                        },
+                        onDragEnd = {
+                            hubSwipeAccumY = 0f
+                            hubSwipedY = false
+                        },
+                        onVerticalDrag = { change, amount ->
+                            hubSwipeAccumY += amount
+                            if (!hubSwipedY) {
+                                if (hubSwipeAccumY < -28f) {
+                                    change.consume()
+                                    hubSwipedY = true
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    cycleHubFace(1)
+                                } else if (hubSwipeAccumY > 28f) {
+                                    change.consume()
+                                    hubSwipedY = true
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    cycleHubFace(-1)
+                                }
+                            }
+                        }
+                    )
+                }
+                .combinedClickable(
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        when (hubFace) {
+                            OrbitHubFace.CLOCK -> onOpenDrawer()
+                            OrbitHubFace.MEDIA -> onOpenMusicAppOrPicker()
+                            OrbitHubFace.TIMER -> onExecuteQuickAction(QuickActionType.TIMER)
+                            OrbitHubFace.WEATHER -> onOpenWeatherAppOrPicker()
+                        }
+                    },
+                    onLongClick = {
+                        when (hubFace) {
+                            OrbitHubFace.MEDIA -> {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onOpenMusicAppPicker()
+                            }
+                            OrbitHubFace.WEATHER -> {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onOpenWeatherAppPicker()
+                            }
+                            else -> Unit
+                        }
+                    }
+                )
+        ) {
+            val safeArt = state.nowPlaying?.albumArt?.takeIf { !it.isRecycled }
+            val showHubMusicArt = hubFace == OrbitHubFace.MEDIA && safeArt != null
+            if (showHubMusicArt && safeArt != null) {
+                Image(
+                    bitmap = safeArt.asImageBitmap(),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    Color.Black.copy(alpha = 0.56f),
+                                    Color.Black.copy(alpha = 0.42f),
+                                    Color.Black.copy(alpha = 0.68f)
+                                )
+                            )
+                        )
+                )
+            }
+
+            AnimatedContent(
+                targetState = hubFace,
+                transitionSpec = {
+                    (fadeIn(tween(200)) + scaleIn(initialScale = 0.92f)) togetherWith
+                        (fadeOut(tween(130)) + scaleOut(targetScale = 0.94f))
+                },
+                label = "livingHubFace",
+                modifier = Modifier.padding(
+                    start = if (hubFace == OrbitHubFace.MEDIA) 4.dp else 10.dp,
+                    end = if (hubFace == OrbitHubFace.MEDIA) 4.dp else 10.dp,
+                    top = 10.dp,
+                    bottom = 22.dp
+                )
+            ) { face ->
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    when (face) {
+                        OrbitHubFace.CLOCK -> {
+                            val clockSp = minOf(prefs.clockSizeSp * 0.62f, metrics.hubDiameterDp * 0.29f)
+                                .coerceIn(26f, 42f)
+                            Text(
+                                text = state.clockBattery.timeText,
+                                color = palette.ink,
+                                fontSize = clockSp.sp,
+                                fontWeight = FontWeight.Light,
+                                letterSpacing = (-1.5).sp,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                            Spacer(modifier = Modifier.height(3.dp))
+                            val cleanDate = remember(state.clockBattery.dateText) {
+                                val parts = state.clockBattery.dateText.trim().split(Regex("\\s+"))
+                                if (parts.size >= 3) {
+                                    val day = parts[0].lowercase().replaceFirstChar { it.uppercase() }.trimEnd(',', '·')
+                                    val mon = parts[1].lowercase().replaceFirstChar { it.uppercase() }
+                                    "$day, $mon ${parts[2]}"
+                                } else {
+                                    state.clockBattery.dateText
+                                }
+                            }
+                            val subInfo = buildString {
+                                append(cleanDate)
+                                val w = state.weather
+                                if (w != null) {
+                                    append(" • ${w.tempDisplay}°")
+                                } else {
+                                    append(" • ${state.clockBattery.batteryPercent}%")
+                                    if (state.clockBattery.isCharging) append(" ⚡")
+                                }
+                            }
+                            Text(
+                                text = subInfo,
+                                color = palette.inkMuted,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+
+                        OrbitHubFace.MEDIA -> {
+                            val nowPlaying = state.nowPlaying
+                            if (nowPlaying != null) {
+                                val hasArt = nowPlaying.albumArt != null
+                                val titleInk = if (hasArt) Color.White else palette.ink
+                                val artistInk = if (hasArt) Color.White.copy(alpha = 0.78f) else palette.inkMuted
+                                val skipBg = if (hasArt) Color.Black.copy(alpha = 0.40f) else palette.glassSurface
+                                val skipBorder = if (hasArt) Color.White.copy(alpha = 0.24f) else palette.glassBorder
+                                val skipTint = if (hasArt) Color.White else palette.ink
+                                val hubDp = metrics.hubDiameterDp.dp
+                                val playSize = (hubDp * 0.34f).coerceIn(38.dp, 46.dp)
+                                val skipSize = (hubDp * 0.24f).coerceIn(26.dp, 34.dp)
+
+                                Text(
+                                    text = nowPlaying.title,
+                                    color = titleInk,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp)
+                                        .basicMarquee()
+                                )
+                                if (nowPlaying.artist.isNotBlank()) {
+                                    Text(
+                                        text = nowPlaying.artist,
+                                        color = artistInk,
+                                        fontSize = 10.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 14.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(7.dp))
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(skipSize)
+                                            .clip(CircleShape)
+                                            .background(skipBg)
+                                            .border(0.75.dp, skipBorder, CircleShape)
+                                            .clickable {
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                onMediaSkipPrev()
+                                            },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.SkipPrevious,
+                                            contentDescription = "Previous",
+                                            tint = skipTint,
+                                            modifier = Modifier.size(19.dp)
+                                        )
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .size(playSize)
+                                            .clip(CircleShape)
+                                            .background(palette.accent)
+                                            .border(1.dp, Color.White.copy(alpha = 0.32f), CircleShape)
+                                            .clickable {
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                onMediaPlayPause()
+                                            },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = if (nowPlaying.isPlaying) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
+                                            contentDescription = if (nowPlaying.isPlaying) "Pause" else "Play",
+                                            tint = palette.onAccent,
+                                            modifier = Modifier.size(24.dp)
+                                        )
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .size(skipSize)
+                                            .clip(CircleShape)
+                                            .background(skipBg)
+                                            .border(0.75.dp, skipBorder, CircleShape)
+                                            .clickable {
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                onMediaSkipNext()
+                                            },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.SkipNext,
+                                            contentDescription = "Next",
+                                            tint = skipTint,
+                                            modifier = Modifier.size(19.dp)
+                                        )
+                                    }
+                                }
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .clip(CircleShape)
+                                        .background(palette.accentContainer)
+                                        .border(0.75.dp, palette.accent.copy(alpha = 0.35f), CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.MusicNote,
+                                        contentDescription = "Music",
+                                        tint = palette.onAccentContainer,
+                                        modifier = Modifier.size(21.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = state.preferredMusicApp?.label ?: "Pick Music App",
+                                    color = palette.ink,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.padding(horizontal = 8.dp)
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                if (!state.notificationServiceConnected) {
+                                    Text(
+                                        text = "Enable access",
+                                        color = palette.accent,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(999.dp))
+                                            .clickable {
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                onOpenNotificationAccess()
+                                            }
+                                            .padding(horizontal = 6.dp, vertical = 1.dp)
+                                    )
+                                } else {
+                                    Text(
+                                        text = if (state.preferredMusicApp != null) "Tap to open • Hold to swap" else "Tap to choose",
+                                        color = palette.inkMuted,
+                                        fontSize = 9.5.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.padding(horizontal = 8.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        OrbitHubFace.TIMER -> {
+                            val mins = state.timerSecondsRemaining / 60
+                            val secs = state.timerSecondsRemaining % 60
+                            Text(
+                                text = if (state.isTimerRunning) "FOCUS ACTIVE" else "FOCUS TIMER",
+                                color = animatedHaloColor,
+                                fontSize = 9.5.sp,
+                                letterSpacing = 1.4.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Spacer(modifier = Modifier.height(3.dp))
+                            Text(
+                                text = "%02d:%02d".format(mins, secs),
+                                color = palette.ink,
+                                fontSize = 32.sp,
+                                fontWeight = FontWeight.ExtraLight,
+                                letterSpacing = (-1).sp,
+                                maxLines = 1
+                            )
+                            Spacer(modifier = Modifier.height(5.dp))
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = if (state.isTimerRunning) "Tap to pause" else "Tap to start",
+                                    color = palette.inkMuted,
+                                    fontSize = 10.sp
+                                )
+                                if (state.timerSecondsRemaining != 900) {
+                                    Text(
+                                        text = "Reset",
+                                        color = palette.ink,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.clickable {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            onResetTimer()
+                                        }
+                                    )
+                                }
+                            }
+                        }
+
+                        OrbitHubFace.WEATHER -> {
+                            val w = state.weather
+                            if (w != null) {
+                                Text(
+                                    text = "${w.tempDisplay}°",
+                                    color = palette.ink,
+                                    fontSize = 36.sp,
+                                    fontWeight = FontWeight.ExtraLight,
+                                    maxLines = 1
+                                )
+                                Text(
+                                    text = w.condition,
+                                    color = palette.inkMuted,
+                                    fontSize = 11.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Spacer(modifier = Modifier.height(3.dp))
+                                Text(
+                                    text = "H:${w.highDisplay}°  L:${w.lowDisplay}°",
+                                    color = palette.inkFaint,
+                                    fontSize = 10.sp,
+                                    maxLines = 1
+                                )
+                            } else {
+                                Text(
+                                    text = state.preferredWeatherAppLabel ?: "WEATHER",
+                                    color = animatedHaloColor,
+                                    fontSize = 10.sp,
+                                    letterSpacing = 1.1.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = if (state.preferredWeatherAppLabel != null) "Tap to open" else "Tap to pick app",
+                                    color = palette.ink,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                Spacer(modifier = Modifier.height(3.dp))
+                                Text(
+                                    text = "Set city",
+                                    color = palette.accent,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .clickable {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            onRefreshWeatherOrSettings()
+                                        }
+                                        .padding(horizontal = 6.dp, vertical = 1.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Subtle 4-dot face indicator at bottom rim of the orb (tap to flip!)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 10.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .clickable {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        cycleHubFace(1)
+                    }
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
+            ) {
+                OrbitHubFace.entries.forEach { dotFace ->
+                    val active = dotFace == hubFace
+                    Box(
+                        modifier = Modifier
+                            .size(if (active) 5.5.dp else 4.dp)
+                            .clip(CircleShape)
+                            .background(
+                                when {
+                                    showHubMusicArt && active -> Color.White
+                                    showHubMusicArt -> Color.White.copy(alpha = 0.45f)
+                                    active -> animatedHaloColor
+                                    else -> palette.inkFaint
+                                }
+                            )
+                    )
+                }
+            }
+        }
+    }
+
 }
 
 @OptIn(ExperimentalFoundationApi::class)

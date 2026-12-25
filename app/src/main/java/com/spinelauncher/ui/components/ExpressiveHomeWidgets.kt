@@ -405,7 +405,7 @@ private fun MusicWaveExpressiveWidget(
                     .border(0.9.dp, palette.glassBorder, artShape),
                 contentAlignment = Alignment.Center
             ) {
-                val art = np?.albumArt
+                val art = np?.albumArt?.takeIf { !it.isRecycled }
                 if (art != null) {
                     Image(
                         bitmap = art.asImageBitmap(),
@@ -503,8 +503,10 @@ private fun MusicWaveExpressiveWidget(
                     .fillMaxWidth()
                     .height(12.dp)
             ) {
+                if (size.width <= 0f || size.height <= 0f) return@Canvas
                 val midY = size.height / 2f
-                val activeW = (size.width * animProgress).coerceIn(8f, size.width)
+                val minW = minOf(8f, size.width)
+                val activeW = (size.width * animProgress).coerceIn(minW, size.width)
                 val waveAmpPx = animWaveAmp.dp.toPx()
 
                 // Flat remaining track

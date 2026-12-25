@@ -52,6 +52,13 @@ object SettingsSearchIndex {
             keywords = listOf("layout", "thumb", "arc", "orbit", "dial", "spine", "rail", "style", "view", "mode")
         ),
         SettingsSearchEntry(
+            id = "charging_animation",
+            title = "Charging Animation",
+            subtitle = "Layout-matched charging animation on the home screen and as a charging screensaver",
+            category = SettingsCategory.HOME_DECKS,
+            keywords = listOf("charging", "charger", "plug", "battery", "animation", "screensaver", "lock", "screen", "dream", "power")
+        ),
+        SettingsSearchEntry(
             id = "living_halo",
             title = "Living Halo Progress Ring",
             subtitle = "Live glowing arc for Battery, Timer, Music timeline & Weather temp/sky",

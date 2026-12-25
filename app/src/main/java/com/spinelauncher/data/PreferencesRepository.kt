@@ -20,6 +20,7 @@ class PreferencesRepository(private val context: Context) {
         val HOME_LAYOUT = stringPreferencesKey("home_layout")
         val MIGRATED_V22_THUMB_ARC = booleanPreferencesKey("migrated_v22_thumb_arc")
         val HALO_RING_ENABLED = booleanPreferencesKey("halo_ring_enabled")
+        val CHARGING_ANIMATION_ENABLED = booleanPreferencesKey("charging_animation_enabled")
         val NOTIFICATION_BADGE_STYLE = stringPreferencesKey("notification_badge_style")
         val RAIL_SIDE = stringPreferencesKey("rail_side")
         val DRAWER_MODE = stringPreferencesKey("drawer_mode")
@@ -140,6 +141,7 @@ class PreferencesRepository(private val context: Context) {
             themeMode = theme,
             homeLayout = homeLayout,
             haloRingEnabled = p[Keys.HALO_RING_ENABLED] ?: true,
+            chargingAnimationEnabled = p[Keys.CHARGING_ANIMATION_ENABLED] ?: true,
             notificationBadgeStyle = badgeStyle,
             railSide = rail,
             drawerMode = drawerMode,
@@ -234,6 +236,10 @@ class PreferencesRepository(private val context: Context) {
                 p[Keys.MIGRATED_V22_THUMB_ARC] = true
             }
         }
+    }
+
+    suspend fun setChargingAnimationEnabled(enabled: Boolean) {
+        context.spineDataStore.edit { it[Keys.CHARGING_ANIMATION_ENABLED] = enabled }
     }
 
     suspend fun setHaloRingEnabled(enabled: Boolean) {
@@ -451,6 +457,7 @@ class PreferencesRepository(private val context: Context) {
             p[Keys.HOME_LAYOUT] = restored.homeLayout.name
             p[Keys.MIGRATED_V22_THUMB_ARC] = true
             p[Keys.HALO_RING_ENABLED] = restored.haloRingEnabled
+            p[Keys.CHARGING_ANIMATION_ENABLED] = restored.chargingAnimationEnabled
             p[Keys.NOTIFICATION_BADGE_STYLE] = restored.notificationBadgeStyle.name
             p[Keys.RAIL_SIDE] = restored.railSide.name
             p[Keys.DRAWER_MODE] = restored.drawerMode.name
