@@ -19,6 +19,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.spinelauncher.data.AppEntry
+import com.spinelauncher.data.AppProfileType
 import com.spinelauncher.data.AppRepository
 import com.spinelauncher.data.CalendarEventGlance
 import com.spinelauncher.data.CanvasMode
@@ -26,6 +27,7 @@ import com.spinelauncher.data.ClockBatteryState
 import com.spinelauncher.data.ContactSearchResult
 import com.spinelauncher.data.DeckConfig
 import com.spinelauncher.data.DeckResolver
+import com.spinelauncher.data.DeviceProfileInfo
 import com.spinelauncher.data.DockSlotTarget
 import com.spinelauncher.data.FocusTask
 import com.spinelauncher.data.GitHubReleaseInfo
@@ -76,6 +78,14 @@ import java.util.UUID
 
 data class LauncherUiState(
     val allApps: List<AppEntry> = emptyList(),
+    val deviceProfiles: List<DeviceProfileInfo> = emptyList(),
+    val visibleProfileTabs: List<DeviceProfileInfo> = emptyList(),
+    val activeDrawerProfile: AppProfileType = AppProfileType.PERSONAL,
+    val activeProfileInfo: DeviceProfileInfo? = null,
+    val isViewingHiddenProfile: Boolean = false,
+    val drawerScopeApps: List<AppEntry> = emptyList(),
+    val secretRevealedProfiles: List<DeviceProfileInfo> = emptyList(),
+    val t9SecretRevealedProfiles: List<DeviceProfileInfo> = emptyList(),
     val installedIconPacks: List<IconPackInfo> = emptyList(),
     val decks: List<DeckConfig> = emptyList(),
     val activeDeckIndex: Int = 0,
@@ -139,8 +149,11 @@ data class LauncherUiState(
 private data class InteractionState(
     val expandedSubTrayAppId: String? = null,
     val isDrawerOpen: Boolean = false,
+    val activeDrawerProfile: AppProfileType = AppProfileType.PERSONAL,
+    val temporarilyRevealedProfiles: Set<AppProfileType> = emptySet(),
     val activeScrubberLetter: Char = 'A',
     val searchQuery: String = "",
+    val t9Digits: String = "",
     val isSettingsOpen: Boolean = false,
     val editingDeckIndex: Int? = null,
     val renamingDeckId: String? = null,
@@ -274,14 +287,19 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         )
     }
 
-    private val coreDataFlow = combine(
+    private val appsAndProfilesFlow = combine(
         appRepo.apps,
+        appRepo.profiles
+    ) { apps, profiles -> apps to profiles }
+
+    private val coreDataFlow = combine(
+        appsAndProfilesFlow,
         prefsRepo.prefs,
         glanceRepo.clockBattery,
         glanceRepo.upcomingEvents,
         glanceRepo.wallpaperPrefersLightUi
-    ) { apps, prefs, clockBattery, upcomingEvents, wallpaperLight ->
-        CoreSnapshot(apps, prefs, clockBattery, upcomingEvents, wallpaperLight)
+    ) { (apps, profiles), prefs, clockBattery, upcomingEvents, wallpaperLight ->
+        CoreSnapshot(apps, profiles, prefs, clockBattery, upcomingEvents, wallpaperLight)
     }
 
     private val notificationsBundleFlow = combine(
@@ -331,11 +349,40 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             }
             .sortedBy { it.label.lowercase() }
 
+        val hiddenProfiles = core.prefs.hiddenProfileTypes()
+        val availableProfileTypes = core.profiles.map { it.type }.toSet()
+
+        val candidateTabs = core.profiles.filter { profile ->
+            profile.type == AppProfileType.PERSONAL ||
+                profile.type !in hiddenProfiles ||
+                profile.type in ui.temporarilyRevealedProfiles
+        }
+        val showProfileTabs = (core.prefs.separateProfilesInDrawer || ui.temporarilyRevealedProfiles.isNotEmpty()) &&
+            candidateTabs.size > 1
+        val visibleProfileTabs = if (showProfileTabs) candidateTabs else emptyList()
+
+        val effectiveActiveProfile = if (showProfileTabs && candidateTabs.any { it.type == ui.activeDrawerProfile }) {
+            ui.activeDrawerProfile
+        } else {
+            AppProfileType.PERSONAL
+        }
+        val activeProfileInfo = core.profiles.firstOrNull { it.type == effectiveActiveProfile }
+        val isViewingHiddenProfile = effectiveActiveProfile in hiddenProfiles
+
+        // Scope drawer apps strictly to the active tab when separated (or viewing a revealed hidden profile),
+        // and exclude hidden profiles when merged so hidden profiles never leak into Personal lists/search.
+        val drawerScopeApps = if (isViewingHiddenProfile || showProfileTabs) {
+            aliasedApps.filter { it.profileType == effectiveActiveProfile }
+        } else {
+            aliasedApps.filter { it.profileType !in hiddenProfiles }
+        }
+
         val appsById = aliasedApps.associateBy { it.id }
         val decks = DeckResolver.resolveDecks(
             allApps = aliasedApps,
             customDecks = core.prefs.customDecks,
-            customDeckNames = core.prefs.customDeckNames
+            customDeckNames = core.prefs.customDeckNames,
+            hiddenProfiles = hiddenProfiles
         )
         val deckIdx = core.prefs.activeDeckIndex.coerceIn(0, (decks.size - 1).coerceAtLeast(0))
         val rawDeckIds = decks.getOrNull(deckIdx)?.appIds.orEmpty()
@@ -348,7 +395,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         val pinnedAnchorApps = anchorIds.mapNotNull { appsById[it] }
         val activeDeckApps = activeDeckUpperApps + pinnedAnchorApps
 
-        val visibleApps = aliasedApps.filter { it.id !in core.prefs.hiddenAppIds }
+        val visibleApps = drawerScopeApps.filter { it.id !in core.prefs.hiddenAppIds }
         val frequent = visibleApps
             .sortedWith(compareByDescending<AppEntry> { core.prefs.launchCounts[it.id] ?: 0 }.thenBy { it.label.lowercase() })
             .take(4)
@@ -365,14 +412,34 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
 
         val filtered = SearchEngine.filterApps(
-            apps = aliasedApps,
+            apps = drawerScopeApps,
             query = ui.searchQuery,
             launchCounts = core.prefs.launchCounts,
             hiddenAppIds = core.prefs.hiddenAppIds
         )
 
+        val secretRevealedProfiles = SearchEngine.detectSecretProfileReveal(
+            query = ui.searchQuery,
+            hiddenProfiles = hiddenProfiles,
+            availableProfiles = availableProfileTypes
+        ).mapNotNull { type -> core.profiles.firstOrNull { it.type == type } }
+
+        val t9SecretRevealedProfiles = SearchEngine.detectSecretProfileRevealT9(
+            digits = ui.t9Digits,
+            hiddenProfiles = hiddenProfiles,
+            availableProfiles = availableProfileTypes
+        ).mapNotNull { type -> core.profiles.firstOrNull { it.type == type } }
+
         LauncherUiState(
             allApps = aliasedApps,
+            deviceProfiles = core.profiles,
+            visibleProfileTabs = visibleProfileTabs,
+            activeDrawerProfile = effectiveActiveProfile,
+            activeProfileInfo = activeProfileInfo,
+            isViewingHiddenProfile = isViewingHiddenProfile,
+            drawerScopeApps = drawerScopeApps,
+            secretRevealedProfiles = secretRevealedProfiles,
+            t9SecretRevealedProfiles = t9SecretRevealedProfiles,
             installedIconPacks = hw.packs,
             decks = decks,
             activeDeckIndex = deckIdx,
@@ -452,7 +519,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                     ),
                     expandedSubTrayAppId = null,
                     isDrawerOpen = false,
-                    searchQuery = ""
+                    activeDrawerProfile = AppProfileType.PERSONAL,
+                    temporarilyRevealedProfiles = emptySet(),
+                    searchQuery = "",
+                    t9Digits = ""
                 )
             }
             return
@@ -464,9 +534,12 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             interaction.value = interaction.value.copy(
                 expandedSubTrayAppId = null,
                 isDrawerOpen = false,
+                activeDrawerProfile = AppProfileType.PERSONAL,
+                temporarilyRevealedProfiles = emptySet(),
                 isAlertDigestOpen = false,
                 mindfulPauseRequest = null,
-                searchQuery = ""
+                searchQuery = "",
+                t9Digits = ""
             )
             searchExtras.value = SearchExtras()
         }
@@ -814,11 +887,89 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun openAppInfo(app: AppEntry) = appRepo.openAppInfo(app)
     fun openAppInfo(packageName: String) = appRepo.openAppInfo(packageName)
+
+    fun uninstallApp(app: AppEntry) {
+        setDrawerOpen(false)
+        appRepo.uninstallApp(app)
+    }
 
     fun uninstallApp(packageName: String) {
         setDrawerOpen(false)
         appRepo.uninstallApp(packageName)
+    }
+
+    fun selectDrawerProfile(type: AppProfileType) {
+        interaction.value = interaction.value.copy(
+            activeDrawerProfile = type,
+            searchQuery = "",
+            t9Digits = ""
+        )
+    }
+
+    fun revealHiddenProfile(type: AppProfileType) {
+        val updatedRevealed = interaction.value.temporarilyRevealedProfiles + type
+        interaction.value = interaction.value.copy(
+            temporarilyRevealedProfiles = updatedRevealed,
+            activeDrawerProfile = type,
+            searchQuery = "",
+            t9Digits = ""
+        )
+        t9SearchJob?.cancel()
+        searchJob?.cancel()
+        searchExtras.value = SearchExtras()
+    }
+
+    fun hideRevealedProfile(type: AppProfileType) {
+        val updatedRevealed = interaction.value.temporarilyRevealedProfiles - type
+        interaction.value = interaction.value.copy(
+            temporarilyRevealedProfiles = updatedRevealed,
+            activeDrawerProfile = AppProfileType.PERSONAL,
+            searchQuery = "",
+            t9Digits = ""
+        )
+    }
+
+    fun toggleProfileQuietMode(type: AppProfileType) {
+        val currentInfo = uiState.value.deviceProfiles.firstOrNull { it.type == type } ?: return
+        val targetQuiet = !currentInfo.isQuietMode
+        val ok = appRepo.setProfileQuietMode(type, targetQuiet)
+        if (!ok) {
+            showStatusToast("Set Spine as default Home launcher to pause or lock profiles")
+        } else {
+            val msg = when (type) {
+                AppProfileType.PRIVATE -> if (targetQuiet) "Private Space locked" else "Unlocking Private Space…"
+                AppProfileType.WORK -> if (targetQuiet) "Work Profile paused" else "Work Profile resumed ✓"
+                else -> if (targetQuiet) "${type.label} paused" else "${type.label} resumed ✓"
+            }
+            showStatusToast(msg)
+        }
+    }
+
+    fun setSeparateProfilesInDrawer(enabled: Boolean) {
+        viewModelScope.launch { prefsRepo.setSeparateProfilesInDrawer(enabled) }
+    }
+
+    fun setHideWorkProfile(hidden: Boolean) {
+        if (hidden && interaction.value.activeDrawerProfile == AppProfileType.WORK) {
+            interaction.value = interaction.value.copy(activeDrawerProfile = AppProfileType.PERSONAL)
+        }
+        viewModelScope.launch { prefsRepo.setHideWorkProfile(hidden) }
+    }
+
+    fun setHidePrivateSpace(hidden: Boolean) {
+        if (hidden && interaction.value.activeDrawerProfile == AppProfileType.PRIVATE) {
+            interaction.value = interaction.value.copy(activeDrawerProfile = AppProfileType.PERSONAL)
+        }
+        viewModelScope.launch { prefsRepo.setHidePrivateSpace(hidden) }
+    }
+
+    fun setHideOtherProfiles(hidden: Boolean) {
+        if (hidden && interaction.value.activeDrawerProfile == AppProfileType.OTHER) {
+            interaction.value = interaction.value.copy(activeDrawerProfile = AppProfileType.PERSONAL)
+        }
+        viewModelScope.launch { prefsRepo.setHideOtherProfiles(hidden) }
     }
 
     fun toggleAppInActiveDeck(appId: String) {
@@ -936,7 +1087,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         interaction.value = interaction.value.copy(
             isDrawerOpen = open,
             expandedSubTrayAppId = null,
-            searchQuery = if (open) interaction.value.searchQuery else ""
+            activeDrawerProfile = if (open) interaction.value.activeDrawerProfile else AppProfileType.PERSONAL,
+            temporarilyRevealedProfiles = if (open) interaction.value.temporarilyRevealedProfiles else emptySet(),
+            searchQuery = if (open) interaction.value.searchQuery else "",
+            t9Digits = if (open) interaction.value.t9Digits else ""
         )
         if (!open) {
             t9SearchJob?.cancel()
@@ -945,6 +1099,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun updateT9Digits(digits: String) {
+        interaction.value = interaction.value.copy(t9Digits = digits)
         t9SearchJob?.cancel()
         if (digits.length < 2) {
             searchExtras.value = searchExtras.value.copy(t9Contacts = emptyList())
@@ -1445,6 +1600,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     private data class CoreSnapshot(
         val apps: List<AppEntry>,
+        val profiles: List<DeviceProfileInfo>,
         val prefs: LauncherPrefs,
         val clockBattery: ClockBatteryState,
         val upcomingEvents: List<CalendarEventGlance>,

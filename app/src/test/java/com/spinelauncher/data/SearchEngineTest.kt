@@ -548,5 +548,94 @@ class SearchEngineTest {
             }
         }
     }
+
+    @Test
+    fun secretProfileReveal_matchesHiddenKeywordsAndIgnoresVisibleOrAbsentProfiles() {
+        val available = setOf(AppProfileType.PERSONAL, AppProfileType.WORK, AppProfileType.PRIVATE)
+        val hidden = setOf(AppProfileType.WORK, AppProfileType.PRIVATE)
+
+        // Exact keyword matches reveal only the matching hidden profile
+        assertEquals(
+            listOf(AppProfileType.WORK),
+            SearchEngine.detectSecretProfileReveal("work", hidden, available)
+        )
+        assertEquals(
+            listOf(AppProfileType.PRIVATE),
+            SearchEngine.detectSecretProfileReveal("Private Space", hidden, available)
+        )
+        assertEquals(
+            listOf(AppProfileType.WORK, AppProfileType.PRIVATE),
+            SearchEngine.detectSecretProfileReveal("profiles", hidden, available)
+        )
+        assertEquals(
+            listOf(AppProfileType.WORK, AppProfileType.PRIVATE),
+            SearchEngine.detectSecretProfileReveal("hidden", hidden, available)
+        )
+
+        // Short or unrelated queries never trigger reveal
+        assertTrue(SearchEngine.detectSecretProfileReveal("wor", hidden, available).isEmpty())
+        assertTrue(SearchEngine.detectSecretProfileReveal("slack", hidden, available).isEmpty())
+
+        // Visible (non-hidden) profiles never show a hidden reveal card
+        assertTrue(
+            SearchEngine.detectSecretProfileReveal("work", setOf(AppProfileType.PRIVATE), available).isEmpty()
+        )
+        // Absent profiles never show a hidden reveal card
+        assertTrue(
+            SearchEngine.detectSecretProfileReveal("clone", setOf(AppProfileType.OTHER), available).isEmpty()
+        )
+    }
+
+    @Test
+    fun secretProfileRevealT9_matchesHiddenDigitCodesStrictly() {
+        val available = setOf(AppProfileType.PERSONAL, AppProfileType.WORK, AppProfileType.PRIVATE)
+        val hidden = setOf(AppProfileType.WORK, AppProfileType.PRIVATE)
+
+        assertEquals(
+            listOf(AppProfileType.WORK),
+            SearchEngine.detectSecretProfileRevealT9("9675", hidden, available)
+        )
+        assertEquals(
+            listOf(AppProfileType.PRIVATE),
+            SearchEngine.detectSecretProfileRevealT9("7748", hidden, available)
+        )
+        assertEquals(
+            listOf(AppProfileType.PRIVATE),
+            SearchEngine.detectSecretProfileRevealT9("7748283", hidden, available)
+        )
+        assertEquals(
+            listOf(AppProfileType.WORK, AppProfileType.PRIVATE),
+            SearchEngine.detectSecretProfileRevealT9("7763453", hidden, available)
+        )
+
+        // Partial codes or non-hidden profiles return empty
+        assertTrue(SearchEngine.detectSecretProfileRevealT9("967", hidden, available).isEmpty())
+        assertTrue(
+            SearchEngine.detectSecretProfileRevealT9("9675", setOf(AppProfileType.PRIVATE), available).isEmpty()
+        )
+    }
+
+    @Test
+    fun profilePrefs_helpersAndBackupCodecRoundTripAccurately() {
+        val prefs = LauncherPrefs(
+            separateProfilesInDrawer = false,
+            hideWorkProfile = true,
+            hidePrivateSpace = true,
+            hideOtherProfiles = false
+        )
+        assertTrue(!prefs.isProfileHidden(AppProfileType.PERSONAL))
+        assertTrue(prefs.isProfileHidden(AppProfileType.WORK))
+        assertTrue(prefs.isProfileHidden(AppProfileType.PRIVATE))
+        assertTrue(!prefs.isProfileHidden(AppProfileType.OTHER))
+        assertEquals(setOf(AppProfileType.WORK, AppProfileType.PRIVATE), prefs.hiddenProfileTypes())
+
+        val json = SpineBackupCodec.exportToJson(prefs)
+        val restored = SpineBackupCodec.importFromJson(json)
+        assertEquals(false, restored?.separateProfilesInDrawer)
+        assertEquals(true, restored?.hideWorkProfile)
+        assertEquals(true, restored?.hidePrivateSpace)
+        assertEquals(false, restored?.hideOtherProfiles)
+    }
 }
+
 

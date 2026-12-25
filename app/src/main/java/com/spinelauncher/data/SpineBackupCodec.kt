@@ -51,6 +51,10 @@ object SpineBackupCodec {
         addStrMap("appNicknames", prefs.appNicknames)
         addStrList("mindfulAppIds", prefs.mindfulAppIds.toList())
         addStrList("hiddenAppIds", prefs.hiddenAppIds.toList())
+        addBool("separateProfilesInDrawer", prefs.separateProfilesInDrawer)
+        addBool("hideWorkProfile", prefs.hideWorkProfile)
+        addBool("hidePrivateSpace", prefs.hidePrivateSpace)
+        addBool("hideOtherProfiles", prefs.hideOtherProfiles)
         addStr("iconShapeStyle", prefs.iconShapeStyle.name)
         addStr("iconColorStyle", prefs.iconColorStyle.name)
         addStr("iconRenderStyle", prefs.iconRenderStyle.name)
@@ -154,6 +158,10 @@ object SpineBackupCodec {
             appNicknames = strMap("appNicknames") ?: fallback.appNicknames,
             mindfulAppIds = (strList("mindfulAppIds") ?: fallback.mindfulAppIds.toList()).toSet(),
             hiddenAppIds = (strList("hiddenAppIds") ?: fallback.hiddenAppIds.toList()).toSet(),
+            separateProfilesInDrawer = bool("separateProfilesInDrawer", fallback.separateProfilesInDrawer),
+            hideWorkProfile = bool("hideWorkProfile", fallback.hideWorkProfile),
+            hidePrivateSpace = bool("hidePrivateSpace", fallback.hidePrivateSpace),
+            hideOtherProfiles = bool("hideOtherProfiles", fallback.hideOtherProfiles),
             iconShapeStyle = shape,
             iconColorStyle = color,
             iconRenderStyle = render,

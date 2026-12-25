@@ -42,6 +42,10 @@ class PreferencesRepository(private val context: Context) {
         val APP_NICKNAMES = stringPreferencesKey("app_nicknames")
         val MINDFUL_APPS = stringPreferencesKey("mindful_apps")
         val HIDDEN_APPS = stringPreferencesKey("hidden_apps")
+        val SEPARATE_PROFILES_IN_DRAWER = booleanPreferencesKey("separate_profiles_in_drawer")
+        val HIDE_WORK_PROFILE = booleanPreferencesKey("hide_work_profile")
+        val HIDE_PRIVATE_SPACE = booleanPreferencesKey("hide_private_space")
+        val HIDE_OTHER_PROFILES = booleanPreferencesKey("hide_other_profiles")
         val LAUNCH_COUNTS = stringPreferencesKey("launch_counts")
 
         val ICON_SHAPE_STYLE = stringPreferencesKey("icon_shape_style")
@@ -147,6 +151,10 @@ class PreferencesRepository(private val context: Context) {
             appNicknames = decodeStringMap(p[Keys.APP_NICKNAMES].orEmpty()),
             mindfulAppIds = decodeList(p[Keys.MINDFUL_APPS].orEmpty()).toSet(),
             hiddenAppIds = decodeList(p[Keys.HIDDEN_APPS].orEmpty()).toSet(),
+            separateProfilesInDrawer = p[Keys.SEPARATE_PROFILES_IN_DRAWER] ?: true,
+            hideWorkProfile = p[Keys.HIDE_WORK_PROFILE] ?: false,
+            hidePrivateSpace = p[Keys.HIDE_PRIVATE_SPACE] ?: false,
+            hideOtherProfiles = p[Keys.HIDE_OTHER_PROFILES] ?: false,
             launchCounts = decodeCounts(p[Keys.LAUNCH_COUNTS].orEmpty()),
             iconShapeStyle = iconShape,
             iconColorStyle = iconColor,
@@ -433,6 +441,10 @@ class PreferencesRepository(private val context: Context) {
             p[Keys.APP_NICKNAMES] = encodeStringMap(restored.appNicknames)
             p[Keys.MINDFUL_APPS] = encodeList(restored.mindfulAppIds.toList())
             p[Keys.HIDDEN_APPS] = encodeList(restored.hiddenAppIds.toList())
+            p[Keys.SEPARATE_PROFILES_IN_DRAWER] = restored.separateProfilesInDrawer
+            p[Keys.HIDE_WORK_PROFILE] = restored.hideWorkProfile
+            p[Keys.HIDE_PRIVATE_SPACE] = restored.hidePrivateSpace
+            p[Keys.HIDE_OTHER_PROFILES] = restored.hideOtherProfiles
             p[Keys.ICON_SHAPE_STYLE] = restored.iconShapeStyle.name
             p[Keys.ICON_COLOR_STYLE] = restored.iconColorStyle.name
             p[Keys.ICON_RENDER_STYLE] = restored.iconRenderStyle.name
@@ -457,6 +469,22 @@ class PreferencesRepository(private val context: Context) {
             p[Keys.WEATHER_CITY] = restored.weatherCity.trim()
             p[Keys.TEMP_UNIT] = restored.tempUnit.name
         }
+    }
+
+    suspend fun setSeparateProfilesInDrawer(enabled: Boolean) {
+        context.spineDataStore.edit { it[Keys.SEPARATE_PROFILES_IN_DRAWER] = enabled }
+    }
+
+    suspend fun setHideWorkProfile(hidden: Boolean) {
+        context.spineDataStore.edit { it[Keys.HIDE_WORK_PROFILE] = hidden }
+    }
+
+    suspend fun setHidePrivateSpace(hidden: Boolean) {
+        context.spineDataStore.edit { it[Keys.HIDE_PRIVATE_SPACE] = hidden }
+    }
+
+    suspend fun setHideOtherProfiles(hidden: Boolean) {
+        context.spineDataStore.edit { it[Keys.HIDE_OTHER_PROFILES] = hidden }
     }
 
     suspend fun toggleHiddenApp(appId: String) {

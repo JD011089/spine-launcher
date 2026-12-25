@@ -39,9 +39,17 @@ object DeckResolver {
     fun resolveDecks(
         allApps: List<AppEntry>,
         customDecks: Map<String, List<String>>,
-        customDeckNames: Map<String, String> = emptyMap()
+        customDeckNames: Map<String, String> = emptyMap(),
+        hiddenProfiles: Set<AppProfileType> = emptySet()
     ): List<DeckConfig> {
         val byId = allApps.associateBy { it.id }
+        // Auto-populated defaults never pull from hidden profiles, and prefer Personal apps
+        val autoPool = allApps
+            .filter { it.profileType !in hiddenProfiles }
+            .let { visible ->
+                val personal = visible.filter { it.profileType == AppProfileType.PERSONAL }
+                if (personal.isNotEmpty()) personal else visible
+            }
 
         fun buildDeck(id: String, defaultName: String, hints: List<List<String>>, fallbackOffset: Int): DeckConfig {
             val name = customDeckNames[id]?.trim()?.takeIf { it.isNotEmpty() } ?: defaultName
@@ -51,7 +59,7 @@ object DeckResolver {
             }
             val chosen = mutableListOf<String>()
             for (group in hints) {
-                val match = allApps.firstOrNull { app ->
+                val match = autoPool.firstOrNull { app ->
                     app.id !in chosen && group.any { hint ->
                         app.packageName.lowercase().contains(hint) ||
                             app.label.lowercase().contains(hint)
@@ -60,8 +68,8 @@ object DeckResolver {
                 if (match != null) chosen.add(match.id)
             }
             // Fill remaining slots up to 7 cleanly from installed apps
-            if (chosen.size < 7 && allApps.isNotEmpty()) {
-                val rotated = allApps.drop(fallbackOffset % allApps.size) + allApps.take(fallbackOffset % allApps.size)
+            if (chosen.size < 7 && autoPool.isNotEmpty()) {
+                val rotated = autoPool.drop(fallbackOffset % autoPool.size) + autoPool.take(fallbackOffset % autoPool.size)
                 for (app in rotated) {
                     if (chosen.size >= 7) break
                     if (app.id !in chosen) chosen.add(app.id)

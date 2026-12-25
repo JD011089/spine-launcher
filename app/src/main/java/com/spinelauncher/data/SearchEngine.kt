@@ -18,14 +18,18 @@ object SearchEngine {
         apps: List<AppEntry>,
         query: String,
         launchCounts: Map<String, Int> = emptyMap(),
-        hiddenAppIds: Set<String> = emptySet()
+        hiddenAppIds: Set<String> = emptySet(),
+        excludedProfileTypes: Set<AppProfileType> = emptySet()
     ): List<AppEntry> {
+        val eligibleApps = if (excludedProfileTypes.isEmpty()) apps
+        else apps.filter { it.profileType !in excludedProfileTypes }
+
         val trimmed = query.trim().lowercase()
         if (trimmed.isEmpty()) {
-            return apps.filter { it.id !in hiddenAppIds }
+            return eligibleApps.filter { it.id !in hiddenAppIds }
         }
 
-        return apps.mapNotNull { app ->
+        return eligibleApps.mapNotNull { app ->
             val labelScore = matchScore(app.label.lowercase(), trimmed)
             val originalScore = if (app.originalLabel != app.label) {
                 matchScore(app.originalLabel.lowercase(), trimmed)
@@ -112,17 +116,21 @@ object SearchEngine {
         apps: List<AppEntry>,
         digits: String,
         launchCounts: Map<String, Int> = emptyMap(),
-        hiddenAppIds: Set<String> = emptySet()
+        hiddenAppIds: Set<String> = emptySet(),
+        excludedProfileTypes: Set<AppProfileType> = emptySet()
     ): List<AppEntry> {
+        val eligibleApps = if (excludedProfileTypes.isEmpty()) apps
+        else apps.filter { it.profileType !in excludedProfileTypes }
+
         val cleaned = digits.filter { it in '0'..'9' }
         if (cleaned.isEmpty()) {
-            return apps
+            return eligibleApps
                 .filter { it.id !in hiddenAppIds }
                 .sortedWith(compareByDescending<AppEntry> { launchCounts[it.id] ?: 0 }.thenBy { it.label.lowercase() })
                 .take(6)
         }
 
-        return apps.mapNotNull { app ->
+        return eligibleApps.mapNotNull { app ->
             val labelScore = t9Score(app.label, cleaned)
             val originalScore = if (app.originalLabel != app.label) t9Score(app.originalLabel, cleaned) else 0
             val score = maxOf(labelScore, originalScore)
@@ -132,6 +140,67 @@ object SearchEngine {
         }
             .sortedWith(compareByDescending<RankedApp> { it.score }.thenBy { it.app.label.lowercase() })
             .map { it.app }
+    }
+
+    /**
+     * Secret search reveal for hidden Android profiles (QWERTY search):
+     * Typing "work", "private", "private space", "clone"/"other", or "profiles"/"hidden"
+     * surfaces a clean one-tap reveal banner for matching hidden profiles on the device.
+     */
+    fun detectSecretProfileReveal(
+        query: String,
+        hiddenProfiles: Set<AppProfileType>,
+        availableProfiles: Set<AppProfileType>
+    ): List<AppProfileType> {
+        val q = query.trim().lowercase(Locale.US)
+        if (q.length < 4) return emptyList()
+        val hiddenAvailable = availableProfiles.filter { it != AppProfileType.PERSONAL && it in hiddenProfiles }
+        if (hiddenAvailable.isEmpty()) return emptyList()
+
+        val matched = LinkedHashSet<AppProfileType>()
+        if (q == "work" || q == "work profile" || q == "work apps") {
+            if (AppProfileType.WORK in hiddenAvailable) matched.add(AppProfileType.WORK)
+        }
+        if (q == "private" || q == "private space" || q == "priv" || q == "vault") {
+            if (AppProfileType.PRIVATE in hiddenAvailable) matched.add(AppProfileType.PRIVATE)
+        }
+        if (q == "other" || q == "clone" || q == "dual" || q == "dual apps") {
+            if (AppProfileType.OTHER in hiddenAvailable) matched.add(AppProfileType.OTHER)
+        }
+        if (q == "profiles" || q == "profile" || q == "hidden" || q == "hidden profiles") {
+            matched.addAll(hiddenAvailable)
+        }
+        return matched.toList()
+    }
+
+    /**
+     * Secret search reveal for hidden Android profiles in T9 Quick-Dial:
+     * 9675 = WORK, 7748 / 7748283 = PRIV / PRIVATE, 25663 / 68437 = CLONE / OTHER, 7763453 = PROFILE.
+     */
+    fun detectSecretProfileRevealT9(
+        digits: String,
+        hiddenProfiles: Set<AppProfileType>,
+        availableProfiles: Set<AppProfileType>
+    ): List<AppProfileType> {
+        val cleaned = digits.filter { it in '0'..'9' }
+        if (cleaned.length < 4) return emptyList()
+        val hiddenAvailable = availableProfiles.filter { it != AppProfileType.PERSONAL && it in hiddenProfiles }
+        if (hiddenAvailable.isEmpty()) return emptyList()
+
+        val matched = LinkedHashSet<AppProfileType>()
+        if (cleaned == "9675" && AppProfileType.WORK in hiddenAvailable) {
+            matched.add(AppProfileType.WORK)
+        }
+        if ((cleaned == "7748" || cleaned == "7748283") && AppProfileType.PRIVATE in hiddenAvailable) {
+            matched.add(AppProfileType.PRIVATE)
+        }
+        if ((cleaned == "25663" || cleaned == "68437") && AppProfileType.OTHER in hiddenAvailable) {
+            matched.add(AppProfileType.OTHER)
+        }
+        if (cleaned == "7763453" || cleaned == "443336") {
+            matched.addAll(hiddenAvailable)
+        }
+        return matched.toList()
     }
 
     /**

@@ -48,9 +48,15 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.LockOpen
+import androidx.compose.material.icons.outlined.PauseCircleOutline
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material.icons.outlined.WorkOutline
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -82,6 +88,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.spinelauncher.LauncherUiState
 import com.spinelauncher.data.AppEntry
+import com.spinelauncher.data.AppProfileType
+import com.spinelauncher.data.DeviceProfileInfo
 import com.spinelauncher.data.DrawerMode
 import com.spinelauncher.data.MonochromeIconCache
 import com.spinelauncher.data.RailSide
@@ -107,11 +115,15 @@ fun SpineDrawerScreen(
     onDialContact: (String) -> Unit,
     onMessageContact: (String) -> Unit,
     onLaunchWebSearch: (String) -> Unit,
-    onOpenAppInfo: (String) -> Unit,
-    onUninstallApp: (String) -> Unit,
+    onOpenAppInfo: (AppEntry) -> Unit,
+    onUninstallApp: (AppEntry) -> Unit,
     onRenameApp: (String) -> Unit,
     onToggleAppInActiveDeck: (String) -> Unit,
     onHideApp: (String) -> Unit,
+    onSelectProfile: (AppProfileType) -> Unit,
+    onRevealHiddenProfile: (AppProfileType) -> Unit,
+    onHideRevealedProfile: (AppProfileType) -> Unit,
+    onToggleProfileQuietMode: (AppProfileType) -> Unit,
     onT9DigitsChange: (String) -> Unit,
     onQueryChange: (String) -> Unit,
     onSelectLetter: (Char) -> Unit,
@@ -129,13 +141,18 @@ fun SpineDrawerScreen(
         onT9DigitsChange(t9Digits)
     }
 
-    // Reset transient T9 digits when drawer closes
+    // Reset transient T9 digits when drawer closes or profile switches
     LaunchedEffect(state.isDrawerOpen) {
         if (!state.isDrawerOpen) {
             t9Digits = ""
             onT9DigitsChange("")
             requestQwertyFocus = false
             activeMode = prefs.drawerMode
+        }
+    }
+    LaunchedEffect(state.activeDrawerProfile) {
+        if (t9Digits.isNotEmpty()) {
+            t9Digits = ""
         }
     }
 
@@ -171,6 +188,16 @@ fun SpineDrawerScreen(
                         onRenameApp = onRenameApp,
                         onToggleAppInActiveDeck = onToggleAppInActiveDeck,
                         onHideApp = onHideApp,
+                        onSelectProfile = { type ->
+                            t9Digits = ""
+                            onSelectProfile(type)
+                        },
+                        onRevealHiddenProfile = { type ->
+                            t9Digits = ""
+                            onRevealHiddenProfile(type)
+                        },
+                        onHideRevealedProfile = onHideRevealedProfile,
+                        onToggleProfileQuietMode = onToggleProfileQuietMode,
                         onClose = onClose
                     )
                 }
@@ -196,6 +223,10 @@ fun SpineDrawerScreen(
                         onRenameApp = onRenameApp,
                         onToggleAppInActiveDeck = onToggleAppInActiveDeck,
                         onHideApp = onHideApp,
+                        onSelectProfile = onSelectProfile,
+                        onRevealHiddenProfile = onRevealHiddenProfile,
+                        onHideRevealedProfile = onHideRevealedProfile,
+                        onToggleProfileQuietMode = onToggleProfileQuietMode,
                         onQueryChange = onQueryChange,
                         onSelectLetter = onSelectLetter,
                         onClose = onClose
@@ -217,11 +248,15 @@ private fun T9QuickDialDrawerContent(
     onLaunchApp: (AppEntry) -> Unit,
     onDialContact: (String) -> Unit,
     onMessageContact: (String) -> Unit,
-    onOpenAppInfo: (String) -> Unit,
-    onUninstallApp: (String) -> Unit,
+    onOpenAppInfo: (AppEntry) -> Unit,
+    onUninstallApp: (AppEntry) -> Unit,
     onRenameApp: (String) -> Unit,
     onToggleAppInActiveDeck: (String) -> Unit,
     onHideApp: (String) -> Unit,
+    onSelectProfile: (AppProfileType) -> Unit,
+    onRevealHiddenProfile: (AppProfileType) -> Unit,
+    onHideRevealedProfile: (AppProfileType) -> Unit,
+    onToggleProfileQuietMode: (AppProfileType) -> Unit,
     onClose: () -> Unit
 ) {
     val palette = LocalSpinePalette.current
@@ -234,9 +269,12 @@ private fun T9QuickDialDrawerContent(
         state.decks.getOrNull(state.activeDeckIndex)?.appIds?.toSet().orEmpty()
     }
 
-    val matches = remember(state.allApps, t9Digits, prefs.launchCounts, prefs.hiddenAppIds) {
+    val isActiveProfileQuiet = state.activeProfileInfo?.isQuietMode == true &&
+        state.activeDrawerProfile != AppProfileType.PERSONAL
+
+    val matches = remember(state.drawerScopeApps, t9Digits, prefs.launchCounts, prefs.hiddenAppIds, state.t9ContactResults.size) {
         SearchEngine.filterAppsByT9(
-            apps = state.allApps,
+            apps = state.drawerScopeApps,
             digits = t9Digits,
             launchCounts = prefs.launchCounts,
             hiddenAppIds = prefs.hiddenAppIds
@@ -306,6 +344,26 @@ private fun T9QuickDialDrawerContent(
             }
         }
 
+        // Profile Switcher Bar (Personal / Work / Private) when multiple profiles are visible
+        if (state.visibleProfileTabs.size > 1) {
+            Spacer(modifier = Modifier.height(10.dp))
+            ProfileTabBar(
+                tabs = state.visibleProfileTabs,
+                activeProfile = state.activeDrawerProfile,
+                hiddenProfiles = prefs.hiddenProfileTypes(),
+                onSelectProfile = onSelectProfile
+            )
+        }
+        if (state.activeDrawerProfile != AppProfileType.PERSONAL && state.activeProfileInfo != null) {
+            Spacer(modifier = Modifier.height(8.dp))
+            ProfileStatusBar(
+                profile = state.activeProfileInfo,
+                isTemporarilyRevealed = state.isViewingHiddenProfile,
+                onToggleQuietMode = { onToggleProfileQuietMode(state.activeDrawerProfile) },
+                onHideRevealed = { onHideRevealedProfile(state.activeDrawerProfile) }
+            )
+        }
+
         // Bottom-Up Results Stack (fills open middle space, anchors matches to bottom!)
         Column(
             modifier = Modifier
@@ -314,246 +372,287 @@ private fun T9QuickDialDrawerContent(
                 .padding(vertical = 12.dp),
             verticalArrangement = Arrangement.Bottom
         ) {
-            // T9 Contact Matches (when Contacts permission is granted and dialing 2+ digits)
-            if (t9Digits.length >= 2 && state.t9ContactResults.isNotEmpty()) {
+            // Secret Hidden Profile Reveal Banners (when dialing 9675=WORK, 7748=PRIV, etc.)
+            if (state.t9SecretRevealedProfiles.isNotEmpty()) {
                 Column(
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.padding(bottom = 8.dp)
                 ) {
-                    state.t9ContactResults.forEach { contact ->
-                        val cShape = RoundedCornerShape(16.dp)
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(cShape)
-                                .background(palette.glassSurface)
-                                .border(0.75.dp, palette.glassBorder, cShape)
-                                .padding(horizontal = 12.dp, vertical = 7.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Person,
-                                contentDescription = null,
-                                tint = palette.ink,
-                                modifier = Modifier.size(17.dp)
-                            )
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = contact.name,
-                                    color = palette.ink,
-                                    fontSize = 13.5.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = contact.phoneNumber,
-                                    color = palette.inkMuted,
-                                    fontSize = 10.5.sp,
-                                    maxLines = 1
-                                )
-                            }
-                            IconButton(
-                                onClick = { onMessageContact(contact.phoneNumber) },
-                                modifier = Modifier.size(32.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Outlined.Message,
-                                    contentDescription = "Message",
-                                    tint = palette.ink,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                            IconButton(
-                                onClick = { onDialContact(contact.phoneNumber) },
-                                modifier = Modifier.size(32.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Call,
-                                    contentDescription = "Call",
-                                    tint = palette.ink,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                        }
+                    state.t9SecretRevealedProfiles.forEach { profile ->
+                        SecretProfileRevealCard(
+                            profile = profile,
+                            onOpen = { onRevealHiddenProfile(profile.type) }
+                        )
                     }
                 }
             }
 
-            if (bottomUpMatches.isEmpty() && state.t9ContactResults.isEmpty()) {
-                val emptyShape = RoundedCornerShape(18.dp)
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(emptyShape)
-                        .background(palette.glassSurface)
-                        .border(0.75.dp, palette.glassBorder, emptyShape)
-                        .padding(horizontal = 16.dp, vertical = 16.dp)
-                ) {
-                    Text(
-                        text = "No apps matching \"$t9Digits\"",
-                        color = palette.ink,
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.Medium
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(palette.accentContainer)
-                            .border(0.9.dp, palette.accent.copy(alpha = 0.5f), RoundedCornerShape(999.dp))
-                            .clickable {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onSwitchToAZ(true)
-                            }
-                            .padding(horizontal = 14.dp, vertical = 7.dp)
+            val quietProfile = state.activeProfileInfo?.takeIf { isActiveProfileQuiet }
+            if (quietProfile != null) {
+                ProfileLockedCard(
+                    profile = quietProfile,
+                    onUnlockOrResume = { onToggleProfileQuietMode(quietProfile.type) }
+                )
+            } else {
+                // T9 Contact Matches (when Contacts permission is granted and dialing 2+ digits)
+                if (t9Digits.length >= 2 && state.t9ContactResults.isNotEmpty()) {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.padding(bottom = 8.dp)
                     ) {
-                        Text(
-                            text = "Switch to QWERTY Search →",
-                            color = palette.onAccentContainer,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
-            } else if (bottomUpMatches.isNotEmpty()) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    bottomUpMatches.forEachIndexed { idx, app ->
-                        val isTopMatch = idx == bottomUpMatches.lastIndex && t9Digits.isNotEmpty()
-                        val showActions = actionMenuAppId == app.id
-                        val isInActiveDeck = app.id in activeDeckAppIds
-                        val rowShape = RoundedCornerShape(18.dp)
-                        val rowBg = if (isTopMatch) palette.accentContainer else palette.glassSurface
-                        val rowInk = if (isTopMatch) palette.onAccentContainer else palette.ink
-                        val rowSub = if (isTopMatch) palette.onAccentContainer.copy(alpha = 0.78f) else palette.inkMuted
-
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(rowShape)
-                                .background(rowBg)
-                                .border(
-                                    width = if (isTopMatch) 1.dp else 0.75.dp,
-                                    color = if (isTopMatch) palette.accent.copy(alpha = 0.55f) else palette.glassBorder,
-                                    shape = rowShape
+                        state.t9ContactResults.forEach { contact ->
+                            val cShape = RoundedCornerShape(16.dp)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(cShape)
+                                    .background(palette.glassSurface)
+                                    .border(0.75.dp, palette.glassBorder, cShape)
+                                    .padding(horizontal = 12.dp, vertical = 7.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Person,
+                                    contentDescription = null,
+                                    tint = palette.ink,
+                                    modifier = Modifier.size(17.dp)
                                 )
-                                .combinedClickable(
-                                    onClick = {
-                                        if (showActions) actionMenuAppId = null
-                                        else onLaunchApp(app)
-                                    },
-                                    onLongClick = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        actionMenuAppId = if (showActions) null else app.id
-                                    }
-                                )
-                                .padding(horizontal = 12.dp, vertical = if (isTopMatch) 10.dp else 8.dp)
-                        ) {
-                            val unreadCount = state.unreadCountsByPackage[app.packageName] ?: 0
-                            MonochromeGlassIcon(
-                                app = app,
-                                iconCache = iconCache,
-                                size = if (isTopMatch) 44.dp else 38.dp,
-                                cornerRadius = 12.dp,
-                                shapeStyle = prefs.iconShapeStyle,
-                                colorStyle = prefs.iconColorStyle,
-                                renderStyle = prefs.iconRenderStyle,
-                                iconPackPackage = prefs.iconPackPackage,
-                                useBespokeVectors = prefs.useBespokeVectors,
-                                hasUnreadDot = unreadCount > 0 || state.notificationsByPackage.containsKey(app.packageName),
-                                unreadCount = unreadCount,
-                                badgeStyle = prefs.notificationBadgeStyle,
-                                railSide = railSide,
-                                onClick = { onLaunchApp(app) },
-                                onLongClick = { actionMenuAppId = if (showActions) null else app.id }
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = app.label,
-                                    color = rowInk,
-                                    fontSize = if (isTopMatch) 15.5.sp else 14.sp,
-                                    fontWeight = if (isTopMatch) FontWeight.SemiBold else FontWeight.Normal,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                if (isTopMatch && !showActions) {
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "Top match · Tap to launch",
-                                        color = rowSub,
-                                        fontSize = 11.sp
+                                        text = contact.name,
+                                        color = palette.ink,
+                                        fontSize = 13.5.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
-                                } else if (t9Digits.isEmpty() && idx == bottomUpMatches.lastIndex && !showActions) {
                                     Text(
-                                        text = "Most frequent",
-                                        color = rowSub,
-                                        fontSize = 10.5.sp
+                                        text = contact.phoneNumber,
+                                        color = palette.inkMuted,
+                                        fontSize = 10.5.sp,
+                                        maxLines = 1
                                     )
                                 }
-                            }
-
-                            if (showActions) {
                                 IconButton(
-                                    onClick = {
-                                        actionMenuAppId = null
-                                        onToggleAppInActiveDeck(app.id)
-                                    },
+                                    onClick = { onMessageContact(contact.phoneNumber) },
                                     modifier = Modifier.size(32.dp)
                                 ) {
                                     Icon(
-                                        imageVector = if (isInActiveDeck) Icons.Outlined.CheckCircle else Icons.Outlined.AddCircleOutline,
-                                        contentDescription = if (isInActiveDeck) "Remove from Deck" else "Add to Deck",
-                                        tint = rowInk,
-                                        modifier = Modifier.size(18.dp)
+                                        imageVector = Icons.AutoMirrored.Outlined.Message,
+                                        contentDescription = "Message",
+                                        tint = palette.ink,
+                                        modifier = Modifier.size(16.dp)
                                     )
                                 }
                                 IconButton(
-                                    onClick = {
-                                        actionMenuAppId = null
-                                        onRenameApp(app.id)
-                                    },
+                                    onClick = { onDialContact(contact.phoneNumber) },
                                     modifier = Modifier.size(32.dp)
                                 ) {
-                                    Icon(Icons.Outlined.Edit, "Rename", tint = rowInk, modifier = Modifier.size(17.dp))
+                                    Icon(
+                                        imageVector = Icons.Outlined.Call,
+                                        contentDescription = "Call",
+                                        tint = palette.ink,
+                                        modifier = Modifier.size(16.dp)
+                                    )
                                 }
-                                IconButton(
-                                    onClick = {
-                                        actionMenuAppId = null
-                                        onOpenAppInfo(app.packageName)
-                                    },
-                                    modifier = Modifier.size(32.dp)
-                                ) {
-                                    Icon(Icons.Outlined.Info, "App Info", tint = rowInk, modifier = Modifier.size(17.dp))
-                                }
-                                IconButton(
-                                    onClick = {
-                                        actionMenuAppId = null
-                                        onHideApp(app.id)
-                                    },
-                                    modifier = Modifier.size(32.dp)
-                                ) {
-                                    Icon(Icons.Outlined.VisibilityOff, "Hide App", tint = rowInk, modifier = Modifier.size(17.dp))
-                                }
-                                IconButton(
-                                    onClick = {
-                                        actionMenuAppId = null
-                                        onUninstallApp(app.packageName)
-                                    },
-                                    modifier = Modifier.size(32.dp)
-                                ) {
-                                    Icon(Icons.Outlined.DeleteOutline, "Uninstall", tint = rowInk, modifier = Modifier.size(17.dp))
-                                }
-                            } else if (isTopMatch) {
+                            }
+                        }
+                    }
+                }
+
+                if (bottomUpMatches.isEmpty() && state.t9ContactResults.isEmpty() && state.t9SecretRevealedProfiles.isEmpty()) {
+                    val emptyShape = RoundedCornerShape(18.dp)
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(emptyShape)
+                            .background(palette.glassSurface)
+                            .border(0.75.dp, palette.glassBorder, emptyShape)
+                            .padding(horizontal = 16.dp, vertical = 16.dp)
+                    ) {
+                        Text(
+                            text = if (t9Digits.isEmpty()) {
+                                "No apps in ${state.activeDrawerProfile.label}"
+                            } else {
+                                "No apps matching \"$t9Digits\""
+                            },
+                            color = palette.ink,
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                        if (t9Digits.isNotEmpty()) {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(palette.accentContainer)
+                                    .border(0.9.dp, palette.accent.copy(alpha = 0.5f), RoundedCornerShape(999.dp))
+                                    .clickable {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onSwitchToAZ(true)
+                                    }
+                                    .padding(horizontal = 14.dp, vertical = 7.dp)
+                            ) {
                                 Text(
-                                    text = "↵",
-                                    color = rowInk,
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.padding(end = 4.dp)
+                                    text = "Switch to QWERTY Search →",
+                                    color = palette.onAccentContainer,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold
                                 )
+                            }
+                        }
+                    }
+                } else if (bottomUpMatches.isNotEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        bottomUpMatches.forEachIndexed { idx, app ->
+                            val isTopMatch = idx == bottomUpMatches.lastIndex && t9Digits.isNotEmpty()
+                            val showActions = actionMenuAppId == app.id
+                            val isInActiveDeck = app.id in activeDeckAppIds
+                            val rowShape = RoundedCornerShape(18.dp)
+                            val rowBg = if (isTopMatch) palette.accentContainer else palette.glassSurface
+                            val rowInk = if (isTopMatch) palette.onAccentContainer else palette.ink
+                            val rowSub = if (isTopMatch) palette.onAccentContainer.copy(alpha = 0.78f) else palette.inkMuted
+
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(rowShape)
+                                    .background(rowBg)
+                                    .border(
+                                        width = if (isTopMatch) 1.dp else 0.75.dp,
+                                        color = if (isTopMatch) palette.accent.copy(alpha = 0.55f) else palette.glassBorder,
+                                        shape = rowShape
+                                    )
+                                    .combinedClickable(
+                                        onClick = {
+                                            if (showActions) actionMenuAppId = null
+                                            else onLaunchApp(app)
+                                        },
+                                        onLongClick = {
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            actionMenuAppId = if (showActions) null else app.id
+                                        }
+                                    )
+                                    .padding(horizontal = 12.dp, vertical = if (isTopMatch) 10.dp else 8.dp)
+                            ) {
+                                val unreadCount = state.unreadCountsByPackage[app.packageName] ?: 0
+                                MonochromeGlassIcon(
+                                    app = app,
+                                    iconCache = iconCache,
+                                    size = if (isTopMatch) 44.dp else 38.dp,
+                                    cornerRadius = 12.dp,
+                                    shapeStyle = prefs.iconShapeStyle,
+                                    colorStyle = prefs.iconColorStyle,
+                                    renderStyle = prefs.iconRenderStyle,
+                                    iconPackPackage = prefs.iconPackPackage,
+                                    useBespokeVectors = prefs.useBespokeVectors,
+                                    hasUnreadDot = unreadCount > 0 || state.notificationsByPackage.containsKey(app.packageName),
+                                    unreadCount = unreadCount,
+                                    badgeStyle = prefs.notificationBadgeStyle,
+                                    railSide = railSide,
+                                    onClick = { onLaunchApp(app) },
+                                    onLongClick = { actionMenuAppId = if (showActions) null else app.id }
+                                )
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Text(
+                                            text = app.label,
+                                            color = rowInk,
+                                            fontSize = if (isTopMatch) 15.5.sp else 14.sp,
+                                            fontWeight = if (isTopMatch) FontWeight.SemiBold else FontWeight.Normal,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f, fill = false)
+                                        )
+                                        if (state.visibleProfileTabs.isEmpty() && app.profileType != AppProfileType.PERSONAL) {
+                                            ProfileBadgeChip(
+                                                type = app.profileType,
+                                                highlighted = isTopMatch
+                                            )
+                                        }
+                                    }
+                                    if (isTopMatch && !showActions) {
+                                        Text(
+                                            text = "Top match · Tap to launch",
+                                            color = rowSub,
+                                            fontSize = 11.sp
+                                        )
+                                    } else if (t9Digits.isEmpty() && idx == bottomUpMatches.lastIndex && !showActions) {
+                                        Text(
+                                            text = "Most frequent",
+                                            color = rowSub,
+                                            fontSize = 10.5.sp
+                                        )
+                                    }
+                                }
+
+                                if (showActions) {
+                                    IconButton(
+                                        onClick = {
+                                            actionMenuAppId = null
+                                            onToggleAppInActiveDeck(app.id)
+                                        },
+                                        modifier = Modifier.size(32.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = if (isInActiveDeck) Icons.Outlined.CheckCircle else Icons.Outlined.AddCircleOutline,
+                                            contentDescription = if (isInActiveDeck) "Remove from Deck" else "Add to Deck",
+                                            tint = rowInk,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            actionMenuAppId = null
+                                            onRenameApp(app.id)
+                                        },
+                                        modifier = Modifier.size(32.dp)
+                                    ) {
+                                        Icon(Icons.Outlined.Edit, "Rename", tint = rowInk, modifier = Modifier.size(17.dp))
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            actionMenuAppId = null
+                                            onOpenAppInfo(app)
+                                        },
+                                        modifier = Modifier.size(32.dp)
+                                    ) {
+                                        Icon(Icons.Outlined.Info, "App Info", tint = rowInk, modifier = Modifier.size(17.dp))
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            actionMenuAppId = null
+                                            onHideApp(app.id)
+                                        },
+                                        modifier = Modifier.size(32.dp)
+                                    ) {
+                                        Icon(Icons.Outlined.VisibilityOff, "Hide App", tint = rowInk, modifier = Modifier.size(17.dp))
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            actionMenuAppId = null
+                                            onUninstallApp(app)
+                                        },
+                                        modifier = Modifier.size(32.dp)
+                                    ) {
+                                        Icon(Icons.Outlined.DeleteOutline, "Uninstall", tint = rowInk, modifier = Modifier.size(17.dp))
+                                    }
+                                } else if (isTopMatch) {
+                                    Text(
+                                        text = "↵",
+                                        color = rowInk,
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.padding(end = 4.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -710,11 +809,15 @@ private fun AZBrowseDrawerContent(
     onDialContact: (String) -> Unit,
     onMessageContact: (String) -> Unit,
     onLaunchWebSearch: (String) -> Unit,
-    onOpenAppInfo: (String) -> Unit,
-    onUninstallApp: (String) -> Unit,
+    onOpenAppInfo: (AppEntry) -> Unit,
+    onUninstallApp: (AppEntry) -> Unit,
     onRenameApp: (String) -> Unit,
     onToggleAppInActiveDeck: (String) -> Unit,
     onHideApp: (String) -> Unit,
+    onSelectProfile: (AppProfileType) -> Unit,
+    onRevealHiddenProfile: (AppProfileType) -> Unit,
+    onHideRevealedProfile: (AppProfileType) -> Unit,
+    onToggleProfileQuietMode: (AppProfileType) -> Unit,
     onQueryChange: (String) -> Unit,
     onSelectLetter: (Char) -> Unit,
     onClose: () -> Unit
@@ -729,6 +832,8 @@ private fun AZBrowseDrawerContent(
     val activeDeckAppIds = remember(state.decks, state.activeDeckIndex) {
         state.decks.getOrNull(state.activeDeckIndex)?.appIds?.toSet().orEmpty()
     }
+    val isActiveProfileQuiet = state.activeProfileInfo?.isQuietMode == true &&
+        state.activeDrawerProfile != AppProfileType.PERSONAL
 
     var actionMenuAppId by remember { mutableStateOf<String?>(null) }
 
@@ -791,14 +896,18 @@ private fun AZBrowseDrawerContent(
                     bottom = 14.dp
                 )
         ) {
-            // Top bar: Frequent / Search + T9 Toggle + Close
+            // Top bar: Frequent / Profile / Search + T9 Toggle + Close
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = if (state.searchQuery.isBlank()) "FREQUENT" else "UNIVERSAL SEARCH",
+                    text = when {
+                        state.searchQuery.isNotBlank() -> "UNIVERSAL SEARCH"
+                        state.activeDrawerProfile != AppProfileType.PERSONAL -> state.activeDrawerProfile.label.uppercase()
+                        else -> "FREQUENT"
+                    },
                     color = palette.inkMuted,
                     fontSize = 11.sp,
                     letterSpacing = 1.8.sp,
@@ -839,8 +948,31 @@ private fun AZBrowseDrawerContent(
                 }
             }
 
-            // Frequent 4-app row when not typing
-            if (state.searchQuery.isBlank() && state.frequentApps.isNotEmpty()) {
+            // Profile Switcher Bar (Personal / Work / Private) when multiple profiles are visible
+            if (state.visibleProfileTabs.size > 1) {
+                Spacer(modifier = Modifier.height(10.dp))
+                ProfileTabBar(
+                    tabs = state.visibleProfileTabs,
+                    activeProfile = state.activeDrawerProfile,
+                    hiddenProfiles = prefs.hiddenProfileTypes(),
+                    onSelectProfile = onSelectProfile
+                )
+            }
+            if (state.activeDrawerProfile != AppProfileType.PERSONAL && state.activeProfileInfo != null) {
+                Spacer(modifier = Modifier.height(8.dp))
+                ProfileStatusBar(
+                    profile = state.activeProfileInfo,
+                    isTemporarilyRevealed = state.isViewingHiddenProfile,
+                    onToggleQuietMode = { onToggleProfileQuietMode(state.activeDrawerProfile) },
+                    onHideRevealed = { onHideRevealedProfile(state.activeDrawerProfile) }
+                )
+            }
+
+            // Frequent 4-app row when not typing and on Personal profile
+            if (state.searchQuery.isBlank() &&
+                state.activeDrawerProfile == AppProfileType.PERSONAL &&
+                state.frequentApps.isNotEmpty()
+            ) {
                 Spacer(modifier = Modifier.height(14.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -867,7 +999,7 @@ private fun AZBrowseDrawerContent(
                                 badgeStyle = prefs.notificationBadgeStyle,
                                 railSide = railSide,
                                 onClick = { onLaunchApp(app) },
-                                onLongClick = { onOpenAppInfo(app.packageName) }
+                                onLongClick = { onOpenAppInfo(app) }
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
@@ -915,310 +1047,344 @@ private fun AZBrowseDrawerContent(
                 Spacer(modifier = Modifier.height(10.dp))
             }
 
-            // Alphabetized App List + Supercharged Search Sections
-            LazyColumn(
-                state = listState,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-                contentPadding = PaddingValues(bottom = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                // Contacts section when searching
-                if (state.contactResults.isNotEmpty()) {
-                    item(key = "sec_contacts") {
-                        Text(
-                            text = "CONTACTS",
-                            color = palette.inkMuted,
-                            fontSize = 10.sp,
-                            letterSpacing = 1.5.sp,
-                            modifier = Modifier.padding(top = 4.dp)
-                        )
-                    }
-                    items(state.contactResults, key = { "contact_${it.id}" }) { contact ->
-                        val cShape = RoundedCornerShape(15.dp)
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(cShape)
-                                .background(palette.glassSurface)
-                                .border(0.75.dp, palette.glassBorder, cShape)
-                                .padding(horizontal = 12.dp, vertical = 9.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Person,
-                                contentDescription = null,
-                                tint = palette.ink,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = contact.name,
-                                    color = palette.ink,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = contact.phoneNumber,
-                                    color = palette.inkMuted,
-                                    fontSize = 11.sp,
-                                    maxLines = 1
-                                )
-                            }
-                            IconButton(
-                                onClick = { onMessageContact(contact.phoneNumber) },
-                                modifier = Modifier.size(34.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Outlined.Message,
-                                    contentDescription = "Message",
-                                    tint = palette.ink,
-                                    modifier = Modifier.size(17.dp)
-                                )
-                            }
-                            IconButton(
-                                onClick = { onDialContact(contact.phoneNumber) },
-                                modifier = Modifier.size(34.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Call,
-                                    contentDescription = "Call",
-                                    tint = palette.ink,
-                                    modifier = Modifier.size(17.dp)
-                                )
-                            }
-                        }
-                    }
+            val quietProfile = state.activeProfileInfo?.takeIf { isActiveProfileQuiet }
+            if (quietProfile != null && state.searchQuery.isBlank()) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    ProfileLockedCard(
+                        profile = quietProfile,
+                        onUnlockOrResume = { onToggleProfileQuietMode(quietProfile.type) }
+                    )
                 }
-
-                // Dynamic / Manifest App Shortcuts section when searching
-                if (state.shortcutResults.isNotEmpty()) {
-                    item(key = "sec_shortcuts") {
-                        Text(
-                            text = "SHORTCUTS",
-                            color = palette.inkMuted,
-                            fontSize = 10.sp,
-                            letterSpacing = 1.5.sp,
-                            modifier = Modifier.padding(top = 4.dp)
-                        )
-                    }
-                    items(state.shortcutResults, key = { "sc_${it.id}" }) { sc ->
-                        val sShape = RoundedCornerShape(15.dp)
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(sShape)
-                                .background(palette.glassSurface)
-                                .border(0.75.dp, palette.glassBorder, sShape)
-                                .clickable { onLaunchShortcut(sc) }
-                                .padding(horizontal = 12.dp, vertical = 10.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Bolt,
-                                contentDescription = null,
-                                tint = palette.ink,
-                                modifier = Modifier.size(17.dp)
+            } else {
+                // Alphabetized App List + Supercharged Search Sections
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentPadding = PaddingValues(bottom = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    // Secret Hidden Profile Reveal Banners (typing "work", "private", "profiles", etc.)
+                    if (state.secretRevealedProfiles.isNotEmpty()) {
+                        items(state.secretRevealedProfiles, key = { "reveal_${it.type.name}" }) { profile ->
+                            SecretProfileRevealCard(
+                                profile = profile,
+                                onOpen = { onRevealHiddenProfile(profile.type) }
                             )
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = sc.label,
-                                    color = palette.ink,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = sc.appLabel,
-                                    color = palette.inkMuted,
-                                    fontSize = 11.sp,
-                                    maxLines = 1
-                                )
-                            }
                         }
                     }
-                }
 
-                // Apps List
-                items(
-                    items = rows,
-                    key = { item ->
-                        when (item) {
-                            is DrawerRowItem.Header -> "hdr_${item.letter}"
-                            is DrawerRowItem.AppRow -> item.app.id
-                        }
-                    }
-                ) { item ->
-                    when (item) {
-                        is DrawerRowItem.Header -> {
+                    // Contacts section when searching
+                    if (state.contactResults.isNotEmpty()) {
+                        item(key = "sec_contacts") {
                             Text(
-                                text = item.letter.toString(),
-                                color = palette.ink,
-                                fontSize = 24.sp,
-                                fontWeight = FontWeight.Light,
-                                modifier = Modifier.padding(top = 8.dp, bottom = 2.dp)
+                                text = "CONTACTS",
+                                color = palette.inkMuted,
+                                fontSize = 10.sp,
+                                letterSpacing = 1.5.sp,
+                                modifier = Modifier.padding(top = 4.dp)
                             )
                         }
-                        is DrawerRowItem.AppRow -> {
-                            val showActions = actionMenuAppId == item.app.id
+                        items(state.contactResults, key = { "contact_${it.id}" }) { contact ->
+                            val cShape = RoundedCornerShape(15.dp)
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .combinedClickable(
-                                        onClick = {
-                                            if (showActions) actionMenuAppId = null
-                                            else onLaunchApp(item.app)
-                                        },
-                                        onLongClick = {
-                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            actionMenuAppId = if (showActions) null else item.app.id
-                                        }
-                                    )
-                                    .padding(vertical = 3.dp)
+                                    .clip(cShape)
+                                    .background(palette.glassSurface)
+                                    .border(0.75.dp, palette.glassBorder, cShape)
+                                    .padding(horizontal = 12.dp, vertical = 9.dp)
                             ) {
-                                val unreadCount = state.unreadCountsByPackage[item.app.packageName] ?: 0
-                                MonochromeGlassIcon(
-                                    app = item.app,
-                                    iconCache = iconCache,
-                                    size = 44.dp,
-                                    cornerRadius = 13.dp,
-                                    shapeStyle = prefs.iconShapeStyle,
-                                    colorStyle = prefs.iconColorStyle,
-                                    renderStyle = prefs.iconRenderStyle,
-                                    iconPackPackage = prefs.iconPackPackage,
-                                    useBespokeVectors = prefs.useBespokeVectors,
-                                    hasUnreadDot = unreadCount > 0 || state.notificationsByPackage.containsKey(item.app.packageName),
-                                    unreadCount = unreadCount,
-                                    badgeStyle = prefs.notificationBadgeStyle,
-                                    railSide = railSide,
-                                    onClick = { onLaunchApp(item.app) },
-                                    onLongClick = { actionMenuAppId = if (showActions) null else item.app.id }
+                                Icon(
+                                    imageVector = Icons.Outlined.Person,
+                                    contentDescription = null,
+                                    tint = palette.ink,
+                                    modifier = Modifier.size(18.dp)
                                 )
-                                Spacer(modifier = Modifier.width(14.dp))
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = contact.name,
+                                        color = palette.ink,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = contact.phoneNumber,
+                                        color = palette.inkMuted,
+                                        fontSize = 11.sp,
+                                        maxLines = 1
+                                    )
+                                }
+                                IconButton(
+                                    onClick = { onMessageContact(contact.phoneNumber) },
+                                    modifier = Modifier.size(34.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Outlined.Message,
+                                        contentDescription = "Message",
+                                        tint = palette.ink,
+                                        modifier = Modifier.size(17.dp)
+                                    )
+                                }
+                                IconButton(
+                                    onClick = { onDialContact(contact.phoneNumber) },
+                                    modifier = Modifier.size(34.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Call,
+                                        contentDescription = "Call",
+                                        tint = palette.ink,
+                                        modifier = Modifier.size(17.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Dynamic / Manifest App Shortcuts section when searching
+                    if (state.shortcutResults.isNotEmpty()) {
+                        item(key = "sec_shortcuts") {
+                            Text(
+                                text = "SHORTCUTS",
+                                color = palette.inkMuted,
+                                fontSize = 10.sp,
+                                letterSpacing = 1.5.sp,
+                                modifier = Modifier.padding(top = 4.dp)
+                            )
+                        }
+                        items(state.shortcutResults, key = { "sc_${it.id}" }) { sc ->
+                            val sShape = RoundedCornerShape(15.dp)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(sShape)
+                                    .background(palette.glassSurface)
+                                    .border(0.75.dp, palette.glassBorder, sShape)
+                                    .clickable { onLaunchShortcut(sc) }
+                                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Bolt,
+                                    contentDescription = null,
+                                    tint = palette.ink,
+                                    modifier = Modifier.size(17.dp)
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = sc.label,
+                                        color = palette.ink,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = sc.appLabel,
+                                        color = palette.inkMuted,
+                                        fontSize = 11.sp,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Apps List
+                    items(
+                        items = rows,
+                        key = { item ->
+                            when (item) {
+                                is DrawerRowItem.Header -> "hdr_${item.letter}"
+                                is DrawerRowItem.AppRow -> item.app.id
+                            }
+                        }
+                    ) { item ->
+                        when (item) {
+                            is DrawerRowItem.Header -> {
                                 Text(
-                                    text = item.app.label,
+                                    text = item.letter.toString(),
                                     color = palette.ink,
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Normal,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f)
+                                    fontSize = 24.sp,
+                                    fontWeight = FontWeight.Light,
+                                    modifier = Modifier.padding(top = 8.dp, bottom = 2.dp)
                                 )
-                                if (showActions) {
-                                    val isInActiveDeck = item.app.id in activeDeckAppIds
-                                    IconButton(
-                                        onClick = {
-                                            actionMenuAppId = null
-                                            onToggleAppInActiveDeck(item.app.id)
-                                        },
-                                        modifier = Modifier.size(32.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = if (isInActiveDeck) Icons.Outlined.CheckCircle else Icons.Outlined.AddCircleOutline,
-                                            contentDescription = if (isInActiveDeck) "Remove from Deck" else "Add to Deck",
-                                            tint = palette.ink,
-                                            modifier = Modifier.size(18.dp)
+                            }
+                            is DrawerRowItem.AppRow -> {
+                                val showActions = actionMenuAppId == item.app.id
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .combinedClickable(
+                                            onClick = {
+                                                if (showActions) actionMenuAppId = null
+                                                else onLaunchApp(item.app)
+                                            },
+                                            onLongClick = {
+                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                actionMenuAppId = if (showActions) null else item.app.id
+                                            }
                                         )
+                                        .padding(vertical = 3.dp)
+                                ) {
+                                    val unreadCount = state.unreadCountsByPackage[item.app.packageName] ?: 0
+                                    MonochromeGlassIcon(
+                                        app = item.app,
+                                        iconCache = iconCache,
+                                        size = 44.dp,
+                                        cornerRadius = 13.dp,
+                                        shapeStyle = prefs.iconShapeStyle,
+                                        colorStyle = prefs.iconColorStyle,
+                                        renderStyle = prefs.iconRenderStyle,
+                                        iconPackPackage = prefs.iconPackPackage,
+                                        useBespokeVectors = prefs.useBespokeVectors,
+                                        hasUnreadDot = unreadCount > 0 || state.notificationsByPackage.containsKey(item.app.packageName),
+                                        unreadCount = unreadCount,
+                                        badgeStyle = prefs.notificationBadgeStyle,
+                                        railSide = railSide,
+                                        onClick = { onLaunchApp(item.app) },
+                                        onLongClick = { actionMenuAppId = if (showActions) null else item.app.id }
+                                    )
+                                    Spacer(modifier = Modifier.width(14.dp))
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Text(
+                                            text = item.app.label,
+                                            color = palette.ink,
+                                            fontSize = 15.sp,
+                                            fontWeight = FontWeight.Normal,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f, fill = false)
+                                        )
+                                        if (state.visibleProfileTabs.isEmpty() && item.app.profileType != AppProfileType.PERSONAL) {
+                                            ProfileBadgeChip(type = item.app.profileType)
+                                        }
                                     }
-                                    IconButton(
-                                        onClick = {
-                                            actionMenuAppId = null
-                                            onRenameApp(item.app.id)
-                                        },
-                                        modifier = Modifier.size(32.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.Edit,
-                                            contentDescription = "Rename",
-                                            tint = palette.ink,
-                                            modifier = Modifier.size(17.dp)
-                                        )
-                                    }
-                                    IconButton(
-                                        onClick = {
-                                            actionMenuAppId = null
-                                            onOpenAppInfo(item.app.packageName)
-                                        },
-                                        modifier = Modifier.size(32.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.Info,
-                                            contentDescription = "App Info",
-                                            tint = palette.ink,
-                                            modifier = Modifier.size(17.dp)
-                                        )
-                                    }
-                                    IconButton(
-                                        onClick = {
-                                            actionMenuAppId = null
-                                            onHideApp(item.app.id)
-                                        },
-                                        modifier = Modifier.size(32.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.VisibilityOff,
-                                            contentDescription = "Hide App",
-                                            tint = palette.ink,
-                                            modifier = Modifier.size(17.dp)
-                                        )
-                                    }
-                                    IconButton(
-                                        onClick = {
-                                            actionMenuAppId = null
-                                            onUninstallApp(item.app.packageName)
-                                        },
-                                        modifier = Modifier.size(32.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.DeleteOutline,
-                                            contentDescription = "Uninstall",
-                                            tint = palette.ink,
-                                            modifier = Modifier.size(17.dp)
-                                        )
+                                    if (showActions) {
+                                        val isInActiveDeck = item.app.id in activeDeckAppIds
+                                        IconButton(
+                                            onClick = {
+                                                actionMenuAppId = null
+                                                onToggleAppInActiveDeck(item.app.id)
+                                            },
+                                            modifier = Modifier.size(32.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = if (isInActiveDeck) Icons.Outlined.CheckCircle else Icons.Outlined.AddCircleOutline,
+                                                contentDescription = if (isInActiveDeck) "Remove from Deck" else "Add to Deck",
+                                                tint = palette.ink,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                        IconButton(
+                                            onClick = {
+                                                actionMenuAppId = null
+                                                onRenameApp(item.app.id)
+                                            },
+                                            modifier = Modifier.size(32.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Edit,
+                                                contentDescription = "Rename",
+                                                tint = palette.ink,
+                                                modifier = Modifier.size(17.dp)
+                                            )
+                                        }
+                                        IconButton(
+                                            onClick = {
+                                                actionMenuAppId = null
+                                                onOpenAppInfo(item.app)
+                                            },
+                                            modifier = Modifier.size(32.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Info,
+                                                contentDescription = "App Info",
+                                                tint = palette.ink,
+                                                modifier = Modifier.size(17.dp)
+                                            )
+                                        }
+                                        IconButton(
+                                            onClick = {
+                                                actionMenuAppId = null
+                                                onHideApp(item.app.id)
+                                            },
+                                            modifier = Modifier.size(32.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.VisibilityOff,
+                                                contentDescription = "Hide App",
+                                                tint = palette.ink,
+                                                modifier = Modifier.size(17.dp)
+                                            )
+                                        }
+                                        IconButton(
+                                            onClick = {
+                                                actionMenuAppId = null
+                                                onUninstallApp(item.app)
+                                            },
+                                            modifier = Modifier.size(32.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.DeleteOutline,
+                                                contentDescription = "Uninstall",
+                                                tint = palette.ink,
+                                                modifier = Modifier.size(17.dp)
+                                            )
+                                        }
                                     }
                                 }
                             }
                         }
                     }
-                }
 
-                // Web Search Fallback when query is non-empty
-                if (state.searchQuery.isNotBlank()) {
-                    item(key = "web_search_fallback") {
-                        val wShape = RoundedCornerShape(15.dp)
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 4.dp)
-                                .clip(wShape)
-                                .background(palette.glassSurface)
-                                .border(0.75.dp, palette.glassBorder, wShape)
-                                .clickable { onLaunchWebSearch(state.searchQuery) }
-                                .padding(horizontal = 14.dp, vertical = 12.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Language,
-                                contentDescription = "Web Search",
-                                tint = palette.inkMuted,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Text(
-                                text = "Search web for \"${state.searchQuery.trim()}\"",
-                                color = palette.ink,
-                                fontSize = 13.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                    // Web Search Fallback when query is non-empty
+                    if (state.searchQuery.isNotBlank()) {
+                        item(key = "web_search_fallback") {
+                            val wShape = RoundedCornerShape(15.dp)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 4.dp)
+                                    .clip(wShape)
+                                    .background(palette.glassSurface)
+                                    .border(0.75.dp, palette.glassBorder, wShape)
+                                    .clickable { onLaunchWebSearch(state.searchQuery) }
+                                    .padding(horizontal = 14.dp, vertical = 12.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Language,
+                                    contentDescription = "Web Search",
+                                    tint = palette.inkMuted,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Text(
+                                    text = "Search web for \"${state.searchQuery.trim()}\"",
+                                    color = palette.ink,
+                                    fontSize = 13.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                     }
                 }
@@ -1265,9 +1431,13 @@ private fun AZBrowseDrawerContent(
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
                         keyboardActions = KeyboardActions(
                             onGo = {
+                                val topSecret = state.secretRevealedProfiles.firstOrNull()
                                 val topApp = state.filteredDrawerApps.firstOrNull()
-                                if (topApp != null) onLaunchApp(topApp)
-                                else if (state.searchQuery.isNotBlank()) onLaunchWebSearch(state.searchQuery)
+                                when {
+                                    topSecret != null && topApp == null -> onRevealHiddenProfile(topSecret.type)
+                                    topApp != null -> onLaunchApp(topApp)
+                                    state.searchQuery.isNotBlank() -> onLaunchWebSearch(state.searchQuery)
+                                }
                             }
                         ),
                         modifier = Modifier
@@ -1289,7 +1459,7 @@ private fun AZBrowseDrawerContent(
         }
 
         // Morphed Edge A-Z Scrubber Pill
-        if (state.searchQuery.isBlank()) {
+        if (state.searchQuery.isBlank() && !isActiveProfileQuiet && rows.isNotEmpty()) {
             AlphabetScrubberPill(
                 activeLetter = state.activeScrubberLetter,
                 onScrubLetter = { letter ->
@@ -1308,7 +1478,7 @@ private fun AZBrowseDrawerContent(
                     .padding(
                         start = if (railSide == RailSide.LEFT) 10.dp else 0.dp,
                         end = if (railSide == RailSide.RIGHT) 10.dp else 0.dp,
-                        top = 56.dp,
+                        top = if (state.visibleProfileTabs.size > 1) 106.dp else 56.dp,
                         bottom = 78.dp
                     )
             )
@@ -1374,3 +1544,356 @@ private fun AlphabetScrubberPill(
         }
     }
 }
+
+private fun profileIcon(type: AppProfileType) = when (type) {
+    AppProfileType.PERSONAL -> Icons.Outlined.Person
+    AppProfileType.WORK -> Icons.Outlined.WorkOutline
+    AppProfileType.PRIVATE -> Icons.Outlined.Lock
+    AppProfileType.OTHER -> Icons.Outlined.Layers
+}
+
+@Composable
+private fun ProfileTabBar(
+    tabs: List<DeviceProfileInfo>,
+    activeProfile: AppProfileType,
+    hiddenProfiles: Set<AppProfileType>,
+    onSelectProfile: (AppProfileType) -> Unit
+) {
+    val palette = LocalSpinePalette.current
+    val haptic = LocalHapticFeedback.current
+    val barShape = RoundedCornerShape(999.dp)
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(barShape)
+            .background(palette.glassSurface)
+            .border(0.75.dp, palette.glassBorder, barShape)
+            .padding(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        tabs.forEach { profile ->
+            val selected = profile.type == activeProfile
+            val isHidden = profile.type in hiddenProfiles
+            val tabShape = RoundedCornerShape(999.dp)
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(tabShape)
+                    .background(if (selected) palette.accentContainer else Color.Transparent)
+                    .border(
+                        width = if (selected) 0.9.dp else 0.dp,
+                        color = if (selected) palette.accent.copy(alpha = 0.55f) else Color.Transparent,
+                        shape = tabShape
+                    )
+                    .clickable {
+                        if (!selected) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onSelectProfile(profile.type)
+                        }
+                    }
+                    .padding(horizontal = 8.dp, vertical = 7.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = if (isHidden) Icons.Outlined.VisibilityOff else profileIcon(profile.type),
+                    contentDescription = null,
+                    tint = if (selected) palette.onAccentContainer else palette.inkMuted,
+                    modifier = Modifier.size(14.dp)
+                )
+                Spacer(modifier = Modifier.width(5.dp))
+                Text(
+                    text = profile.type.label,
+                    color = if (selected) palette.onAccentContainer else palette.inkMuted,
+                    fontSize = 12.sp,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProfileStatusBar(
+    profile: DeviceProfileInfo,
+    isTemporarilyRevealed: Boolean,
+    onToggleQuietMode: () -> Unit,
+    onHideRevealed: () -> Unit
+) {
+    val palette = LocalSpinePalette.current
+    val haptic = LocalHapticFeedback.current
+    val barShape = RoundedCornerShape(14.dp)
+    val statusLabel = buildString {
+        append(
+            when (profile.type) {
+                AppProfileType.WORK -> "WORK PROFILE"
+                AppProfileType.PRIVATE -> "PRIVATE SPACE"
+                else -> profile.type.label.uppercase()
+            }
+        )
+        when {
+            profile.isQuietMode && profile.type == AppProfileType.PRIVATE -> append(" · LOCKED")
+            profile.isQuietMode -> append(" · PAUSED")
+            isTemporarilyRevealed -> append(" · HIDDEN")
+            profile.appCount > 0 -> append(" · ${profile.appCount}")
+        }
+    }
+    val actionLabel = when (profile.type) {
+        AppProfileType.PRIVATE -> if (profile.isQuietMode) "Unlock" else "Lock"
+        else -> if (profile.isQuietMode) "Resume" else "Pause"
+    }
+    val actionIcon = when (profile.type) {
+        AppProfileType.PRIVATE -> if (profile.isQuietMode) Icons.Outlined.LockOpen else Icons.Outlined.Lock
+        else -> if (profile.isQuietMode) Icons.Outlined.PlayArrow else Icons.Outlined.PauseCircleOutline
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(barShape)
+            .background(palette.glassSurface)
+            .border(0.75.dp, palette.glassBorder, barShape)
+            .padding(horizontal = 12.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(
+            text = statusLabel,
+            color = palette.inkMuted,
+            fontSize = 10.5.sp,
+            letterSpacing = 1.2.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (isTemporarilyRevealed) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(palette.glassSurface)
+                        .border(0.75.dp, palette.glassBorder, RoundedCornerShape(999.dp))
+                        .clickable {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onHideRevealed()
+                        }
+                        .padding(horizontal = 9.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        text = "Hide",
+                        color = palette.inkMuted,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(if (profile.isQuietMode) palette.accentContainer else palette.glassSurface)
+                    .border(
+                        width = 0.75.dp,
+                        color = if (profile.isQuietMode) palette.accent.copy(alpha = 0.55f) else palette.glassBorder,
+                        shape = RoundedCornerShape(999.dp)
+                    )
+                    .clickable {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onToggleQuietMode()
+                    }
+                    .padding(horizontal = 9.dp, vertical = 4.dp)
+            ) {
+                Icon(
+                    imageVector = actionIcon,
+                    contentDescription = actionLabel,
+                    tint = if (profile.isQuietMode) palette.onAccentContainer else palette.ink,
+                    modifier = Modifier.size(13.dp)
+                )
+                Text(
+                    text = actionLabel,
+                    color = if (profile.isQuietMode) palette.onAccentContainer else palette.ink,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProfileLockedCard(
+    profile: DeviceProfileInfo,
+    onUnlockOrResume: () -> Unit
+) {
+    val palette = LocalSpinePalette.current
+    val haptic = LocalHapticFeedback.current
+    val cardShape = RoundedCornerShape(22.dp)
+    val isPrivate = profile.type == AppProfileType.PRIVATE
+
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(cardShape)
+            .background(palette.glassSurface)
+            .border(0.9.dp, palette.glassBorder, cardShape)
+            .padding(horizontal = 20.dp, vertical = 22.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(46.dp)
+                .clip(CircleShape)
+                .background(palette.accentContainer)
+                .border(0.9.dp, palette.accent.copy(alpha = 0.5f), CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = if (isPrivate) Icons.Outlined.Lock else Icons.Outlined.WorkOutline,
+                contentDescription = null,
+                tint = palette.onAccentContainer,
+                modifier = Modifier.size(22.dp)
+            )
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+        Text(
+            text = if (isPrivate) "Private Space is Locked" else "${profile.type.label} Profile is Paused",
+            color = palette.ink,
+            fontSize = 15.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.Center
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = if (isPrivate) {
+                "Unlock with your device screen lock to view and launch Private Space apps."
+            } else {
+                "Apps and notifications in this profile are paused until resumed."
+            },
+            color = palette.inkMuted,
+            fontSize = 12.sp,
+            textAlign = TextAlign.Center,
+            lineHeight = 16.sp
+        )
+        Spacer(modifier = Modifier.height(14.dp))
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(999.dp))
+                .background(palette.accent)
+                .clickable {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onUnlockOrResume()
+                }
+                .padding(horizontal = 18.dp, vertical = 9.dp)
+        ) {
+            Text(
+                text = if (isPrivate) "Unlock Private Space" else "Resume ${profile.type.label} Profile",
+                color = palette.onAccent,
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+    }
+}
+
+@Composable
+private fun SecretProfileRevealCard(
+    profile: DeviceProfileInfo,
+    onOpen: () -> Unit
+) {
+    val palette = LocalSpinePalette.current
+    val haptic = LocalHapticFeedback.current
+    val cardShape = RoundedCornerShape(16.dp)
+    val title = when (profile.type) {
+        AppProfileType.PRIVATE -> "Open Hidden Private Space"
+        AppProfileType.WORK -> "Open Hidden Work Profile"
+        else -> "Open Hidden ${profile.type.label} Profile"
+    }
+    val subtitle = when {
+        profile.isQuietMode && profile.type == AppProfileType.PRIVATE -> "Locked · Tap to open & unlock"
+        profile.isQuietMode -> "Paused · Tap to open & resume"
+        else -> "${profile.appCount} apps · Re-hides when drawer closes"
+    }
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(cardShape)
+            .background(palette.accentContainer)
+            .border(1.dp, palette.accent.copy(alpha = 0.55f), cardShape)
+            .clickable {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onOpen()
+            }
+            .padding(horizontal = 14.dp, vertical = 11.dp)
+    ) {
+        Icon(
+            imageVector = profileIcon(profile.type),
+            contentDescription = null,
+            tint = palette.onAccentContainer,
+            modifier = Modifier.size(19.dp)
+        )
+        Spacer(modifier = Modifier.width(10.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                color = palette.onAccentContainer,
+                fontSize = 13.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = subtitle,
+                color = palette.onAccentContainer.copy(alpha = 0.8f),
+                fontSize = 11.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = "Open →",
+            color = palette.onAccentContainer,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold
+        )
+    }
+}
+
+@Composable
+private fun ProfileBadgeChip(
+    type: AppProfileType,
+    highlighted: Boolean = false
+) {
+    val palette = LocalSpinePalette.current
+    val chipShape = RoundedCornerShape(999.dp)
+    Box(
+        modifier = Modifier
+            .clip(chipShape)
+            .background(
+                if (highlighted) palette.onAccentContainer.copy(alpha = 0.14f)
+                else palette.accentContainer.copy(alpha = 0.72f)
+            )
+            .padding(horizontal = 6.dp, vertical = 2.dp)
+    ) {
+        Text(
+            text = type.label,
+            color = palette.onAccentContainer,
+            fontSize = 9.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1
+        )
+    }
+}
+

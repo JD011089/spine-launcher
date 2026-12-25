@@ -73,6 +73,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.spinelauncher.LauncherUiState
+import com.spinelauncher.data.AppProfileType
 import com.spinelauncher.data.CanvasMode
 import com.spinelauncher.data.DeckResolver
 import com.spinelauncher.data.GitHubReleaseInfo
@@ -160,6 +161,11 @@ fun SpineSettingsSheet(
     onToggleMindfulApp: (String) -> Unit,
     onManageHiddenApps: (Boolean) -> Unit,
     onToggleHiddenApp: (String) -> Unit,
+    onSetSeparateProfilesInDrawer: (Boolean) -> Unit,
+    onSetHideWorkProfile: (Boolean) -> Unit,
+    onSetHidePrivateSpace: (Boolean) -> Unit,
+    onSetHideOtherProfiles: (Boolean) -> Unit,
+    onToggleProfileQuietMode: (AppProfileType) -> Unit,
     onExportBackup: () -> Unit,
     onImportBackup: () -> Unit,
     onReplayOnboarding: () -> Unit,
@@ -362,7 +368,7 @@ fun SpineSettingsSheet(
                                 )
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Text(
-                                    text = app.label,
+                                    text = if (app.profileType == AppProfileType.PERSONAL) app.label else "${app.label} (${app.profileType.label})",
                                     color = palette.ink,
                                     fontSize = 14.sp,
                                     maxLines = 1,
@@ -443,7 +449,7 @@ fun SpineSettingsSheet(
                                     Spacer(modifier = Modifier.width(10.dp))
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = app.label,
+                                            text = if (app.profileType == AppProfileType.PERSONAL) app.label else "${app.label} (${app.profileType.label})",
                                             color = palette.ink,
                                             fontSize = 13.sp,
                                             fontWeight = FontWeight.Medium,
@@ -523,7 +529,7 @@ fun SpineSettingsSheet(
                                 )
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Text(
-                                    text = app.label,
+                                    text = if (app.profileType == AppProfileType.PERSONAL) app.label else "${app.label} (${app.profileType.label})",
                                     color = palette.ink,
                                     fontSize = 14.sp,
                                     maxLines = 1,
@@ -598,7 +604,7 @@ fun SpineSettingsSheet(
                                 )
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Text(
-                                    text = app.label,
+                                    text = if (app.profileType == AppProfileType.PERSONAL) app.label else "${app.label} (${app.profileType.label})",
                                     color = palette.ink,
                                     fontSize = 14.sp,
                                     maxLines = 1,
@@ -660,7 +666,7 @@ fun SpineSettingsSheet(
                                 )
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Text(
-                                    text = app.label,
+                                    text = if (app.profileType == AppProfileType.PERSONAL) app.label else "${app.label} (${app.profileType.label})",
                                     color = palette.ink,
                                     fontSize = 14.sp,
                                     maxLines = 1,
@@ -722,7 +728,7 @@ fun SpineSettingsSheet(
                                 )
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Text(
-                                    text = app.label,
+                                    text = if (app.profileType == AppProfileType.PERSONAL) app.label else "${app.label} (${app.profileType.label})",
                                     color = if (isHidden) palette.inkMuted else palette.ink,
                                     fontSize = 14.sp,
                                     maxLines = 1,
@@ -1510,7 +1516,88 @@ fun SpineSettingsSheet(
                                     }
                                 }
 
-                                // 4. Mindful Pause, Hidden Apps & Rail Anchors
+                                // 4. Android Profiles (Work Profile & Private Space)
+                                item {
+                                    val secondaryProfiles = state.deviceProfiles.filter { it.type != AppProfileType.PERSONAL }
+                                    val hasOtherProfile = secondaryProfiles.any { it.type == AppProfileType.OTHER }
+                                    Column(modifier = Modifier.alpha(chromeAlpha)) {
+                                        HorizontalDivider(thickness = 0.75.dp, color = palette.divider)
+                                        Spacer(modifier = Modifier.height(14.dp))
+                                        SectionLabel("PROFILES (WORK & PRIVATE SPACE)")
+                                        Spacer(modifier = Modifier.height(6.dp))
+                                        val summaryText = if (secondaryProfiles.isEmpty()) {
+                                            "Only your Personal profile is active on this device. These options apply automatically if you enable Android Work Profile or Private Space."
+                                        } else {
+                                            "Detected: " + state.deviceProfiles.joinToString(" · ") { p ->
+                                                when {
+                                                    p.isQuietMode && p.type == AppProfileType.PRIVATE -> "${p.type.label} (Locked)"
+                                                    p.isQuietMode -> "${p.type.label} (Paused)"
+                                                    else -> "${p.type.label} (${p.appCount})"
+                                                }
+                                            }
+                                        }
+                                        Text(
+                                            text = summaryText,
+                                            color = palette.inkMuted,
+                                            fontSize = 11.5.sp,
+                                            lineHeight = 15.5.sp
+                                        )
+                                        Spacer(modifier = Modifier.height(6.dp))
+                                        ToggleRow(
+                                            title = "Separate Profiles in Drawer",
+                                            subtitle = "Show Personal / Work / Private tabs instead of mixing all apps together",
+                                            checked = prefs.separateProfilesInDrawer,
+                                            onCheckedChange = onSetSeparateProfilesInDrawer
+                                        )
+                                        ToggleRow(
+                                            title = "Hide Work Profile",
+                                            subtitle = "Keep Work tab & apps hidden · Type \"work\" (or T9 9675) to reveal",
+                                            checked = prefs.hideWorkProfile,
+                                            onCheckedChange = onSetHideWorkProfile
+                                        )
+                                        ToggleRow(
+                                            title = "Hide Private Space",
+                                            subtitle = "Keep Private Space hidden · Type \"private\" (or T9 7748) to reveal",
+                                            checked = prefs.hidePrivateSpace,
+                                            onCheckedChange = onSetHidePrivateSpace
+                                        )
+                                        if (hasOtherProfile) {
+                                            ToggleRow(
+                                                title = "Hide Clone / Other Profile",
+                                                subtitle = "Keep secondary clone apps hidden · Type \"clone\" to reveal",
+                                                checked = prefs.hideOtherProfiles,
+                                                onCheckedChange = onSetHideOtherProfiles
+                                            )
+                                        }
+                                        secondaryProfiles.forEach { profile ->
+                                            Spacer(modifier = Modifier.height(6.dp))
+                                            val pillLabel = when (profile.type) {
+                                                AppProfileType.PRIVATE -> if (profile.isQuietMode) {
+                                                    "Unlock Private Space"
+                                                } else {
+                                                    "Lock Private Space"
+                                                }
+                                                AppProfileType.WORK -> if (profile.isQuietMode) {
+                                                    "Resume Work Profile"
+                                                } else {
+                                                    "Pause Work Profile"
+                                                }
+                                                else -> if (profile.isQuietMode) {
+                                                    "Resume ${profile.type.label} Profile"
+                                                } else {
+                                                    "Pause ${profile.type.label} Profile"
+                                                }
+                                            }
+                                            ActionPill(
+                                                label = pillLabel,
+                                                onClick = { onToggleProfileQuietMode(profile.type) },
+                                                modifier = Modifier.fillMaxWidth()
+                                            )
+                                        }
+                                    }
+                                }
+
+                                // 5. Mindful Pause, Hidden Apps & Rail Anchors
                                 item {
                                     Column(modifier = Modifier.alpha(chromeAlpha)) {
                                         HorizontalDivider(thickness = 0.75.dp, color = palette.divider)

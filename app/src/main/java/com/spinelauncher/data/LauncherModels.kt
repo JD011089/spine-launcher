@@ -131,6 +131,20 @@ data class HourlyTempPoint(
     val tempDisplay: Int
 )
 
+enum class AppProfileType(val label: String) {
+    PERSONAL("Personal"),
+    WORK("Work"),
+    PRIVATE("Private"),
+    OTHER("Other")
+}
+
+data class DeviceProfileInfo(
+    val type: AppProfileType,
+    val userHandle: UserHandle,
+    val isQuietMode: Boolean = false,
+    val appCount: Int = 0
+)
+
 data class AppEntry(
     val packageName: String,
     val activityName: String,
@@ -138,9 +152,10 @@ data class AppEntry(
     val userHandle: UserHandle,
     val originalLabel: String = label,
     val isWorkProfile: Boolean = false,
+    val profileType: AppProfileType = if (isWorkProfile) AppProfileType.WORK else AppProfileType.PERSONAL,
 ) {
     val id: String
-        get() = if (!isWorkProfile) "$packageName/$activityName"
+        get() = if (profileType == AppProfileType.PERSONAL && !isWorkProfile) "$packageName/$activityName"
         else "$packageName/$activityName#w${userHandle.hashCode()}"
     val componentName: ComponentName get() = ComponentName(packageName, activityName)
     val firstLetter: Char
@@ -185,6 +200,11 @@ data class LauncherPrefs(
     val appNicknames: Map<String, String> = emptyMap(),
     val mindfulAppIds: Set<String> = emptySet(),
     val hiddenAppIds: Set<String> = emptySet(),
+    // Android Profiles (Personal / Work Profile / Private Space / Other)
+    val separateProfilesInDrawer: Boolean = true,
+    val hideWorkProfile: Boolean = false,
+    val hidePrivateSpace: Boolean = false,
+    val hideOtherProfiles: Boolean = false,
     val launchCounts: Map<String, Int> = emptyMap(),
     // Visual polish controls
     val iconShapeStyle: IconShapeStyle = IconShapeStyle.SCULPTED_LEAF,
@@ -214,7 +234,20 @@ data class LauncherPrefs(
     // Weather preferences
     val weatherCity: String = "",
     val tempUnit: TempUnit = TempUnit.FAHRENHEIT,
-)
+) {
+    fun isProfileHidden(type: AppProfileType): Boolean = when (type) {
+        AppProfileType.PERSONAL -> false
+        AppProfileType.WORK -> hideWorkProfile
+        AppProfileType.PRIVATE -> hidePrivateSpace
+        AppProfileType.OTHER -> hideOtherProfiles
+    }
+
+    fun hiddenProfileTypes(): Set<AppProfileType> = buildSet {
+        if (hideWorkProfile) add(AppProfileType.WORK)
+        if (hidePrivateSpace) add(AppProfileType.PRIVATE)
+        if (hideOtherProfiles) add(AppProfileType.OTHER)
+    }
+}
 
 data class NotificationPeekItem(
     val key: String,
