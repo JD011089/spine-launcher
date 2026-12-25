@@ -618,6 +618,7 @@ class SearchEngineTest {
     @Test
     fun profilePrefs_helpersAndBackupCodecRoundTripAccurately() {
         val prefs = LauncherPrefs(
+            hideDeckBar = true,
             separateProfilesInDrawer = false,
             hideWorkProfile = true,
             hidePrivateSpace = true,
@@ -631,6 +632,7 @@ class SearchEngineTest {
 
         val json = SpineBackupCodec.exportToJson(prefs)
         val restored = SpineBackupCodec.importFromJson(json)
+        assertEquals(true, restored?.hideDeckBar)
         assertEquals(false, restored?.separateProfilesInDrawer)
         assertEquals(true, restored?.hideWorkProfile)
         assertEquals(true, restored?.hidePrivateSpace)

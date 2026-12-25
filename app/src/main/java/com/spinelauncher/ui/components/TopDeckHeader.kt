@@ -51,7 +51,8 @@ fun TopDeckHeader(
     onSelectDeck: (Int) -> Unit,
     onEditDeckDirect: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    clockEndReserveDp: androidx.compose.ui.unit.Dp = 0.dp
+    clockEndReserveDp: androidx.compose.ui.unit.Dp = 0.dp,
+    showDeckPills: Boolean = true
 ) {
     val palette = LocalSpinePalette.current
     val haptic = LocalHapticFeedback.current
@@ -113,53 +114,55 @@ fun TopDeckHeader(
             style = TextStyle(shadow = metaShadow)
         )
 
-        Spacer(modifier = Modifier.height(12.dp))
+        if (showDeckPills) {
+            Spacer(modifier = Modifier.height(12.dp))
 
-        // Clean Single-Row Material 3 Expressive Context Deck Pills (Daily | Work | Chill)
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(7.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            decks.forEachIndexed { idx, deck ->
-                val isSelected = idx == activeDeckIndex
-                val pillShape = RoundedCornerShape(999.dp)
-                Box(
-                    modifier = Modifier
-                        .shadow(
-                            elevation = if (isSelected) 5.dp else 0.dp,
-                            shape = pillShape,
-                            ambientColor = palette.glassDropHalo,
-                            spotColor = palette.glassDropHalo
+            // Clean Single-Row Material 3 Expressive Context Deck Pills (Daily | Work | Chill)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                decks.forEachIndexed { idx, deck ->
+                    val isSelected = idx == activeDeckIndex
+                    val pillShape = RoundedCornerShape(999.dp)
+                    Box(
+                        modifier = Modifier
+                            .shadow(
+                                elevation = if (isSelected) 5.dp else 0.dp,
+                                shape = pillShape,
+                                ambientColor = palette.glassDropHalo,
+                                spotColor = palette.glassDropHalo
+                            )
+                            .clip(pillShape)
+                            .background(
+                                if (isSelected) palette.accentContainer
+                                else palette.glassCard.copy(alpha = if (palette.isLight) 0.78f else 0.56f)
+                            )
+                            .border(
+                                width = if (isSelected) 1.dp else 0.85.dp,
+                                color = if (isSelected) palette.accent.copy(alpha = 0.45f) else palette.glassBorder,
+                                shape = pillShape
+                            )
+                            .combinedClickable(
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onSelectDeck(idx)
+                                },
+                                onLongClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    onEditDeckDirect(idx)
+                                }
+                            )
+                            .padding(horizontal = 13.dp, vertical = 6.dp)
+                    ) {
+                        Text(
+                            text = deck.name,
+                            color = if (isSelected) palette.onAccentContainer else palette.inkMuted,
+                            fontSize = 12.sp,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                            maxLines = 1
                         )
-                        .clip(pillShape)
-                        .background(
-                            if (isSelected) palette.accentContainer
-                            else palette.glassCard.copy(alpha = if (palette.isLight) 0.78f else 0.56f)
-                        )
-                        .border(
-                            width = if (isSelected) 1.dp else 0.85.dp,
-                            color = if (isSelected) palette.accent.copy(alpha = 0.45f) else palette.glassBorder,
-                            shape = pillShape
-                        )
-                        .combinedClickable(
-                            onClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onSelectDeck(idx)
-                            },
-                            onLongClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                onEditDeckDirect(idx)
-                            }
-                        )
-                        .padding(horizontal = 13.dp, vertical = 6.dp)
-                ) {
-                    Text(
-                        text = deck.name,
-                        color = if (isSelected) palette.onAccentContainer else palette.inkMuted,
-                        fontSize = 12.sp,
-                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                        maxLines = 1
-                    )
+                    }
                 }
             }
         }

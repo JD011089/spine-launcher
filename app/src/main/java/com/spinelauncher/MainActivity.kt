@@ -553,6 +553,7 @@ private fun SpineLauncherRoot(
                     onSetMaterialYouEnabled = viewModel::setMaterialYouEnabled,
                     onOpenSystemWallpaperPicker = viewModel::openSystemWallpaperPicker,
                     onSetHideStatusBar = viewModel::setHideStatusBar,
+                    onSetHideDeckBar = viewModel::setHideDeckBar,
                     onSetCanvasMode = viewModel::setCanvasMode,
                     onSetCanvasWidgetHeightDp = viewModel::setCanvasWidgetHeightDp,
                     onPickWidget = {

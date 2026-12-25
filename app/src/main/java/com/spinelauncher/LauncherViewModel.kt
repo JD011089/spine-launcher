@@ -748,6 +748,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     fun setShowAppLabels(show: Boolean) = viewModelScope.launch { prefsRepo.setShowAppLabels(show) }
     fun setUseBespokeVectors(enabled: Boolean) = viewModelScope.launch { prefsRepo.setUseBespokeVectors(enabled) }
     fun setHideStatusBar(hide: Boolean) = viewModelScope.launch { prefsRepo.setHideStatusBar(hide) }
+    fun setHideDeckBar(hide: Boolean) = viewModelScope.launch { prefsRepo.setHideDeckBar(hide) }
 
     fun applyMoodPreset(preset: StudioMoodPreset) {
         viewModelScope.launch {

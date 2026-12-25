@@ -30,6 +30,7 @@ class PreferencesRepository(private val context: Context) {
         val AUTO_CHECK_UPDATES = booleanPreferencesKey("auto_check_updates")
         val LAST_UPDATE_CHECK_MILLIS = longPreferencesKey("last_update_check_millis")
         val HIDE_STATUS_BAR = booleanPreferencesKey("hide_status_bar")
+        val HIDE_DECK_BAR = booleanPreferencesKey("hide_deck_bar")
         val HAS_COMPLETED_ONBOARDING = booleanPreferencesKey("has_completed_onboarding")
         val ACTIVE_DECK = intPreferencesKey("active_deck")
         val DECK_DAILY = stringPreferencesKey("deck_daily")
@@ -141,6 +142,7 @@ class PreferencesRepository(private val context: Context) {
             autoCheckUpdates = p[Keys.AUTO_CHECK_UPDATES] ?: true,
             lastUpdateCheckMillis = p[Keys.LAST_UPDATE_CHECK_MILLIS] ?: 0L,
             hideStatusBar = p[Keys.HIDE_STATUS_BAR] ?: false,
+            hideDeckBar = p[Keys.HIDE_DECK_BAR] ?: false,
             hasCompletedOnboarding = p[Keys.HAS_COMPLETED_ONBOARDING] ?: false,
             activeDeckIndex = (p[Keys.ACTIVE_DECK] ?: 0).coerceIn(0, 2),
             customDecks = decks,
@@ -371,6 +373,10 @@ class PreferencesRepository(private val context: Context) {
         context.spineDataStore.edit { it[Keys.HIDE_STATUS_BAR] = hide }
     }
 
+    suspend fun setHideDeckBar(hide: Boolean) {
+        context.spineDataStore.edit { it[Keys.HIDE_DECK_BAR] = hide }
+    }
+
     suspend fun setCanvasWidgetId(widgetId: Int) {
         context.spineDataStore.edit { it[Keys.CANVAS_WIDGET_ID] = widgetId.coerceAtLeast(0) }
     }
@@ -430,6 +436,7 @@ class PreferencesRepository(private val context: Context) {
             p[Keys.MATERIAL_YOU_ENABLED] = restored.materialYouEnabled
             p[Keys.AUTO_CHECK_UPDATES] = restored.autoCheckUpdates
             p[Keys.HIDE_STATUS_BAR] = restored.hideStatusBar
+            p[Keys.HIDE_DECK_BAR] = restored.hideDeckBar
             p[Keys.ACTIVE_DECK] = restored.activeDeckIndex.coerceIn(0, 2)
             p[Keys.DECK_DAILY] = encodeList(restored.customDecks["daily"].orEmpty().take(7))
             p[Keys.DECK_WORK] = encodeList(restored.customDecks["work"].orEmpty().take(7))

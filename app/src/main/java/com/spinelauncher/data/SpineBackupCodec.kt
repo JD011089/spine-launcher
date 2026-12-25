@@ -42,6 +42,7 @@ object SpineBackupCodec {
         addStr("studioWallpaperTarget", prefs.studioWallpaperTarget.name)
         addBool("materialYouEnabled", prefs.materialYouEnabled)
         addBool("hideStatusBar", prefs.hideStatusBar)
+        addBool("hideDeckBar", prefs.hideDeckBar)
         addNum("activeDeckIndex", prefs.activeDeckIndex)
         addMapOfLists("customDecks", prefs.customDecks)
         addStrMap("customDeckNames", prefs.customDeckNames)
@@ -149,6 +150,7 @@ object SpineBackupCodec {
             studioWallpaperTarget = studioWallTarget,
             materialYouEnabled = bool("materialYouEnabled", fallback.materialYouEnabled),
             hideStatusBar = bool("hideStatusBar", fallback.hideStatusBar),
+            hideDeckBar = bool("hideDeckBar", fallback.hideDeckBar),
             activeDeckIndex = intVal("activeDeckIndex", fallback.activeDeckIndex).coerceIn(0, 2),
             customDecks = mapOfLists("customDecks") ?: fallback.customDecks,
             customDeckNames = strMap("customDeckNames") ?: fallback.customDeckNames,

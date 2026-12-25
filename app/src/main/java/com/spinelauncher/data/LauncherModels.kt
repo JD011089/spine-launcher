@@ -190,6 +190,7 @@ data class LauncherPrefs(
     val autoCheckUpdates: Boolean = true,
     val lastUpdateCheckMillis: Long = 0L,
     val hideStatusBar: Boolean = false,
+    val hideDeckBar: Boolean = false,
     val hasCompletedOnboarding: Boolean = false,
     val activeDeckIndex: Int = 0,
     val customDecks: Map<String, List<String>> = emptyMap(),

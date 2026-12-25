@@ -123,6 +123,7 @@ fun SpineSettingsSheet(
     onSetMaterialYouEnabled: (Boolean) -> Unit,
     onOpenSystemWallpaperPicker: () -> Unit,
     onSetHideStatusBar: (Boolean) -> Unit,
+    onSetHideDeckBar: (Boolean) -> Unit,
     onSetCanvasMode: (CanvasMode) -> Unit,
     onSetCanvasWidgetHeightDp: (Float) -> Unit,
     onPickWidget: () -> Unit,
@@ -812,6 +813,13 @@ fun SpineSettingsSheet(
                                                 )
                                             }
                                         }
+                                        Spacer(modifier = Modifier.height(6.dp))
+                                        ToggleRow(
+                                            title = "Hide Deck Pills on Home",
+                                            subtitle = "Hide the Daily · Work · Chill bar on all 3 views for a cleaner look — swipe the arc, hub, or rail to switch",
+                                            checked = prefs.hideDeckBar,
+                                            onCheckedChange = onSetHideDeckBar
+                                        )
                                     }
                                 }
 

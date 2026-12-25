@@ -668,54 +668,95 @@ fun ThumbArcHomeScreen(
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(18.dp))
+                    val activeDeckName = state.decks.getOrNull(state.activeDeckIndex)?.name ?: "Daily"
+                    var showDeckToast by remember { mutableStateOf(false) }
+                    var lastDeckIdx by remember { mutableStateOf(state.activeDeckIndex) }
+                    LaunchedEffect(state.activeDeckIndex, prefs.hideDeckBar) {
+                        if (state.activeDeckIndex != lastDeckIdx) {
+                            lastDeckIdx = state.activeDeckIndex
+                            if (prefs.hideDeckBar) {
+                                showDeckToast = true
+                                kotlinx.coroutines.delay(1100)
+                                showDeckToast = false
+                            }
+                        } else if (!prefs.hideDeckBar) {
+                            showDeckToast = false
+                        }
+                    }
 
-                    // 2. Full-Width Frosted Material 3 Expressive Deck Switcher Pill right under the clock!
-                    val deckBarShape = RoundedCornerShape(999.dp)
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth(0.88f)
-                            .shadow(
-                                elevation = 10.dp,
-                                shape = deckBarShape,
-                                ambientColor = palette.glassDropHalo,
-                                spotColor = palette.glassDropHalo
-                            )
-                            .clip(deckBarShape)
-                            .background(palette.glassCard.copy(alpha = if (state.isLightMode) 0.90f else 0.74f))
-                            .border(0.9.dp, palette.glassBorder, deckBarShape)
-                            .padding(horizontal = 5.dp, vertical = 5.dp)
-                    ) {
-                        state.decks.forEachIndexed { idx, deck ->
-                            val isSelected = idx == state.activeDeckIndex
-                            val tabShape = RoundedCornerShape(999.dp)
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(tabShape)
-                                    .background(if (isSelected) palette.accentContainer else Color.Transparent)
-                                    .combinedClickable(
-                                        onClick = {
-                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                            onSelectDeck(idx)
-                                        },
-                                        onLongClick = {
-                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            onEditDeckDirect(idx)
-                                        }
+                    if (!prefs.hideDeckBar) {
+                        Spacer(modifier = Modifier.height(18.dp))
+
+                        // 2. Full-Width Frosted Material 3 Expressive Deck Switcher Pill right under the clock!
+                        val deckBarShape = RoundedCornerShape(999.dp)
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth(0.88f)
+                                .shadow(
+                                    elevation = 10.dp,
+                                    shape = deckBarShape,
+                                    ambientColor = palette.glassDropHalo,
+                                    spotColor = palette.glassDropHalo
+                                )
+                                .clip(deckBarShape)
+                                .background(palette.glassCard.copy(alpha = if (state.isLightMode) 0.90f else 0.74f))
+                                .border(0.9.dp, palette.glassBorder, deckBarShape)
+                                .padding(horizontal = 5.dp, vertical = 5.dp)
+                        ) {
+                            state.decks.forEachIndexed { idx, deck ->
+                                val isSelected = idx == state.activeDeckIndex
+                                val tabShape = RoundedCornerShape(999.dp)
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(tabShape)
+                                        .background(if (isSelected) palette.accentContainer else Color.Transparent)
+                                        .combinedClickable(
+                                            onClick = {
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                onSelectDeck(idx)
+                                            },
+                                            onLongClick = {
+                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                onEditDeckDirect(idx)
+                                            }
+                                        )
+                                        .padding(vertical = 8.dp)
+                                ) {
+                                    Text(
+                                        text = deck.name,
+                                        color = if (isSelected) palette.onAccentContainer else palette.inkMuted,
+                                        fontSize = 13.sp,
+                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
-                                    .padding(vertical = 8.dp)
+                                }
+                            }
+                        }
+                    } else {
+                        AnimatedVisibility(
+                            visible = showDeckToast,
+                            enter = fadeIn(tween(150)),
+                            exit = fadeOut(tween(240))
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .padding(top = 12.dp)
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(palette.glassCard.copy(alpha = if (state.isLightMode) 0.86f else 0.72f))
+                                    .border(0.75.dp, palette.glassBorder, RoundedCornerShape(999.dp))
+                                    .padding(horizontal = 12.dp, vertical = 4.dp)
                             ) {
                                 Text(
-                                    text = deck.name,
-                                    color = if (isSelected) palette.onAccentContainer else palette.inkMuted,
-                                    fontSize = 13.sp,
-                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    text = "${activeDeckName.uppercase()} DECK",
+                                    color = palette.accent,
+                                    fontSize = 10.sp,
+                                    letterSpacing = 1.8.sp,
+                                    fontWeight = FontWeight.SemiBold
                                 )
                             }
                         }
