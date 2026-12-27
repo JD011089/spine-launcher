@@ -13,17 +13,21 @@ All settings, decks, custom sub-trays, nicknames, quick notes, and focus checkli
 Every permission below is optional and only used to power the specific feature you enable:
 
 - **Installed Apps (`QUERY_ALL_PACKAGES`)**: Core home screen functionality required to discover installed apps, launch them, and load optional third-party icon packs. Your app list never leaves your device.
-- **Notification Access (`BIND_NOTIFICATION_LISTENER_SERVICE`)**: Powers unread dots, the Quiet Alert Digest, inline `RemoteInput` quick replies, and Media Stage playback controls. Notification contents are held in memory only and never logged or transmitted.
+- **Hidden Profiles (`ACCESS_HIDDEN_PROFILES`)**: Optional on Android 15+. Used locally when Spine is your default home launcher to detect and show/hide Work Profile and Private Space tabs in the app drawer.
+- **Notification Access (`BIND_NOTIFICATION_LISTENER_SERVICE`)**: Powers live unread badges (numbers or dots), the Quiet Alert Digest, inline `RemoteInput` quick replies, other-deck notification indicators, and Center Dome Now Playing controls. Notification contents are held in memory only and never logged or transmitted.
 - **Accessibility Service (`BIND_ACCESSIBILITY_SERVICE`)**: Strictly optional and configured with `canRetrieveWindowContent="false"`. Used solely to execute **Double-Tap to Lock Screen** and **Swipe Down to Expand Notification Shade** when you trigger those gestures. Spine never reads screen content, text input, or personal information.
 - **Usage Access (`PACKAGE_USAGE_STATS`)**: Strictly optional. Used locally to compute today's open count and foreground minutes for apps you add to **Mindful "Breathe Pause"**.
-- **Calendar (`READ_CALENDAR`)**: Strictly optional. Reads your next 3 upcoming events locally to show on the Day Timeline card.
+- **Calendar (`READ_CALENDAR`)**: Strictly optional. Reads your next upcoming events locally to show on the Home glance pill and Agenda card.
 - **Contacts (`READ_CONTACTS`)**: Strictly optional. Queries matching contact names and phone numbers locally when you type in Universal Search so you can Call or SMS directly.
-- **Coarse Location (`ACCESS_COARSE_LOCATION`) & Internet (`INTERNET`)**: Used solely when you configure a weather city or enable local weather to fetch forecasts from [Open-Meteo](https://open-meteo.com/). No personal identifiers or advertising IDs are sent.
+- **Wallpaper (`SET_WALLPAPER`)**: Used only when you apply a built-in Spine Studio wallpaper or Day/Night custom photo wallpaper directly to your Home or Lock Screen.
+- **Coarse Location (`ACCESS_COARSE_LOCATION`) & Internet (`INTERNET`)**: Used solely when you configure a weather city or enable local weather to fetch forecasts from [Open-Meteo](https://open-meteo.com/), or when you check for app updates from GitHub Releases. No personal identifiers or advertising IDs are sent.
 
 ## Third-Party Services
 
-The only external network request Spine makes is to Open-Meteo's public weather API (`api.open-meteo.com` / `geocoding-api.open-meteo.com`) when live weather is configured.
+The only external network requests Spine makes are:
+- [Open-Meteo](https://open-meteo.com/)'s public weather API (`api.open-meteo.com` / `geocoding-api.open-meteo.com`) when live weather is configured.
+- GitHub's public Releases API (`api.github.com/repos/JD011089/spine-launcher/releases/latest`) when you manually check for updates or leave automatic daily update checks enabled.
 
 ## Contact
 
-If you have questions or find a privacy/security issue, please open an issue on the Spine Launcher GitHub repository.
+If you have questions or find a privacy/security issue, please open an issue on the [Spine Launcher GitHub repository](https://github.com/JD011089/spine-launcher/issues).
