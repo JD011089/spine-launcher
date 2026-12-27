@@ -10,7 +10,11 @@ import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
+import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import com.spinelauncher.data.NotificationPeekItem
@@ -36,6 +40,9 @@ object NotificationStateHub {
 
     private val _nowPlaying = MutableStateFlow<NowPlayingInfo?>(null)
     val nowPlaying: StateFlow<NowPlayingInfo?> = _nowPlaying.asStateFlow()
+
+    @Volatile
+    internal var refreshCallback: (() -> Unit)? = null
 
     @Volatile
     internal var dismissCallback: ((String) -> Unit)? = null
@@ -82,6 +89,10 @@ object NotificationStateHub {
         _nowPlaying.value = info
     }
 
+    fun refreshNow() {
+        refreshCallback?.invoke()
+    }
+
     fun dismissNotification(key: String) {
         dismissCallback?.invoke(key)
     }
@@ -113,12 +124,59 @@ object NotificationStateHub {
 
 class SpineNotificationService : NotificationListenerService() {
 
+    companion object {
+        /** Returns true if the user has enabled Notification Access for this Spine package in Android settings. */
+        fun isAccessGranted(context: Context): Boolean {
+            val component = ComponentName(context.applicationContext, SpineNotificationService::class.java)
+            val nmGranted = runCatching {
+                val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager
+                nm?.isNotificationListenerAccessGranted(component) == true
+            }.getOrDefault(false)
+            if (nmGranted) return true
+            return runCatching {
+                val flat = Settings.Secure.getString(
+                    context.contentResolver,
+                    "enabled_notification_listeners"
+                ).orEmpty()
+                val expectedComponent = component.flattenToString()
+                val shortComponent = component.flattenToShortString()
+                flat.split(':').any { entry ->
+                    entry.equals(expectedComponent, ignoreCase = true) ||
+                        entry.equals(shortComponent, ignoreCase = true) ||
+                        entry.startsWith("${context.packageName}/")
+                }
+            }.getOrDefault(false)
+        }
+
+        /**
+         * Ensures the NotificationListenerService is bound and synced with the live notification shade.
+         * After APK updates or One UI process restarts, Android can leave the listener unbound even
+         * while permission is still granted; calling requestRebind() restores live badges immediately.
+         */
+        fun ensureBoundOrRefresh(context: Context) {
+            if (NotificationStateHub.isConnected.value) {
+                NotificationStateHub.refreshNow()
+                return
+            }
+            if (isAccessGranted(context)) {
+                runCatching {
+                    requestRebind(ComponentName(context.applicationContext, SpineNotificationService::class.java))
+                }
+            }
+        }
+    }
+
     private var mediaSessionManager: MediaSessionManager? = null
     private val activeControllers = mutableListOf<MediaController>()
     private var primaryController: MediaController? = null
 
     private val replyActions = ConcurrentHashMap<String, Pair<Notification.Action, RemoteInput>>()
     private val activeSbnByKey = ConcurrentHashMap<String, StatusBarNotification>()
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val delayedSyncRunnable = Runnable {
+        refreshNotifications()
+        refreshNowPlaying()
+    }
 
     private val mediaSessionsListener = MediaSessionManager.OnActiveSessionsChangedListener { controllers ->
         attachControllers(controllers.orEmpty())
@@ -132,6 +190,10 @@ class SpineNotificationService : NotificationListenerService() {
     override fun onListenerConnected() {
         super.onListenerConnected()
         NotificationStateHub.setConnected(true)
+        NotificationStateHub.refreshCallback = {
+            refreshNotifications()
+            refreshNowPlaying()
+        }
         NotificationStateHub.dismissCallback = { key ->
             runCatching { cancelNotification(key) }
         }
@@ -175,13 +237,18 @@ class SpineNotificationService : NotificationListenerService() {
         }
         refreshNotifications()
         setupMediaObserver()
+        // Follow-up sync catches delayed initial shade hydration on One UI / Android 14-15
+        mainHandler.removeCallbacks(delayedSyncRunnable)
+        mainHandler.postDelayed(delayedSyncRunnable, 900L)
     }
 
     override fun onListenerDisconnected() {
         super.onListenerDisconnected()
+        mainHandler.removeCallbacks(delayedSyncRunnable)
         teardownMediaObserver()
         replyActions.clear()
         activeSbnByKey.clear()
+        NotificationStateHub.refreshCallback = null
         NotificationStateHub.dismissCallback = null
         NotificationStateHub.dismissAllCallback = null
         NotificationStateHub.replyCallback = null
@@ -200,6 +267,11 @@ class SpineNotificationService : NotificationListenerService() {
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {
         refreshNotifications()
         refreshNowPlaying()
+    }
+
+    override fun onNotificationRankingUpdate(rankingMap: RankingMap?) {
+        super.onNotificationRankingUpdate(rankingMap)
+        refreshNotifications()
     }
 
     private fun sendRemoteInputReply(key: String, replyText: String): Boolean {
@@ -232,60 +304,118 @@ class SpineNotificationService : NotificationListenerService() {
         return null
     }
 
+    private fun extractTitleAndText(sbn: StatusBarNotification): Pair<String, String> {
+        val notif = sbn.notification
+        val extras = notif.extras ?: Bundle.EMPTY
+
+        val title = (
+            extras.getCharSequence(Notification.EXTRA_TITLE)
+                ?: extras.getCharSequence(Notification.EXTRA_TITLE_BIG)
+                ?: extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)
+                ?: extras.getCharSequence(Notification.EXTRA_SUB_TEXT)
+            )?.toString()?.trim().orEmpty()
+
+        var text = (
+            extras.getCharSequence(Notification.EXTRA_BIG_TEXT)
+                ?: extras.getCharSequence(Notification.EXTRA_TEXT)
+            )?.toString()?.trim().orEmpty()
+
+        if (text.isEmpty()) {
+            // MessagingStyle (Google Messages, Samsung Messages, WhatsApp, Discord, Slack)
+            @Suppress("DEPRECATION")
+            val messages = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                extras.getParcelableArray(Notification.EXTRA_MESSAGES, Bundle::class.java)
+            } else {
+                extras.getParcelableArray(Notification.EXTRA_MESSAGES)?.filterIsInstance<Bundle>()?.toTypedArray()
+            }
+            val latestMsg = messages?.lastOrNull()
+            val msgText = latestMsg?.getCharSequence("text")?.toString()?.trim().orEmpty()
+            if (msgText.isNotEmpty()) {
+                text = msgText
+            }
+        }
+
+        if (text.isEmpty()) {
+            // InboxStyle (Gmail, Outlook, group summaries)
+            val lines = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)
+            val lastLine = lines?.lastOrNull { !it.isNullOrBlank() }?.toString()?.trim().orEmpty()
+            if (lastLine.isNotEmpty()) {
+                text = lastLine
+            }
+        }
+
+        if (text.isEmpty()) {
+            text = (
+                extras.getCharSequence(Notification.EXTRA_SUMMARY_TEXT)
+                    ?: extras.getCharSequence(Notification.EXTRA_SUB_TEXT)
+                    ?: notif.tickerText
+                )?.toString()?.trim().orEmpty()
+        }
+
+        val resolvedTitle = title.ifEmpty {
+            runCatching {
+                val ai = packageManager.getApplicationInfo(sbn.packageName, 0)
+                packageManager.getApplicationLabel(ai).toString()
+            }.getOrDefault("")
+        }
+
+        return resolvedTitle to text
+    }
+
+    @Synchronized
     private fun refreshNotifications() {
         val active = runCatching { activeNotifications }.getOrNull() ?: return
-        val latestPerPkg = LinkedHashMap<String, NotificationPeekItem>()
-        val allAlerts = mutableListOf<NotificationPeekItem>()
-        val countsByPkg = HashMap<String, Int>()
+
+        val tempReplyActions = HashMap<String, Pair<Notification.Action, RemoteInput>>()
+        val tempSbnByKey = HashMap<String, StatusBarNotification>()
+
+        val records = active.map { sbn ->
+            val notif = sbn.notification
+            val flags = notif.flags
+            val isGroupSummary = (flags and Notification.FLAG_GROUP_SUMMARY) != 0
+            val isOngoing = sbn.isOngoing || (flags and Notification.FLAG_ONGOING_EVENT) != 0
+            val isForegroundService = (flags and Notification.FLAG_FOREGROUND_SERVICE) != 0
+            val (title, text) = extractTitleAndText(sbn)
+            val replyPair = findReplyAction(notif)
+            if (replyPair != null) {
+                tempReplyActions[sbn.key] = replyPair
+            }
+            tempSbnByKey[sbn.key] = sbn
+
+            ActiveNotificationRecord(
+                key = sbn.key,
+                packageName = sbn.packageName.orEmpty(),
+                groupKey = sbn.groupKey.orEmpty(),
+                postTime = sbn.postTime,
+                isGroupSummary = isGroupSummary,
+                isOngoing = isOngoing,
+                isForegroundService = isForegroundService,
+                isClearable = sbn.isClearable,
+                number = notif.number,
+                title = title,
+                text = text,
+                canReply = replyPair != null,
+                replyHint = replyPair?.second?.label?.toString()
+            )
+        }
+
+        val resolved = NotificationBadgeResolver.resolve(
+            records = records,
+            selfPackageName = packageName
+        )
 
         replyActions.clear()
         activeSbnByKey.clear()
+        for (key in resolved.keptKeys) {
+            tempReplyActions[key]?.let { replyActions[key] = it }
+            tempSbnByKey[key]?.let { activeSbnByKey[key] = it }
+        }
 
-        active
-            .filter { sbn ->
-                val flags = sbn.notification.flags
-                val isGroupSummary = (flags and Notification.FLAG_GROUP_SUMMARY) != 0
-                val isOngoing = (flags and Notification.FLAG_ONGOING_EVENT) != 0
-                !isGroupSummary && !isOngoing && sbn.packageName != packageName
-            }
-            .sortedByDescending { it.postTime }
-            .forEach { sbn ->
-                val extras = sbn.notification.extras
-                val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
-                val text = (extras.getCharSequence(Notification.EXTRA_TEXT)
-                    ?: extras.getCharSequence(Notification.EXTRA_BIG_TEXT))
-                    ?.toString()?.trim().orEmpty()
-
-                if (title.isNotEmpty() || text.isNotEmpty()) {
-                    val increment = sbn.notification.number.takeIf { it > 0 } ?: 1
-                    countsByPkg[sbn.packageName] = (countsByPkg[sbn.packageName] ?: 0) + increment
-
-                    val replyPair = findReplyAction(sbn.notification)
-                    if (replyPair != null) {
-                        replyActions[sbn.key] = replyPair
-                    }
-                    activeSbnByKey[sbn.key] = sbn
-
-                    val item = NotificationPeekItem(
-                        key = sbn.key,
-                        packageName = sbn.packageName,
-                        title = title.ifEmpty { "Notification" },
-                        text = text.ifEmpty { title },
-                        postTimeMillis = sbn.postTime,
-                        isClearable = sbn.isClearable,
-                        canReply = replyPair != null,
-                        replyHint = replyPair?.second?.label?.toString()?.takeIf { it.isNotBlank() }
-                    )
-                    if (allAlerts.size < 20) {
-                        allAlerts.add(item)
-                    }
-                    if (!latestPerPkg.containsKey(sbn.packageName)) {
-                        latestPerPkg[sbn.packageName] = item
-                    }
-                }
-            }
-
-        NotificationStateHub.updateNotifications(latestPerPkg, allAlerts, countsByPkg)
+        NotificationStateHub.updateNotifications(
+            byPackage = resolved.latestByPackage,
+            allItems = resolved.activeAlerts,
+            countsByPackage = resolved.unreadCountsByPackage
+        )
     }
 
     private fun setupMediaObserver() {

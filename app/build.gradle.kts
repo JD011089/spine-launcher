@@ -34,8 +34,8 @@ android {
         applicationId = "com.spinelauncher"
         minSdk = 31
         targetSdk = 35
-        versionCode = 26
-        versionName = "2.4.6"
+        versionCode = 27
+        versionName = "2.4.7"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

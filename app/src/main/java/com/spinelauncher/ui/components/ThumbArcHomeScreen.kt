@@ -1462,7 +1462,10 @@ private fun ThumbArcBottomDockStage(
                 Box(modifier = Modifier.fillMaxSize()) {
                     apps.forEachIndexed { idx, app ->
                         val slot = slotOffsets.getOrNull(idx) ?: return@forEachIndexed
-                        val unreadCount = state.unreadCountsByPackage[app.packageName] ?: 0
+                        val unreadCount = maxOf(
+                            state.unreadCountsByPackage[app.packageName] ?: 0,
+                            if (state.notificationsByPackage.containsKey(app.packageName)) 1 else 0
+                        )
                         val isFocused = state.expandedSubTrayAppId == app.id
                         val isDimmed = state.expandedSubTrayAppId != null && !isFocused
 
@@ -2554,7 +2557,10 @@ private fun ThumbQuickToolCircle(
                 renderStyle = prefs.iconRenderStyle,
                 iconPackPackage = prefs.iconPackPackage,
                 useBespokeVectors = prefs.useBespokeVectors,
-                unreadCount = state.unreadCountsByPackage[resolvedApp.packageName] ?: 0,
+                unreadCount = maxOf(
+                    state.unreadCountsByPackage[resolvedApp.packageName] ?: 0,
+                    if (state.notificationsByPackage.containsKey(resolvedApp.packageName)) 1 else 0
+                ),
                 badgeStyle = prefs.notificationBadgeStyle,
                 isFocused = false,
                 isDimmed = false,
@@ -2788,7 +2794,10 @@ private fun ThumbSubTrayCard(
                 horizontalArrangement = Arrangement.SpaceEvenly
             ) {
                 subApps.forEach { subApp ->
-                    val subUnread = state.unreadCountsByPackage[subApp.packageName] ?: 0
+                    val subUnread = maxOf(
+                        state.unreadCountsByPackage[subApp.packageName] ?: 0,
+                        if (state.notificationsByPackage.containsKey(subApp.packageName)) 1 else 0
+                    )
                     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(68.dp)) {
                         ThumbArcOrbIcon(
                             app = subApp,

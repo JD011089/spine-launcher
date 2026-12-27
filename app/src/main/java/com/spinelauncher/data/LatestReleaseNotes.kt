@@ -6,7 +6,7 @@ package com.spinelauncher.data
  * Replace these items with each new release to keep the changelog clean and focused.
  */
 object LatestReleaseNotes {
-    const val VERSION_LABEL = "v2.4.6"
+    const val VERSION_LABEL = "v2.4.7"
 
     data class Highlight(
         val title: String,
@@ -15,20 +15,16 @@ object LatestReleaseNotes {
 
     val highlights: List<Highlight> = listOf(
         Highlight(
-            title = "Futuristic Crescent Island Dock",
-            summary = "Redesigned the Thumb Arc bottom section into a floating, smoothly rounded frosted-glass crescent with balanced curved shortcuts and a recessed concentric center dome."
+            title = "Reliable Live Notification Badges",
+            summary = "Fixed missing unread badges after updates or launcher restarts—Spine now automatically reconnects to Android's notification service whenever you return Home."
         ),
         Highlight(
-            title = "Smoother Spring Touch & Dome Motion",
-            summary = "Shortcut buttons, app orbs, and the center dome now respond with buttery GPU spring press feedback and directional swipe transitions."
+            title = "Grouped & Messaging Notification Support",
+            summary = "Badges now accurately count summary-only groups, MessagingStyle/InboxStyle alerts, redacted lock-screen alerts, and Samsung custom notifications."
         ),
         Highlight(
-            title = "Layout-Matched Charging Animation",
-            summary = "Plugging in plays a charging animation matching your layout (Thumb Arc, Orbit Dial, or Spine Rail)—and you can enable Spine Charging as your Android Screen Saver for the lock screen."
-        ),
-        Highlight(
-            title = "Stability & Android 14/15 Polish",
-            summary = "Faster, safer startup across all Android 14/15 devices with leaner screen modules and built-in crash-loop protection."
+            title = "Live Badge Status & Reconnect Button",
+            summary = "Settings → Icons & Badges now shows live tracked notification counts and a one-tap Reconnect Notification Service button if Android ever unbinds it."
         )
     )
 }

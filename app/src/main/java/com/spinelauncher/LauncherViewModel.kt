@@ -64,6 +64,7 @@ import com.spinelauncher.data.WeatherGlance
 import com.spinelauncher.data.WeatherRepository
 import com.spinelauncher.service.AccessibilityBridge
 import com.spinelauncher.service.NotificationStateHub
+import com.spinelauncher.service.SpineNotificationService
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -282,6 +283,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             hasCustomDayPhoto = com.spinelauncher.data.StudioWallpaperManager.hasCustomPhotoWallpaper(ctx, isDay = true),
             hasCustomNightPhoto = com.spinelauncher.data.StudioWallpaperManager.hasCustomPhotoWallpaper(ctx, isDay = false)
         )
+        SpineNotificationService.ensureBoundOrRefresh(ctx)
 
         viewModelScope.launch {
             prefsRepo.ensureV22ThumbArcMigration()
@@ -1846,7 +1848,12 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     fun setHomeLayout(layout: com.spinelauncher.data.HomeLayout) = viewModelScope.launch { prefsRepo.setHomeLayout(layout) }
     fun setChargingAnimationEnabled(enabled: Boolean) = viewModelScope.launch { prefsRepo.setChargingAnimationEnabled(enabled) }
     fun setHaloRingEnabled(enabled: Boolean) = viewModelScope.launch { prefsRepo.setHaloRingEnabled(enabled) }
-    fun setNotificationBadgeStyle(style: com.spinelauncher.data.NotificationBadgeStyle) = viewModelScope.launch { prefsRepo.setNotificationBadgeStyle(style) }
+    fun setNotificationBadgeStyle(style: com.spinelauncher.data.NotificationBadgeStyle) {
+        viewModelScope.launch { prefsRepo.setNotificationBadgeStyle(style) }
+        if (style != com.spinelauncher.data.NotificationBadgeStyle.OFF) {
+            SpineNotificationService.ensureBoundOrRefresh(getApplication())
+        }
+    }
     fun setRailSide(side: RailSide) = viewModelScope.launch { prefsRepo.setRailSide(side) }
     fun setDrawerMode(mode: com.spinelauncher.data.DrawerMode) = viewModelScope.launch { prefsRepo.setDrawerMode(mode) }
     fun setUseSystemWallpaper(useSystem: Boolean) {
@@ -1939,6 +1946,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         appRepo.refresh()
         smartDeckController.refresh()
         permissionState.value = readPermissionSnapshot()
+        SpineNotificationService.ensureBoundOrRefresh(getApplication())
         viewModelScope.launch {
             val current = prefsRepo.prefs.first()
             weatherRepo.refreshIfNeeded(current.weatherCity, current.tempUnit, force = forceWeather)

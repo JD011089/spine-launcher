@@ -883,7 +883,10 @@ private fun OrbitDialSpatialStage(
                 apps.forEachIndexed { idx, app ->
                     val angleDeg = -90.0 + (360.0 / count) * idx
                     val angleRad = angleDeg * PI / 180.0
-                    val unreadCount = state.unreadCountsByPackage[app.packageName] ?: 0
+                    val unreadCount = maxOf(
+                        state.unreadCountsByPackage[app.packageName] ?: 0,
+                        if (state.notificationsByPackage.containsKey(app.packageName)) 1 else 0
+                    )
                     val isFocused = state.expandedSubTrayAppId == app.id
                     val isDimmed = state.expandedSubTrayAppId != null && !isFocused
 
@@ -1696,7 +1699,10 @@ private fun OrbitSubTrayCard(
                 horizontalArrangement = Arrangement.SpaceEvenly
             ) {
                 subApps.forEach { subApp ->
-                    val subUnread = state.unreadCountsByPackage[subApp.packageName] ?: 0
+                    val subUnread = maxOf(
+                        state.unreadCountsByPackage[subApp.packageName] ?: 0,
+                        if (state.notificationsByPackage.containsKey(subApp.packageName)) 1 else 0
+                    )
                     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(68.dp)) {
                         MonochromeGlassIcon(
                             app = subApp,

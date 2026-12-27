@@ -98,6 +98,7 @@ import com.spinelauncher.data.IconRenderStyle
 import com.spinelauncher.data.IconShapeStyle
 import com.spinelauncher.data.MonochromeIconCache
 import com.spinelauncher.data.NotificationBadgeStyle
+import com.spinelauncher.service.SpineNotificationService
 import com.spinelauncher.data.QuickActionType
 import com.spinelauncher.data.RailSide
 import com.spinelauncher.data.SettingsCategory
@@ -1511,38 +1512,12 @@ fun SpineSettingsSheet(
 
                                         // 2. Notification Badges on Icons
                                         item {
-                                            SettingsGroupCard(
-                                                title = "NOTIFICATION BADGES ON ICONS",
-                                                modifier = Modifier.alpha(chromeAlpha)
-                                            ) {
-                                                Text(
-                                                    text = if (state.notificationServiceConnected)
-                                                        "Show live unread counts or subtle dots on your app icons."
-                                                    else
-                                                        "Enable Notification Access to display live badges.",
-                                                    color = palette.inkMuted,
-                                                    fontSize = 11.sp,
-                                                    lineHeight = 15.sp
-                                                )
-                                                Spacer(modifier = Modifier.height(8.dp))
-                                                SegmentedRow(
-                                                    options = listOf(
-                                                        NotificationBadgeStyle.COUNT to "Numbers",
-                                                        NotificationBadgeStyle.DOT to "Dots",
-                                                        NotificationBadgeStyle.OFF to "Off"
-                                                    ),
-                                                    selected = prefs.notificationBadgeStyle,
-                                                    onSelect = onSetNotificationBadgeStyle
-                                                )
-                                                if (!state.notificationServiceConnected) {
-                                                    Spacer(modifier = Modifier.height(8.dp))
-                                                    ActionPill(
-                                                        label = "Enable Notification Access →",
-                                                        onClick = onOpenNotificationAccess,
-                                                        modifier = Modifier.fillMaxWidth()
-                                                    )
-                                                }
-                                            }
+                                            NotificationBadgesSettingsCard(
+                                                state = state,
+                                                chromeAlpha = chromeAlpha,
+                                                onSetNotificationBadgeStyle = onSetNotificationBadgeStyle,
+                                                onOpenNotificationAccess = onOpenNotificationAccess
+                                            )
                                         }
 
                                         // 3. Live-Preview Ergonomics Sliders (fades card chrome while dragging so Home previews live!)
@@ -3212,3 +3187,74 @@ private fun PickerSearchField(
         }
     }
 }
+
+@Composable
+private fun NotificationBadgesSettingsCard(
+    state: LauncherUiState,
+    chromeAlpha: Float,
+    onSetNotificationBadgeStyle: (NotificationBadgeStyle) -> Unit,
+    onOpenNotificationAccess: () -> Unit
+) {
+    val palette = LocalSpinePalette.current
+    val ctx = LocalContext.current
+    val hasNotifAccess = remember(state.notificationServiceConnected, state.unreadCountsByPackage.size) {
+        SpineNotificationService.isAccessGranted(ctx)
+    }
+    val totalBadges = remember(state.unreadCountsByPackage) {
+        state.unreadCountsByPackage.values.sum()
+    }
+    val appCount = state.unreadCountsByPackage.size
+
+    SettingsGroupCard(
+        title = "NOTIFICATION BADGES ON ICONS",
+        modifier = Modifier.alpha(chromeAlpha)
+    ) {
+        Text(
+            text = when {
+                state.notificationServiceConnected && totalBadges > 0 ->
+                    "Connected ✓ • Tracking $totalBadges active notification${if (totalBadges == 1) "" else "s"} across $appCount app${if (appCount == 1) "" else "s"}."
+                state.notificationServiceConnected ->
+                    "Connected ✓ • Show live unread counts or subtle dots on your app icons."
+                hasNotifAccess ->
+                    "Notification Access is enabled, but Android unbound the listener after an update or restart. Tap below to reconnect live badges."
+                else ->
+                    "Enable Notification Access for this Spine build to display live badges."
+            },
+            color = palette.inkMuted,
+            fontSize = 11.sp,
+            lineHeight = 15.sp
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        SegmentedRow(
+            options = listOf(
+                NotificationBadgeStyle.COUNT to "Numbers",
+                NotificationBadgeStyle.DOT to "Dots",
+                NotificationBadgeStyle.OFF to "Off"
+            ),
+            selected = state.prefs.notificationBadgeStyle,
+            onSelect = onSetNotificationBadgeStyle
+        )
+        if (!state.notificationServiceConnected && hasNotifAccess) {
+            Spacer(modifier = Modifier.height(8.dp))
+            ActionPill(
+                label = "Reconnect Notification Service",
+                onClick = { SpineNotificationService.ensureBoundOrRefresh(ctx) },
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            ActionPill(
+                label = "Open Notification Access Settings →",
+                onClick = onOpenNotificationAccess,
+                modifier = Modifier.fillMaxWidth()
+            )
+        } else if (!state.notificationServiceConnected) {
+            Spacer(modifier = Modifier.height(8.dp))
+            ActionPill(
+                label = "Enable Notification Access →",
+                onClick = onOpenNotificationAccess,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
+}
+

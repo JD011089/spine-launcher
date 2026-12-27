@@ -1,6 +1,5 @@
-# What's New in Spine Launcher v2.4.6
+# What's New in Spine Launcher v2.4.7
 
-- **Futuristic Crescent Island Bottom Dock (Thumb Arc):** Redesigned the Thumb Arc bottom section into a floating, smoothly rounded frosted-glass crescent hovering above the gesture bar, with symmetrically curved shortcut buttons, a recessed concentric dome bay, and a cleaner idle Music dome.
-- **Smoother Touch & Dome Motion:** Added GPU-accelerated spring press feedback on shortcuts, app orbs, and the center dome, plus damped swipe-follow and directional vertical slide animations when switching dome faces.
-- **Layout-Matched Charging Animation & Screen Saver:** Plugging in your phone now plays a custom charging animation that matches your chosen home layout (**Thumb Arc** wavy dome, **Orbit Dial** pulse rings, or **Spine Rail** rising liquid rail). You can also enable **Spine Charging** under **Settings → Home & Decks** (Android Screen Saver) to display an OLED-friendly charging screen with burn-in protection over the lock screen while charging.
-- **Stability & Android 14/15 Hardening:** Split large UI screens into leaner modules for faster, safer startup on all devices, hardened Android 14/15 battery broadcasts, and added automatic crash-loop protection.
+- **Reliable Live Notification Badges:** Fixed an issue where unread badges could stop appearing on app icons after an update or launcher restart. Spine now automatically reconnects to Android's notification service whenever you return to your home screen.
+- **Full Support for Grouped & Messaging Notifications:** Badges now reliably count apps that post summary-only notifications (such as Gmail, WhatsApp, Messages, and Discord) as well as rich `MessagingStyle`, `InboxStyle`, lock-screen redacted, and Samsung custom notifications.
+- **Live Badge Status & One-Tap Reconnect in Settings:** Under **Settings → Icons & Badges**, Spine now displays how many active notifications and apps it is tracking—and gives you a one-tap **Reconnect Notification Service** button if Android ever unbinds the listener in the background.
