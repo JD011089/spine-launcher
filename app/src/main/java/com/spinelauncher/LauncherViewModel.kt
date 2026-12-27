@@ -153,6 +153,8 @@ data class LauncherUiState(
     val appVersionName: String = "2.3.0",
     val updateCheckResult: UpdateCheckResult = UpdateCheckResult.Idle,
     val isApplyingWallpaper: Boolean = false,
+    val deviceEcosystem: com.spinelauncher.data.DeviceEcosystemState = com.spinelauncher.data.DeviceEcosystemState(),
+    val isShareSetupOpen: Boolean = false,
     val statusMessage: String? = null
 )
 
@@ -178,6 +180,7 @@ private data class InteractionState(
     val isEditingQuickNote: Boolean = false,
     val isAddingFocusTask: Boolean = false,
     val isAlertDigestOpen: Boolean = false,
+    val isShareSetupOpen: Boolean = false,
     val mindfulPauseRequest: MindfulPauseRequest? = null,
     val updateCheckResult: UpdateCheckResult = UpdateCheckResult.Idle,
     val isApplyingWallpaper: Boolean = false,
@@ -218,6 +221,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private val universalSearchRepo = UniversalSearchRepository(application)
     private val torchController = TorchController(application)
     private val usagePulseRepo = UsagePulseRepository(application)
+    private val deviceEcosystemRepo = com.spinelauncher.data.DeviceEcosystemRepository(application)
     val widgetHostManager = SpineWidgetHostManager(application)
     val iconCache = MonochromeIconCache(application)
 
@@ -257,31 +261,68 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    private fun resolveActiveStudioWallpaper(prefs: LauncherPrefs, isLight: Boolean): StudioWallpaper =
+        if (prefs.themeMode == ThemeMode.AUTO_WALLPAPER && prefs.autoDayNightWallpaperPair) {
+            if (isLight) prefs.lightStudioWallpaper else prefs.darkStudioWallpaper
+        } else {
+            prefs.studioWallpaper
+        }
+
+    private fun resolveEffectiveLightMode(prefs: LauncherPrefs): Boolean = when (prefs.themeMode) {
+        ThemeMode.LIGHT -> true
+        ThemeMode.DARK -> false
+        ThemeMode.AUTO_WALLPAPER -> !systemDarkMode.value
+    }
+
     private fun maybeAutoSyncDayNightWallpaper(isLight: Boolean) {
         val prefs = uiState.value.prefs
-        if (prefs.themeMode != ThemeMode.AUTO_WALLPAPER || !prefs.autoDayNightWallpaperPair) return
+        if (prefs.themeMode != ThemeMode.AUTO_WALLPAPER) return
         if (lastAutoAppliedLightMode == isLight) return
         lastAutoAppliedLightMode = isLight
         val ctx = getApplication<Application>()
         val target = prefs.studioWallpaperTarget
         if (prefs.useSystemWallpaper) {
-            if (com.spinelauncher.data.StudioWallpaperManager.hasCustomPhotoWallpaper(ctx, isDay = isLight)) {
+            if (prefs.autoDayNightWallpaperPair &&
+                StudioWallpaperManager.hasCustomPhotoWallpaper(ctx, isDay = isLight)
+            ) {
                 wallpaperSyncJob?.cancel()
                 wallpaperSyncJob = viewModelScope.launch {
-                    com.spinelauncher.data.StudioWallpaperManager.applyCustomPhotoWallpaper(ctx, isDay = isLight, target = target)
+                    StudioWallpaperManager.applyCustomPhotoWallpaper(ctx, isDay = isLight, target = target)
                 }
             }
         } else {
-            val wp = if (isLight) prefs.lightStudioWallpaper else prefs.darkStudioWallpaper
-            syncStudioWallpaperToAndroid(wallpaper = wp, isLight = isLight, target = target, showToast = false)
+            val wp = resolveActiveStudioWallpaper(prefs, isLight)
+            val syncTarget = if (target == StudioWallpaperTarget.BOTH) StudioWallpaperTarget.BOTH else StudioWallpaperTarget.HOME_ONLY
+            syncStudioWallpaperToAndroid(wallpaper = wp, isLight = isLight, target = syncTarget, showToast = false)
+        }
+    }
+
+    private fun maybeResyncStaleStudioWallpaper(prefs: LauncherPrefs) {
+        if (prefs.useSystemWallpaper) return
+        val ctx = getApplication<Application>()
+        val isLight = resolveEffectiveLightMode(prefs)
+        val activeWp = resolveActiveStudioWallpaper(prefs, isLight)
+        val syncTarget = if (prefs.studioWallpaperTarget == StudioWallpaperTarget.BOTH) {
+            StudioWallpaperTarget.BOTH
+        } else {
+            StudioWallpaperTarget.HOME_ONLY
+        }
+        val expectedStamp = StudioWallpaperManager.buildSyncStamp(activeWp, isLight, syncTarget)
+        if (StudioWallpaperManager.getLastSyncedStamp(ctx) != expectedStamp) {
+            syncStudioWallpaperToAndroid(
+                wallpaper = activeWp,
+                isLight = isLight,
+                target = syncTarget,
+                showToast = false
+            )
         }
     }
 
     init {
         val ctx = getApplication<Application>()
         interaction.value = interaction.value.copy(
-            hasCustomDayPhoto = com.spinelauncher.data.StudioWallpaperManager.hasCustomPhotoWallpaper(ctx, isDay = true),
-            hasCustomNightPhoto = com.spinelauncher.data.StudioWallpaperManager.hasCustomPhotoWallpaper(ctx, isDay = false)
+            hasCustomDayPhoto = StudioWallpaperManager.hasCustomPhotoWallpaper(ctx, isDay = true),
+            hasCustomNightPhoto = StudioWallpaperManager.hasCustomPhotoWallpaper(ctx, isDay = false)
         )
         SpineNotificationService.ensureBoundOrRefresh(ctx)
 
@@ -297,6 +338,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             prefsRepo.prefs.collect { prefs ->
                 smartDeckController.setUseBluetoothForChill(prefs.smartAutoDecksUseBluetooth)
                 weatherRepo.refreshIfNeeded(prefs.weatherCity, prefs.tempUnit)
+                maybeResyncStaleStudioWallpaper(prefs)
             }
         }
 
@@ -383,14 +425,19 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         )
     }
 
+    private val permsAndEcosystemFlow = combine(
+        permissionState,
+        deviceEcosystemRepo.state
+    ) { perms, eco -> perms to eco }
+
     private val hardwareFlow = combine(
         torchController.isTorchOn,
         timerState,
         installedPacks,
         AccessibilityBridge.isEnabled,
-        permissionState
-    ) { torchOn, timer, packs, accessibility, perms ->
-        HardwareSignals(torchOn, timer, packs, accessibility, perms)
+        permsAndEcosystemFlow
+    ) { torchOn, timer, packs, accessibility, (perms, eco) ->
+        HardwareSignals(torchOn, timer, packs, accessibility, perms, eco)
     }
 
     val uiState: StateFlow<LauncherUiState> = combine(
@@ -587,6 +634,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             appVersionName = installedVersionName,
             updateCheckResult = ui.updateCheckResult,
             isApplyingWallpaper = ui.isApplyingWallpaper,
+            deviceEcosystem = hw.ecosystem,
+            isShareSetupOpen = ui.isShareSetupOpen,
             statusMessage = ui.statusMessage
         )
     }.stateIn(
@@ -961,6 +1010,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     fun resetTimer() {
         timerJob?.cancel()
         timerState.value = TimerState(secondsRemaining = 15 * 60, isRunning = false, endTimeMillis = null)
+        showStatusToast("Focus timer reset to 15:00")
     }
 
     fun setEditingQuickNote(editing: Boolean) {
@@ -1837,9 +1887,11 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             } else {
                 StudioWallpaperTarget.HOME_ONLY
             }
+            val nextLight = resolveLightModeForTheme(mode)
+            val updatedPrefs = currentState.prefs.copy(themeMode = mode)
             syncStudioWallpaperToAndroid(
-                wallpaper = currentState.prefs.studioWallpaper,
-                isLight = resolveLightModeForTheme(mode),
+                wallpaper = resolveActiveStudioWallpaper(updatedPrefs, nextLight),
+                isLight = nextLight,
                 target = target,
                 showToast = false
             )
@@ -1866,7 +1918,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 StudioWallpaperTarget.HOME_ONLY
             }
             syncStudioWallpaperToAndroid(
-                wallpaper = currentState.prefs.studioWallpaper,
+                wallpaper = resolveActiveStudioWallpaper(currentState.prefs, currentState.isLightMode),
                 isLight = currentState.isLightMode,
                 target = target,
                 showToast = true
@@ -1939,12 +1991,91 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun setLivingAmbientPillEnabled(enabled: Boolean) = viewModelScope.launch {
+        prefsRepo.setLivingAmbientPillEnabled(enabled)
+    }
+
+    fun setRadialEdgeWheelEnabled(enabled: Boolean) = viewModelScope.launch {
+        prefsRepo.setRadialEdgeWheelEnabled(enabled)
+    }
+
+    fun setRadialEdgeWheelSide(side: RailSide) = viewModelScope.launch {
+        prefsRepo.setRadialEdgeWheelSide(side)
+    }
+
+    fun setDepthClockEnabled(enabled: Boolean) = viewModelScope.launch {
+        prefsRepo.setDepthClockEnabled(enabled)
+    }
+
+    fun setShareSetupOpen(open: Boolean) {
+        interaction.value = interaction.value.copy(
+            isShareSetupOpen = open,
+            isSettingsOpen = if (open) false else interaction.value.isSettingsOpen
+        )
+    }
+
+    fun refreshDeviceEcosystem() {
+        deviceEcosystemRepo.refreshNow()
+    }
+
+    fun toggleDoNotDisturb() {
+        val toggled = deviceEcosystemRepo.toggleDoNotDisturb()
+        if (toggled) {
+            val active = deviceEcosystemRepo.readIsDndActive()
+            showStatusToast(if (active) "Do Not Disturb enabled" else "Do Not Disturb off")
+        } else {
+            showStatusToast("Grant Do Not Disturb access for 1-tap toggle")
+        }
+    }
+
+    fun takeScreenshot() {
+        if (AccessibilityBridge.takeScreenshot()) {
+            return
+        }
+        showStatusToast("Enable Spine Accessibility in Settings for 1-tap Screenshot")
+    }
+
+    fun appendVoiceNote(spokenText: String) {
+        val clean = spokenText.trim()
+        if (clean.isEmpty()) return
+        viewModelScope.launch {
+            val existing = prefsRepo.prefs.first().quickNote.trim()
+            val updated = if (existing.isEmpty()) clean else "$existing\n• $clean"
+            prefsRepo.setQuickNote(updated)
+            showStatusToast("Voice note saved")
+        }
+    }
+
+    fun importSetupCode(code: String) {
+        viewModelScope.launch {
+            val current = prefsRepo.prefs.first()
+            val decoded = com.spinelauncher.data.SpineSetupCodeCodec.decodeOnto(code, current)
+            decoded.onSuccess { updated ->
+                prefsRepo.restoreFromBackup(updated)
+                if (!updated.useSystemWallpaper) {
+                    val isLight = resolveLightModeForTheme(updated.themeMode)
+                    val wp = if (updated.themeMode == ThemeMode.AUTO_WALLPAPER && updated.autoDayNightWallpaperPair) {
+                        if (isLight) updated.lightStudioWallpaper else updated.darkStudioWallpaper
+                    } else {
+                        updated.studioWallpaper
+                    }
+                    syncStudioWallpaperToAndroid(wp, isLight, updated.studioWallpaperTarget, showToast = false)
+                }
+                interaction.value = interaction.value.copy(isShareSetupOpen = false)
+                showStatusToast("Spine setup applied!")
+            }.onFailure {
+                showStatusToast("Invalid Spine setup code")
+            }
+        }
+    }
+
     fun refreshGlances(forceWeather: Boolean = false) {
         syncWallClockTimer()
         systemDarkMode.value = readSystemDarkMode()
         glanceRepo.refreshNow()
         appRepo.refresh()
         smartDeckController.refresh()
+        deviceEcosystemRepo.refreshNow()
         permissionState.value = readPermissionSnapshot()
         SpineNotificationService.ensureBoundOrRefresh(getApplication())
         viewModelScope.launch {
@@ -1969,6 +2100,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         glanceRepo.dispose()
         smartDeckController.dispose()
         torchController.dispose()
+        deviceEcosystemRepo.dispose()
         iconCache.clear()
     }
 
@@ -1995,6 +2127,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         val timer: TimerState,
         val packs: List<IconPackInfo>,
         val accessibility: Boolean,
-        val perms: PermissionSnapshot
+        val perms: PermissionSnapshot,
+        val ecosystem: com.spinelauncher.data.DeviceEcosystemState
     )
 }

@@ -178,7 +178,7 @@ private fun rememberPressScaleState(
     )
 }
 
-private enum class ThumbDomeFace { T9_DIAL, MEDIA, TIMER, WEATHER }
+private enum class ThumbDomeFace { T9_DIAL, MEDIA, TIMER, WEATHER, DEVICES }
 
 /**
  * Pure, unit-tested geometry solver for the Thumb Arc layout.
@@ -357,7 +357,8 @@ class ThumbArcCallbacks(
     val onExpandShade: () -> Unit,
     val onDoubleTapSleep: () -> Unit,
     val onOpenGoogleFeed: () -> Unit,
-    val onOpenSettings: () -> Unit
+    val onOpenSettings: () -> Unit,
+    val onRequestEcosystemPermissions: () -> Unit = {}
 )
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -609,6 +610,7 @@ fun ThumbArcHomeScreen(
                     onOpenCalendarEvent = onOpenCalendarEvent,
                     onRefreshWeatherOrSettings = onRefreshWeatherOrSettings,
                     onOpenQuickNoteEditor = onOpenQuickNoteEditor,
+                    onOpenMusicAppOrPicker = onOpenMusicAppOrPicker,
                     onSelectCenterHubFace = onSelectCenterHubFace,
                     onExecuteQuickAction = onExecuteQuickAction,
                     onSelectDeck = onSelectDeck,
@@ -689,7 +691,8 @@ fun ThumbArcHomeScreen(
                     onCustomizeDockSlot = onCustomizeDockSlot,
                     onResetTimer = onResetTimer,
                     onCycleDeck = onCycleDeck,
-                    onOpenDrawer = onOpenDrawer
+                    onOpenDrawer = onOpenDrawer,
+                    onRequestEcosystemPermissions = onRequestEcosystemPermissions
                 )
             }
 
@@ -780,6 +783,7 @@ private fun ThumbArcHeroHeader(
     onOpenCalendarEvent: (Long?) -> Unit,
     onRefreshWeatherOrSettings: () -> Unit,
     onOpenQuickNoteEditor: () -> Unit,
+    onOpenMusicAppOrPicker: () -> Unit,
     onSelectCenterHubFace: (com.spinelauncher.data.CenterHubFace) -> Unit,
     onExecuteQuickAction: (QuickActionType) -> Unit,
     onSelectDeck: (Int) -> Unit,
@@ -788,7 +792,7 @@ private fun ThumbArcHeroHeader(
     val palette = LocalSpinePalette.current
     val haptic = LocalHapticFeedback.current
     val prefs = state.prefs
-    // 1. Centered Editorial Hero Clock + Single-Line Date & Weather Subtitle (matches mockup 1:1)
+    // 1. Centered Editorial Hero Clock + Optional 3D Depth Peak Overlap + Single-Line Date & Weather
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
@@ -866,6 +870,14 @@ private fun ThumbArcHeroHeader(
                 }
             )
         }
+
+        LivingAmbientPill(
+            state = state,
+            onJumpToDomeFace = onSelectCenterHubFace,
+            onOpenMusicAppOrPicker = onOpenMusicAppOrPicker,
+            onOpenCalendarEvent = onOpenCalendarEvent,
+            modifier = Modifier.padding(top = 10.dp)
+        )
 
         val activeDeckName = state.decks.getOrNull(state.activeDeckIndex)?.name ?: "Daily"
         var showDeckToast by remember { mutableStateOf(false) }
@@ -1052,7 +1064,8 @@ private fun ThumbArcBottomDockStage(
     onCustomizeDockSlot: (String) -> Unit,
     onResetTimer: () -> Unit,
     onCycleDeck: (Int) -> Unit,
-    onOpenDrawer: () -> Unit
+    onOpenDrawer: () -> Unit,
+    onRequestEcosystemPermissions: () -> Unit
 ) {
     val palette = LocalSpinePalette.current
     val haptic = LocalHapticFeedback.current
@@ -1062,6 +1075,7 @@ private fun ThumbArcBottomDockStage(
         com.spinelauncher.data.CenterHubFace.MEDIA -> ThumbDomeFace.MEDIA
         com.spinelauncher.data.CenterHubFace.TIMER -> ThumbDomeFace.TIMER
         com.spinelauncher.data.CenterHubFace.WEATHER -> ThumbDomeFace.WEATHER
+        com.spinelauncher.data.CenterHubFace.DEVICES -> ThumbDomeFace.DEVICES
     }
 
     val infiniteTransition = rememberInfiniteTransition(label = "arcHalo")
@@ -1103,7 +1117,7 @@ private fun ThumbArcBottomDockStage(
         label = "arcHaloWaveAmp"
     )
 
-    // Living Halo Progress & Accent Color (all 4 faces live: Timer, Music timeline, Weather temp/sky, Battery)
+    // Living Halo Progress & Accent Color (all 5 faces live: Timer, Music timeline, Weather temp/sky, Devices Dual-Arc, Battery)
     val targetHaloProgress = when {
         state.isTimerRunning || domeFace == ThumbDomeFace.TIMER ->
             (state.timerSecondsRemaining / 900f).coerceIn(0.04f, 1f)
@@ -1123,6 +1137,7 @@ private fun ThumbArcBottomDockStage(
         }
         domeFace == ThumbDomeFace.WEATHER ->
             Color(LivingHaloResolver.weatherColorArgb(state.weather))
+        domeFace == ThumbDomeFace.DEVICES -> DUAL_HALO_PHONE_CYAN
         state.clockBattery.isCharging -> Color(0xFF34D399) // Charging Emerald
         state.clockBattery.batteryPercent <= 20 -> Color(0xFFFBBF24) // Low Battery Gold
         else -> palette.accent // Material You Dynamic Halo Accent
@@ -1413,21 +1428,50 @@ private fun ThumbArcBottomDockStage(
 
                 if (prefs.haloRingEnabled) {
                     val haloDiameterPx = domeDiameter.toPx() + 8.dp.toPx()
-                    drawLivingHaloRing(
-                        center = Offset(cxPx, cyPx),
-                        haloDiameterPx = haloDiameterPx,
-                        progress = animatedHaloProgress,
-                        accentColor = haloAccent,
-                        trackColor = palette.glassBorder.copy(alpha = 0.42f),
-                        bloomAlpha = (haloAlpha + 0.16f).coerceIn(0.20f, 0.44f),
-                        trackStrokePx = 2.2.dp.toPx(),
-                        bloomStrokePx = 7.5.dp.toPx(),
-                        coreStrokePx = 3.2.dp.toPx(),
-                        waveAmplitudePx = animatedWaveAmpDp.dp.toPx(),
-                        wavePhaseRad = haloWavePhaseRad,
-                        wavesPerFullCircle = 16f,
-                        showPlayheadDot = domeFace == ThumbDomeFace.MEDIA && state.nowPlaying != null
-                    )
+                    if (domeFace == ThumbDomeFace.DEVICES) {
+                        val eco = state.deviceEcosystem
+                        val phoneProg = (state.clockBattery.batteryPercent / 100f).coerceIn(0.05f, 1f)
+                        val btPct = eco.btBatteryPercent
+                        val stepProg = (eco.dailySteps.toFloat() / eco.stepGoal.coerceAtLeast(1).toFloat()).coerceIn(0.06f, 1f)
+                        val rightProg = if (btPct != null) (btPct / 100f).coerceIn(0.05f, 1f) else stepProg
+                        val rightLabel = if (btPct != null) {
+                            "${eco.btDeviceName ?: "BUDS"} $btPct%"
+                        } else {
+                            "STEPS ${(stepProg * 100).roundToInt()}%"
+                        }
+                        drawDualArcLivingHaloRing(
+                            center = Offset(cxPx, cyPx),
+                            haloDiameterPx = haloDiameterPx,
+                            leftProgress = phoneProg,
+                            rightProgress = rightProg,
+                            leftColor = DUAL_HALO_PHONE_CYAN,
+                            rightColor = DUAL_HALO_ACCESSORY_VIOLET,
+                            trackColor = palette.glassBorder.copy(alpha = 0.40f),
+                            bloomAlpha = (haloAlpha + 0.16f).coerceIn(0.20f, 0.44f),
+                            trackStrokePx = 2.2.dp.toPx(),
+                            bloomStrokePx = 7.5.dp.toPx(),
+                            coreStrokePx = 3.2.dp.toPx(),
+                            leftRimLabel = "PHONE ${state.clockBattery.batteryPercent}%",
+                            rightRimLabel = rightLabel,
+                            labelColorArgb = if (state.isLightMode) 0xCC1E293B.toInt() else 0xCCE2E8F0.toInt()
+                        )
+                    } else {
+                        drawLivingHaloRing(
+                            center = Offset(cxPx, cyPx),
+                            haloDiameterPx = haloDiameterPx,
+                            progress = animatedHaloProgress,
+                            accentColor = haloAccent,
+                            trackColor = palette.glassBorder.copy(alpha = 0.42f),
+                            bloomAlpha = (haloAlpha + 0.16f).coerceIn(0.20f, 0.44f),
+                            trackStrokePx = 2.2.dp.toPx(),
+                            bloomStrokePx = 7.5.dp.toPx(),
+                            coreStrokePx = 3.2.dp.toPx(),
+                            waveAmplitudePx = animatedWaveAmpDp.dp.toPx(),
+                            wavePhaseRad = haloWavePhaseRad,
+                            wavesPerFullCircle = 16f,
+                            showPlayheadDot = domeFace == ThumbDomeFace.MEDIA && state.nowPlaying != null
+                        )
+                    }
                 }
             }
 
@@ -1549,7 +1593,8 @@ private fun ThumbArcBottomDockStage(
                 onOpenNotificationAccess = onOpenNotificationAccess,
                 onExecuteQuickAction = onExecuteQuickAction,
                 onResetTimer = onResetTimer,
-                onCycleCenterHubFace = onCycleCenterHubFace
+                onCycleCenterHubFace = onCycleCenterHubFace,
+                onRequestEcosystemPermissions = onRequestEcosystemPermissions
             )
 
             // Layer D: Labeled Unified Customizable Quick Dock inside the Sculpted Shelf
@@ -1665,7 +1710,8 @@ private fun ThumbArcCenterDome(
     onOpenNotificationAccess: () -> Unit,
     onExecuteQuickAction: (QuickActionType) -> Unit,
     onResetTimer: () -> Unit,
-    onCycleCenterHubFace: (Int) -> Unit
+    onCycleCenterHubFace: (Int) -> Unit,
+    onRequestEcosystemPermissions: () -> Unit
 ) {
     val palette = LocalSpinePalette.current
     val haptic = LocalHapticFeedback.current
@@ -1827,6 +1873,7 @@ private fun ThumbArcCenterDome(
                         ThumbDomeFace.MEDIA -> onOpenMusicAppOrPicker()
                         ThumbDomeFace.TIMER -> onExecuteQuickAction(QuickActionType.TIMER)
                         ThumbDomeFace.WEATHER -> onOpenWeatherAppOrPicker()
+                        ThumbDomeFace.DEVICES -> onRequestEcosystemPermissions()
                     }
                 },
                 onLongClick = {
@@ -1834,6 +1881,10 @@ private fun ThumbArcCenterDome(
                         ThumbDomeFace.MEDIA -> {
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             onOpenMusicAppPicker()
+                        }
+                        ThumbDomeFace.TIMER -> {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onResetTimer()
                         }
                         ThumbDomeFace.WEATHER -> {
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -1846,9 +1897,9 @@ private fun ThumbArcCenterDome(
     ) {
         val safeArt = state.nowPlaying?.albumArt?.takeIf { !it.isRecycled }
         val showMusicArt = domeFace == ThumbDomeFace.MEDIA && safeArt != null
-        if (showMusicArt && safeArt != null) {
+        if (showMusicArt) {
             Image(
-                bitmap = safeArt.asImageBitmap(),
+                bitmap = safeArt!!.asImageBitmap(),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
@@ -2115,47 +2166,12 @@ private fun ThumbArcCenterDome(
                     }
 
                     ThumbDomeFace.TIMER -> {
-                        val mins = state.timerSecondsRemaining / 60
-                        val secs = state.timerSecondsRemaining % 60
-                        Text(
-                            text = if (state.isTimerRunning) "FOCUS ACTIVE" else "FOCUS TIMER",
-                            color = animatedHaloColor,
-                            fontSize = 9.5.sp,
-                            letterSpacing = 1.4.sp,
-                            fontWeight = FontWeight.SemiBold
+                        FocusTimerDomeFace(
+                            secondsRemaining = state.timerSecondsRemaining,
+                            isRunning = state.isTimerRunning,
+                            accentColor = animatedHaloColor,
+                            onResetTimer = onResetTimer
                         )
-                        Spacer(modifier = Modifier.height(3.dp))
-                        Text(
-                            text = String.format(Locale.US, "%02d:%02d", mins, secs),
-                            color = palette.ink,
-                            fontSize = 31.sp,
-                            fontWeight = FontWeight.ExtraLight,
-                            letterSpacing = (-1).sp,
-                            maxLines = 1
-                        )
-                        Spacer(modifier = Modifier.height(5.dp))
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = if (state.isTimerRunning) "Tap to pause" else "Tap to start",
-                                color = palette.inkMuted,
-                                fontSize = 10.sp
-                            )
-                            if (state.timerSecondsRemaining != 900) {
-                                Text(
-                                    text = "Reset",
-                                    color = palette.ink,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.clickable {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        onResetTimer()
-                                    }
-                                )
-                            }
-                        }
                     }
 
                     ThumbDomeFace.WEATHER -> {
@@ -2214,6 +2230,14 @@ private fun ThumbArcCenterDome(
                                     .padding(horizontal = 6.dp, vertical = 1.dp)
                             )
                         }
+                    }
+
+                    ThumbDomeFace.DEVICES -> {
+                        ModularDevicesDomeFace(
+                            state = state,
+                            onCycleFace = onCycleCenterHubFace,
+                            onRequestEcosystemPermissions = onRequestEcosystemPermissions
+                        )
                     }
                 }
             }
@@ -2483,18 +2507,19 @@ internal fun ThumbArcOrbIcon(
             }
         }
 
-        // Unclipped coral-red notification badge on top-right rim
+        // Unclipped coral-red notification badge floating cleanly outside the top-right rim
         if (unreadCount > 0 && badgeStyle != NotificationBadgeStyle.OFF) {
-            val cutoutColor = if (palette.isLight) Color(0xFFE2EAE3) else Color(0xFF101713)
+            val cutoutColor = if (palette.isLight) Color(0xFFF4F8F6) else Color(0xFF0E1418)
             val badgeRed = Color(0xFFFF4D4F)
             if (badgeStyle == NotificationBadgeStyle.COUNT) {
                 val badgeText = if (unreadCount > 9) "9+" else unreadCount.toString()
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .offset(x = 2.dp, y = (-2).dp)
-                        .defaultMinSize(minWidth = 19.dp)
-                        .height(19.dp)
+                        .offset(x = 5.dp, y = (-5).dp)
+                        .shadow(4.dp, RoundedCornerShape(999.dp), ambientColor = Color.Black.copy(alpha = 0.45f))
+                        .defaultMinSize(minWidth = 20.dp)
+                        .height(20.dp)
                         .clip(RoundedCornerShape(999.dp))
                         .background(badgeRed)
                         .border(1.5.dp, cutoutColor, RoundedCornerShape(999.dp))
@@ -2513,8 +2538,9 @@ internal fun ThumbArcOrbIcon(
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .offset(x = 1.dp, y = (-1).dp)
-                        .size(10.dp)
+                        .offset(x = 3.dp, y = (-3).dp)
+                        .shadow(3.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.40f))
+                        .size(11.dp)
                         .clip(CircleShape)
                         .background(badgeRed)
                         .border(1.5.dp, cutoutColor, CircleShape)
@@ -2732,7 +2758,7 @@ private fun ThumbQuickToolCircle(
 }
 
 @Composable
-private fun ThumbSubTrayCard(
+internal fun ThumbSubTrayCard(
     primaryApp: AppEntry,
     subApps: List<AppEntry>,
     shortcuts: List<ShortcutSearchResult>,

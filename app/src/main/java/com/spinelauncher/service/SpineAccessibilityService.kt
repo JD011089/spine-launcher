@@ -19,6 +19,10 @@ object AccessibilityBridge {
         return serviceInstance?.performGlobalAction(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN) == true
     }
 
+    fun takeScreenshot(): Boolean {
+        return serviceInstance?.performGlobalAction(AccessibilityService.GLOBAL_ACTION_TAKE_SCREENSHOT) == true
+    }
+
     fun expandNotificationShade(context: Context): Boolean {
         // Prefer accessibility action when connected (100% reliable on modern One UI)
         if (serviceInstance?.performGlobalAction(AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS) == true) {

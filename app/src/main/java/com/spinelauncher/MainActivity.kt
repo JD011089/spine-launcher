@@ -121,6 +121,7 @@ class MainActivity : ComponentActivity() {
         viewModel.setDrawerOpen(false)
         viewModel.setSettingsOpen(false)
         viewModel.setAlertDigestOpen(false)
+        viewModel.setShareSetupOpen(false)
         viewModel.dismissMindfulPause()
         viewModel.dismissMusicAppPicker()
         viewModel.dismissWeatherAppPicker()
@@ -178,6 +179,69 @@ private fun SpineLauncherRoot(
     ) { granted ->
         viewModel.refreshGlances(forceWeather = granted)
         if (granted) viewModel.showStatusToast("Local weather location active ✓")
+    }
+
+    val ecosystemPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { results ->
+        viewModel.refreshDeviceEcosystem()
+        if (results.values.any { it }) {
+            viewModel.showStatusToast("Devices & Steps live tracking active ✓")
+        }
+    }
+
+    val requestEcosystemPermissions: () -> Unit = {
+        val perms = buildList {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                add(Manifest.permission.BLUETOOTH_CONNECT)
+            }
+            add(Manifest.permission.ACTIVITY_RECOGNITION)
+        }
+        ecosystemPermissionLauncher.launch(perms.toTypedArray())
+    }
+
+    val voiceNoteLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { res ->
+        if (res.resultCode == Activity.RESULT_OK) {
+            val spoken = res.data
+                ?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)
+                ?.firstOrNull()
+            if (!spoken.isNullOrBlank()) {
+                viewModel.appendVoiceNote(spoken)
+            }
+        }
+    }
+
+    val startVoiceNote: () -> Unit = {
+        val intent = Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(
+                android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
+            )
+            putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, "Speak a quick Spine note…")
+        }
+        runCatching { voiceNoteLauncher.launch(intent) }.onFailure {
+            viewModel.setEditingQuickNote(true)
+        }
+    }
+
+    val openQrScanner: () -> Unit = {
+        val candidates = listOf(
+            Intent("com.google.android.gms.mlkit.vision.barcode.SCAN"),
+            Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
+        )
+        var launched = false
+        for (i in candidates) {
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (runCatching { context.startActivity(i); true }.getOrDefault(false)) {
+                launched = true
+                break
+            }
+        }
+        if (!launched) {
+            viewModel.showStatusToast("Open your Camera app to scan a Spine QR code")
+        }
     }
 
     // SAF JSON Backup Export / Import
@@ -315,6 +379,7 @@ private fun SpineLauncherRoot(
         !state.prefs.hasCompletedOnboarding ||
         showAccessibilityDisclosure ||
         state.isAlertDigestOpen ||
+        state.isShareSetupOpen ||
         state.isPickingPreferredMusicApp ||
         state.isPickingPreferredWeatherApp ||
         state.mindfulPauseRequest != null ||
@@ -352,13 +417,11 @@ private fun SpineLauncherRoot(
                 exit = fadeOut(tween(180))
             ) {
                 when (state.prefs.homeLayout) {
-                    HomeLayout.THUMB_ARC -> {
-                        ThumbArcHomeScreen(
-                            state = state,
-                            iconCache = viewModel.iconCache,
-                            widgetHostManager = viewModel.widgetHostManager,
-                            callbacks = com.spinelauncher.ui.components.ThumbArcCallbacks(
-                                onLaunchApp = { app -> viewModel.launchApp(app) },
+                    HomeLayout.THUMB_ARC,
+                    HomeLayout.NEBULA_CONSOLE,
+                    HomeLayout.CRESCENT_BAR -> {
+                        val arcCallbacks = com.spinelauncher.ui.components.ThumbArcCallbacks(
+                            onLaunchApp = { app -> viewModel.launchApp(app) },
                             onLaunchShortcut = viewModel::launchShortcut,
                             onOpenCalendarEvent = viewModel::openCalendarEvent,
                             onRefreshWeatherOrSettings = viewModel::refreshWeatherOrOpenSettings,
@@ -394,10 +457,32 @@ private fun SpineLauncherRoot(
                             onExpandShade = viewModel::expandNotificationShade,
                             onDoubleTapSleep = viewModel::triggerDoubleTapSleep,
                             onOpenGoogleFeed = viewModel::openGoogleDiscoverFeed,
-                            onOpenSettings = { viewModel.setSettingsOpen(true) }
-                            ),
-                            modifier = Modifier.blur(blurRadius)
+                            onOpenSettings = { viewModel.setSettingsOpen(true) },
+                            onRequestEcosystemPermissions = requestEcosystemPermissions
                         )
+                        when (state.prefs.homeLayout) {
+                            HomeLayout.NEBULA_CONSOLE -> com.spinelauncher.ui.components.NebulaConsoleHomeScreen(
+                                state = state,
+                                iconCache = viewModel.iconCache,
+                                widgetHostManager = viewModel.widgetHostManager,
+                                callbacks = arcCallbacks,
+                                modifier = Modifier.blur(blurRadius)
+                            )
+                            HomeLayout.CRESCENT_BAR -> com.spinelauncher.ui.components.CrescentBarHomeScreen(
+                                state = state,
+                                iconCache = viewModel.iconCache,
+                                widgetHostManager = viewModel.widgetHostManager,
+                                callbacks = arcCallbacks,
+                                modifier = Modifier.blur(blurRadius)
+                            )
+                            else -> ThumbArcHomeScreen(
+                                state = state,
+                                iconCache = viewModel.iconCache,
+                                widgetHostManager = viewModel.widgetHostManager,
+                                callbacks = arcCallbacks,
+                                modifier = Modifier.blur(blurRadius)
+                            )
+                        }
                     }
 
                     HomeLayout.ORBIT_DIAL -> {
@@ -440,7 +525,9 @@ private fun SpineLauncherRoot(
                             onExpandShade = viewModel::expandNotificationShade,
                             onDoubleTapSleep = viewModel::triggerDoubleTapSleep,
                             onOpenGoogleFeed = viewModel::openGoogleDiscoverFeed,
-                            onOpenSettings = { viewModel.setSettingsOpen(true) }
+                            onOpenSettings = { viewModel.setSettingsOpen(true) },
+                            onSelectCenterHubFace = viewModel::setCenterHubFace,
+                            onRequestEcosystemPermissions = requestEcosystemPermissions
                             ),
                             modifier = Modifier.blur(blurRadius)
                         )
@@ -701,8 +788,68 @@ private fun SpineLauncherRoot(
                     onOpenDefaultLauncher = viewModel::openDefaultLauncherSettings,
                     onPickPreferredMusicApp = { viewModel.openMusicAppPicker(launchOnSelect = false) },
                     onPickPreferredWeatherApp = { viewModel.openWeatherAppPicker(launchOnSelect = false) },
+                    onSetLivingAmbientPillEnabled = viewModel::setLivingAmbientPillEnabled,
+                    onSetRadialEdgeWheelEnabled = viewModel::setRadialEdgeWheelEnabled,
+                    onSetRadialEdgeWheelSide = viewModel::setRadialEdgeWheelSide,
+                    onSetDepthClockEnabled = viewModel::setDepthClockEnabled,
+                    onOpenShareSetup = { viewModel.setShareSetupOpen(true) },
                     onClose = { viewModel.setSettingsOpen(false) }
                     )
+                )
+            }
+
+            // Ergonomic Radial Thumb Edge Wheel (Mockup #4 — works across all 3 home layouts)
+            if (!state.isDrawerOpen && !hasModalOverlay && state.expandedSubTrayAppId == null) {
+                com.spinelauncher.ui.components.RadialEdgeWheelOverlay(
+                    state = state,
+                    callbacks = com.spinelauncher.ui.components.RadialEdgeWheelCallbacks(
+                        onToggleFlashlight = { viewModel.executeQuickAction(com.spinelauncher.data.QuickActionType.TORCH) },
+                        onTakeScreenshot = {
+                            if (state.accessibilityConnected) {
+                                viewModel.takeScreenshot()
+                            } else {
+                                showAccessibilityDisclosure = true
+                            }
+                        },
+                        onStartVoiceNote = startVoiceNote,
+                        onToggleDnd = viewModel::toggleDoNotDisturb,
+                        onOpenShareOrQr = { viewModel.setShareSetupOpen(true) }
+                    )
+                )
+            }
+
+            // Share Your Spine Setup Card Overlay (Mockup #4 — QR code, color swatches & setup code)
+            AnimatedVisibility(
+                visible = state.isShareSetupOpen,
+                enter = fadeIn(tween(180)),
+                exit = fadeOut(tween(140))
+            ) {
+                com.spinelauncher.ui.components.SetupShareCardOverlay(
+                    state = state,
+                    onShareCode = { code ->
+                        runCatching {
+                            val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                            cm?.setPrimaryClip(android.content.ClipData.newPlainText("Spine Setup Code", code))
+                        }
+                        runCatching {
+                            val share = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_SUBJECT, "My Spine Launcher Setup")
+                                putExtra(Intent.EXTRA_TEXT, "Check out my Spine Launcher setup! Import this code in Spine Settings → Share Your Spine Setup:\n\n$code")
+                            }
+                            context.startActivity(Intent.createChooser(share, "Share Spine Setup Code"))
+                        }
+                    },
+                    onCopyCode = { code ->
+                        runCatching {
+                            val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                            cm?.setPrimaryClip(android.content.ClipData.newPlainText("Spine Setup Code", code))
+                            viewModel.showStatusToast("Setup code copied ✓")
+                        }
+                    },
+                    onImportCode = viewModel::importSetupCode,
+                    onOpenQrScanner = openQrScanner,
+                    onDismiss = { viewModel.setShareSetupOpen(false) }
                 )
             }
 

@@ -20,6 +20,9 @@ Every permission below is optional and only used to power the specific feature y
 - **Calendar (`READ_CALENDAR`)**: Strictly optional. Reads your next upcoming events locally to show on the Home glance pill and Agenda card.
 - **Contacts (`READ_CONTACTS`)**: Strictly optional. Queries matching contact names and phone numbers locally when you type in Universal Search so you can Call or SMS directly.
 - **Wallpaper (`SET_WALLPAPER`)**: Used only when you apply a built-in Spine Studio wallpaper or Day/Night custom photo wallpaper directly to your Home or Lock Screen.
+- **Bluetooth (`BLUETOOTH_CONNECT`)**: Strictly optional. Used locally to read connected Bluetooth earbud/watch names and battery levels for the Smart Dome's **Devices & Steps** face.
+- **Physical Activity (`ACTIVITY_RECOGNITION`)**: Strictly optional. Reads Android's on-device hardware step counter (`TYPE_STEP_COUNTER`) locally to show your daily steps in the **Devices & Steps** dome.
+- **Do Not Disturb Access (`ACCESS_NOTIFICATION_POLICY`)**: Strictly optional. Used only when you tap **Do Not Disturb** inside the Radial Edge Wheel to toggle Android's local interruption filter.
 - **Coarse Location (`ACCESS_COARSE_LOCATION`) & Internet (`INTERNET`)**: Used solely when you configure a weather city or enable local weather to fetch forecasts from [Open-Meteo](https://open-meteo.com/), or when you check for app updates from GitHub Releases. No personal identifiers or advertising IDs are sent.
 
 ## Third-Party Services

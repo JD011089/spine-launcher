@@ -211,6 +211,11 @@ class SpineSettingsCallbacks(
     val onOpenDefaultLauncher: () -> Unit,
     val onPickPreferredMusicApp: () -> Unit,
     val onPickPreferredWeatherApp: () -> Unit,
+    val onSetLivingAmbientPillEnabled: (Boolean) -> Unit = {},
+    val onSetRadialEdgeWheelEnabled: (Boolean) -> Unit = {},
+    val onSetRadialEdgeWheelSide: (RailSide) -> Unit = {},
+    val onSetDepthClockEnabled: (Boolean) -> Unit = {},
+    val onOpenShareSetup: () -> Unit = {},
     val onClose: () -> Unit
 )
 
@@ -530,6 +535,8 @@ fun SpineSettingsSheet(
                                                 SettingsCategory.HOME_DECKS -> {
                                                     val layoutLabel = when (prefs.homeLayout) {
                                                         HomeLayout.THUMB_ARC -> "Thumb Arc"
+                                                        HomeLayout.NEBULA_CONSOLE -> "Nebula Console"
+                                                        HomeLayout.CRESCENT_BAR -> "Crescent Bar"
                                                         HomeLayout.ORBIT_DIAL -> "Orbit Dial"
                                                         HomeLayout.SPINE_RAIL -> "Spine Rail"
                                                     }
@@ -612,7 +619,7 @@ fun SpineSettingsSheet(
                                                 modifier = Modifier.alpha(chromeAlpha)
                                             ) {
                                                 Text(
-                                                    text = "Pick the bottom Thumb Arc, radial Orbit Dial, or classic side Spine Rail.",
+                                                    text = "Pick your spatial home style — Thumb Arc, Nebula Console, Crescent Bar, Orbit Dial, or Spine Rail.",
                                                     color = palette.inkMuted,
                                                     fontSize = 11.sp
                                                 )
@@ -622,6 +629,15 @@ fun SpineSettingsSheet(
                                                         HomeLayout.THUMB_ARC to "Thumb Arc",
                                                         HomeLayout.ORBIT_DIAL to "Orbit Dial",
                                                         HomeLayout.SPINE_RAIL to "Spine Rail"
+                                                    ),
+                                                    selected = prefs.homeLayout,
+                                                    onSelect = onSetHomeLayout
+                                                )
+                                                Spacer(modifier = Modifier.height(6.dp))
+                                                SegmentedRow(
+                                                    options = listOf(
+                                                        HomeLayout.NEBULA_CONSOLE to "Nebula Console",
+                                                        HomeLayout.CRESCENT_BAR to "Crescent Bar"
                                                     ),
                                                     selected = prefs.homeLayout,
                                                     onSelect = onSetHomeLayout
@@ -700,6 +716,17 @@ fun SpineSettingsSheet(
                                                     modifier = Modifier.fillMaxWidth()
                                                 )
                                             }
+                                        }
+
+                                        item {
+                                            EnhancementsSettingsCard(
+                                                state = state,
+                                                chromeAlpha = chromeAlpha,
+                                                onSetLivingAmbientPillEnabled = onSetLivingAmbientPillEnabled,
+                                                onSetRadialEdgeWheelEnabled = onSetRadialEdgeWheelEnabled,
+                                                onSetRadialEdgeWheelSide = onSetRadialEdgeWheelSide,
+                                                onSetDepthClockEnabled = onSetDepthClockEnabled
+                                            )
                                         }
 
                                         // 2. Decks (Daily / Work / Chill)
@@ -2119,6 +2146,12 @@ fun SpineSettingsSheet(
                                                 title = "BACKUP, RESTORE & TOUR",
                                                 modifier = Modifier.alpha(chromeAlpha)
                                             ) {
+                                                ActionPill(
+                                                    label = "Share Your Spine Setup (QR & Code)",
+                                                    onClick = onOpenShareSetup,
+                                                    modifier = Modifier.fillMaxWidth()
+                                                )
+                                                Spacer(modifier = Modifier.height(8.dp))
                                                 Row(
                                                     modifier = Modifier.fillMaxWidth(),
                                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -3257,4 +3290,52 @@ private fun NotificationBadgesSettingsCard(
         }
     }
 }
+
+@Composable
+private fun EnhancementsSettingsCard(
+    state: LauncherUiState,
+    chromeAlpha: Float,
+    onSetLivingAmbientPillEnabled: (Boolean) -> Unit,
+    onSetRadialEdgeWheelEnabled: (Boolean) -> Unit,
+    onSetRadialEdgeWheelSide: (RailSide) -> Unit,
+    onSetDepthClockEnabled: (Boolean) -> Unit
+) {
+    val prefs = state.prefs
+    SettingsGroupCard(
+        title = "ENHANCEMENTS & EDGE TOOLS",
+        modifier = Modifier.alpha(chromeAlpha)
+    ) {
+        ToggleRow(
+            title = "Top Living Ambient Pill",
+            subtitle = "Shows live music waveform, focus timer & next meeting right below the clock",
+            checked = prefs.livingAmbientPillEnabled,
+            onCheckedChange = onSetLivingAmbientPillEnabled
+        )
+        ToggleRow(
+            title = "Radial Thumb Edge Wheel",
+            subtitle = "Swipe inward from the screen edge for Flashlight, Screenshot, Voice Note, DND & QR",
+            checked = prefs.radialEdgeWheelEnabled,
+            onCheckedChange = onSetRadialEdgeWheelEnabled
+        )
+        if (prefs.radialEdgeWheelEnabled) {
+            Spacer(modifier = Modifier.height(4.dp))
+            SegmentedRow(
+                options = listOf(
+                    RailSide.RIGHT to "Right Edge",
+                    RailSide.LEFT to "Left Edge"
+                ),
+                selected = prefs.radialEdgeWheelSide,
+                onSelect = onSetRadialEdgeWheelSide
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+        }
+        ToggleRow(
+            title = "3D Depth-Effect Clock (Obsidian Peaks)",
+            subtitle = "Layers the glowing mountain peak subtly over the clock's bottom edge",
+            checked = prefs.depthClockEnabled,
+            onCheckedChange = onSetDepthClockEnabled
+        )
+    }
+}
+
 

@@ -73,6 +73,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -156,10 +157,21 @@ fun SpineDrawerScreen(
         }
     }
 
+    val t9GlassScrim = remember(palette.isLight) {
+        if (palette.isLight) {
+            Brush.verticalGradient(listOf(Color(0x6CE8F1F5), Color(0x82D8E6EE), Color(0x9AC8DAE4)))
+        } else {
+            Brush.verticalGradient(listOf(Color(0xA40A1118), Color(0xBD080E15), Color(0xD2060B11)))
+        }
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(palette.drawerScrim)
+            .then(
+                if (activeMode == DrawerMode.T9_DIAL) Modifier.background(t9GlassScrim)
+                else Modifier.background(palette.drawerScrim)
+            )
             .statusBarsPadding()
             .navigationBarsPadding()
             .imePadding()
@@ -287,73 +299,46 @@ private fun T9QuickDialDrawerContent(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 20.dp, vertical = 16.dp)
+            .padding(horizontal = 20.dp, vertical = 14.dp)
     ) {
-        // Top Header: Mode Switcher + Close
+        // Minimal floating top-right frosted Close circle (mode switching lives cleanly in the bottom pill!)
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.End
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "QUICK-DIAL SPINE",
-                    color = palette.accent,
-                    fontSize = 11.sp,
-                    letterSpacing = 1.6.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1
-                )
-                Text(
-                    text = if (t9Digits.isEmpty()) "Intentional launch · Apps & Contacts" else "Long-press any app to pin, rename, or uninstall",
-                    color = palette.inkMuted,
-                    fontSize = 11.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+            if (state.visibleProfileTabs.size > 1) {
+                Box(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                    ProfileTabBar(
+                        tabs = state.visibleProfileTabs,
+                        activeProfile = state.activeDrawerProfile,
+                        hiddenProfiles = prefs.hiddenProfileTypes(),
+                        onSelectProfile = onSelectProfile
+                    )
+                }
             }
-            Spacer(modifier = Modifier.width(8.dp))
-
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(if (palette.isLight) Color(0x88FFFFFF) else Color(0x52263440))
+                    .border(
+                        width = 0.9.dp,
+                        color = Color.White.copy(alpha = if (palette.isLight) 0.85f else 0.24f),
+                        shape = CircleShape
+                    )
+                    .clickable(onClick = onClose)
             ) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(palette.glassSurface)
-                        .border(0.75.dp, palette.glassBorder, RoundedCornerShape(10.dp))
-                        .clickable {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onSwitchToAZ(false)
-                        }
-                        .padding(horizontal = 11.dp, vertical = 6.dp)
-                ) {
-                    Text("A–Z", color = palette.ink, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                }
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(palette.glassSurface)
-                        .border(0.75.dp, palette.glassBorder, RoundedCornerShape(10.dp))
-                        .clickable(onClick = onClose)
-                        .padding(horizontal = 11.dp, vertical = 6.dp)
-                ) {
-                    Text("Close", color = palette.ink, fontSize = 12.sp)
-                }
+                Icon(
+                    imageVector = Icons.Outlined.Close,
+                    contentDescription = "Close",
+                    tint = palette.ink,
+                    modifier = Modifier.size(16.dp)
+                )
             }
         }
 
-        // Profile Switcher Bar (Personal / Work / Private) when multiple profiles are visible
-        if (state.visibleProfileTabs.size > 1) {
-            Spacer(modifier = Modifier.height(10.dp))
-            ProfileTabBar(
-                tabs = state.visibleProfileTabs,
-                activeProfile = state.activeDrawerProfile,
-                hiddenProfiles = prefs.hiddenProfileTypes(),
-                onSelectProfile = onSelectProfile
-            )
-        }
         if (state.activeDrawerProfile != AppProfileType.PERSONAL && state.activeProfileInfo != null) {
             Spacer(modifier = Modifier.height(8.dp))
             ProfileStatusBar(
@@ -364,19 +349,19 @@ private fun T9QuickDialDrawerContent(
             )
         }
 
-        // Bottom-Up Results Stack (fills open middle space, anchors matches to bottom!)
+        // Bottom-Up 3D Cascading Glass Result Deck + Frosted Contact Card (exact Mockup #1 stack!)
         Column(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .padding(vertical = 12.dp),
+                .padding(top = 6.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.Bottom
         ) {
             // Secret Hidden Profile Reveal Banners (when dialing 9675=WORK, 7748=PRIV, etc.)
             if (state.t9SecretRevealedProfiles.isNotEmpty()) {
                 Column(
                     verticalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.padding(bottom = 8.dp)
+                    modifier = Modifier.padding(bottom = 10.dp)
                 ) {
                     state.t9SecretRevealedProfiles.forEach { profile ->
                         SecretProfileRevealCard(
@@ -394,73 +379,6 @@ private fun T9QuickDialDrawerContent(
                     onUnlockOrResume = { onToggleProfileQuietMode(quietProfile.type) }
                 )
             } else {
-                // T9 Contact Matches (when Contacts permission is granted and dialing 2+ digits)
-                if (t9Digits.length >= 2 && state.t9ContactResults.isNotEmpty()) {
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier.padding(bottom = 8.dp)
-                    ) {
-                        state.t9ContactResults.forEach { contact ->
-                            val cShape = RoundedCornerShape(16.dp)
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(cShape)
-                                    .background(palette.glassSurface)
-                                    .border(0.75.dp, palette.glassBorder, cShape)
-                                    .padding(horizontal = 12.dp, vertical = 7.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Person,
-                                    contentDescription = null,
-                                    tint = palette.ink,
-                                    modifier = Modifier.size(17.dp)
-                                )
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = contact.name,
-                                        color = palette.ink,
-                                        fontSize = 13.5.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = contact.phoneNumber,
-                                        color = palette.inkMuted,
-                                        fontSize = 10.5.sp,
-                                        maxLines = 1
-                                    )
-                                }
-                                IconButton(
-                                    onClick = { onMessageContact(contact.phoneNumber) },
-                                    modifier = Modifier.size(32.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Outlined.Message,
-                                        contentDescription = "Message",
-                                        tint = palette.ink,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                }
-                                IconButton(
-                                    onClick = { onDialContact(contact.phoneNumber) },
-                                    modifier = Modifier.size(32.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Call,
-                                        contentDescription = "Call",
-                                        tint = palette.ink,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
                 if (bottomUpMatches.isEmpty() && state.t9ContactResults.isEmpty() && state.t9SecretRevealedProfiles.isEmpty()) {
                     val emptyShape = RoundedCornerShape(18.dp)
                     Column(
@@ -468,8 +386,8 @@ private fun T9QuickDialDrawerContent(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(emptyShape)
-                            .background(palette.glassSurface)
-                            .border(0.75.dp, palette.glassBorder, emptyShape)
+                            .background(if (palette.isLight) Color(0x9CFFFFFF) else Color(0x70263440))
+                            .border(0.9.dp, Color.White.copy(alpha = if (palette.isLight) 0.85f else 0.24f), emptyShape)
                             .padding(horizontal = 16.dp, vertical = 16.dp)
                     ) {
                         Text(
@@ -483,7 +401,7 @@ private fun T9QuickDialDrawerContent(
                             fontWeight = FontWeight.Medium
                         )
                         if (t9Digits.isNotEmpty()) {
-                            Spacer(modifier = Modifier.height(6.dp))
+                            Spacer(modifier = Modifier.height(8.dp))
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(999.dp))
@@ -504,155 +422,35 @@ private fun T9QuickDialDrawerContent(
                             }
                         }
                     }
-                } else if (bottomUpMatches.isNotEmpty()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        bottomUpMatches.forEachIndexed { idx, app ->
-                            val isTopMatch = idx == bottomUpMatches.lastIndex && t9Digits.isNotEmpty()
-                            val showActions = actionMenuAppId == app.id
-                            val isInActiveDeck = app.id in activeDeckAppIds
-                            val rowShape = RoundedCornerShape(18.dp)
-                            val rowBg = if (isTopMatch) palette.accentContainer else palette.glassSurface
-                            val rowInk = if (isTopMatch) palette.onAccentContainer else palette.ink
-                            val rowSub = if (isTopMatch) palette.onAccentContainer.copy(alpha = 0.78f) else palette.inkMuted
+                } else {
+                    // 1. 3D Perspective Cascading App Deck + Full-Width Hero Card with Inline Chips
+                    if (bottomUpMatches.isNotEmpty()) {
+                        T9CascadingResultDeck(
+                            bottomUpMatches = bottomUpMatches,
+                            state = state,
+                            iconCache = iconCache,
+                            activeDeckAppIds = activeDeckAppIds,
+                            actionMenuAppId = actionMenuAppId,
+                            onToggleActionMenu = { actionMenuAppId = it },
+                            onLaunchApp = onLaunchApp,
+                            onToggleAppInActiveDeck = onToggleAppInActiveDeck,
+                            onRenameApp = onRenameApp,
+                            onOpenAppInfo = onOpenAppInfo,
+                            onHideApp = onHideApp,
+                            onUninstallApp = onUninstallApp
+                        )
+                    }
 
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(rowShape)
-                                    .background(rowBg)
-                                    .border(
-                                        width = if (isTopMatch) 1.dp else 0.75.dp,
-                                        color = if (isTopMatch) palette.accent.copy(alpha = 0.55f) else palette.glassBorder,
-                                        shape = rowShape
-                                    )
-                                    .combinedClickable(
-                                        onClick = {
-                                            if (showActions) actionMenuAppId = null
-                                            else onLaunchApp(app)
-                                        },
-                                        onLongClick = {
-                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            actionMenuAppId = if (showActions) null else app.id
-                                        }
-                                    )
-                                    .padding(horizontal = 12.dp, vertical = if (isTopMatch) 10.dp else 8.dp)
-                            ) {
-                                val unreadCount = state.unreadCountsByPackage[app.packageName] ?: 0
-                                MonochromeGlassIcon(
-                                    app = app,
-                                    iconCache = iconCache,
-                                    size = if (isTopMatch) 44.dp else 38.dp,
-                                    cornerRadius = 12.dp,
-                                    shapeStyle = prefs.iconShapeStyle,
-                                    colorStyle = prefs.iconColorStyle,
-                                    renderStyle = prefs.iconRenderStyle,
-                                    iconPackPackage = prefs.iconPackPackage,
-                                    useBespokeVectors = prefs.useBespokeVectors,
-                                    hasUnreadDot = unreadCount > 0 || state.notificationsByPackage.containsKey(app.packageName),
-                                    unreadCount = unreadCount,
-                                    badgeStyle = prefs.notificationBadgeStyle,
-                                    railSide = railSide,
-                                    onClick = { onLaunchApp(app) },
-                                    onLongClick = { actionMenuAppId = if (showActions) null else app.id }
+                    // 2. Frosted Contact Match Card tucked right between Hero App Card & Query Bar (Mockup #1!)
+                    if (t9Digits.length >= 2 && state.t9ContactResults.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            state.t9ContactResults.take(2).forEach { contact ->
+                                T9FrostedContactCard(
+                                    contact = contact,
+                                    onDialContact = onDialContact,
+                                    onMessageContact = onMessageContact
                                 )
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        Text(
-                                            text = app.label,
-                                            color = rowInk,
-                                            fontSize = if (isTopMatch) 15.5.sp else 14.sp,
-                                            fontWeight = if (isTopMatch) FontWeight.SemiBold else FontWeight.Normal,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f, fill = false)
-                                        )
-                                        if (state.visibleProfileTabs.isEmpty() && app.profileType != AppProfileType.PERSONAL) {
-                                            ProfileBadgeChip(
-                                                type = app.profileType,
-                                                highlighted = isTopMatch
-                                            )
-                                        }
-                                    }
-                                    if (isTopMatch && !showActions) {
-                                        Text(
-                                            text = "Top match · Tap to launch",
-                                            color = rowSub,
-                                            fontSize = 11.sp
-                                        )
-                                    } else if (t9Digits.isEmpty() && idx == bottomUpMatches.lastIndex && !showActions) {
-                                        Text(
-                                            text = "Most frequent",
-                                            color = rowSub,
-                                            fontSize = 10.5.sp
-                                        )
-                                    }
-                                }
-
-                                if (showActions) {
-                                    IconButton(
-                                        onClick = {
-                                            actionMenuAppId = null
-                                            onToggleAppInActiveDeck(app.id)
-                                        },
-                                        modifier = Modifier.size(32.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = if (isInActiveDeck) Icons.Outlined.CheckCircle else Icons.Outlined.AddCircleOutline,
-                                            contentDescription = if (isInActiveDeck) "Remove from Deck" else "Add to Deck",
-                                            tint = rowInk,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
-                                    IconButton(
-                                        onClick = {
-                                            actionMenuAppId = null
-                                            onRenameApp(app.id)
-                                        },
-                                        modifier = Modifier.size(32.dp)
-                                    ) {
-                                        Icon(Icons.Outlined.Edit, "Rename", tint = rowInk, modifier = Modifier.size(17.dp))
-                                    }
-                                    IconButton(
-                                        onClick = {
-                                            actionMenuAppId = null
-                                            onOpenAppInfo(app)
-                                        },
-                                        modifier = Modifier.size(32.dp)
-                                    ) {
-                                        Icon(Icons.Outlined.Info, "App Info", tint = rowInk, modifier = Modifier.size(17.dp))
-                                    }
-                                    IconButton(
-                                        onClick = {
-                                            actionMenuAppId = null
-                                            onHideApp(app.id)
-                                        },
-                                        modifier = Modifier.size(32.dp)
-                                    ) {
-                                        Icon(Icons.Outlined.VisibilityOff, "Hide App", tint = rowInk, modifier = Modifier.size(17.dp))
-                                    }
-                                    IconButton(
-                                        onClick = {
-                                            actionMenuAppId = null
-                                            onUninstallApp(app)
-                                        },
-                                        modifier = Modifier.size(32.dp)
-                                    ) {
-                                        Icon(Icons.Outlined.DeleteOutline, "Uninstall", tint = rowInk, modifier = Modifier.size(17.dp))
-                                    }
-                                } else if (isTopMatch) {
-                                    Text(
-                                        text = "↵",
-                                        color = rowInk,
-                                        fontSize = 15.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        modifier = Modifier.padding(end = 4.dp)
-                                    )
-                                }
                             }
                         }
                     }
@@ -660,139 +458,13 @@ private fun T9QuickDialDrawerContent(
             }
         }
 
-        // Dial Readout Bar + 1-Tap QWERTY Universal Search Toggle
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            val readoutShape = RoundedCornerShape(999.dp)
-            Box(
-                modifier = Modifier
-                    .weight(1f, fill = false)
-                    .clip(readoutShape)
-                    .background(palette.glassSurface)
-                    .border(0.75.dp, palette.glassBorder, readoutShape)
-                    .padding(horizontal = 14.dp, vertical = 7.dp)
-            ) {
-                Text(
-                    text = if (t9Digits.isNotEmpty()) "T9: $t9Digits" else "Tap keys (e.g. 7-7, 2-2, 6-6)",
-                    color = if (t9Digits.isNotEmpty()) palette.ink else palette.inkMuted,
-                    fontSize = 12.sp,
-                    fontWeight = if (t9Digits.isNotEmpty()) FontWeight.SemiBold else FontWeight.Normal,
-                    letterSpacing = if (t9Digits.isNotEmpty()) 1.5.sp else 0.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            Spacer(modifier = Modifier.width(8.dp))
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                modifier = Modifier
-                    .clip(readoutShape)
-                    .background(palette.glassSurface)
-                    .border(0.75.dp, palette.glassBorder, readoutShape)
-                    .clickable {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onSwitchToAZ(true)
-                    }
-                    .padding(horizontal = 12.dp, vertical = 7.dp)
-            ) {
-                Icon(Icons.Outlined.Keyboard, "QWERTY Search", tint = palette.ink, modifier = Modifier.size(14.dp))
-                Text("QWERTY", color = palette.ink, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
-            }
-        }
-
-        // 3×4 Translucent Frosted Glass T9 Thumb Keypad
-        val keypadRows = listOf(
-            listOf("1" to "1 · #", "2" to "ABC", "3" to "DEF"),
-            listOf("4" to "GHI", "5" to "JKL", "6" to "MNO"),
-            listOf("7" to "PQRS", "8" to "TUV", "9" to "WXYZ"),
-            listOf("CLR" to "", "0" to "SPACE", "BACK" to "")
+        // Floating Translucent Sculpted Glass Keycap Matrix (T9 Mockup #1)
+        T9GlassKeycapMatrix(
+            t9Digits = t9Digits,
+            topMatchLabel = bottomUpMatches.lastOrNull()?.label,
+            onDigitsChange = onDigitsChange,
+            onSwitchToAZ = onSwitchToAZ
         )
-
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            keypadRows.forEach { rowKeys ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    rowKeys.forEach { (primary, sub) ->
-                        val keyShape = RoundedCornerShape(18.dp)
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(58.dp)
-                                .clip(keyShape)
-                                .background(palette.glassSurface)
-                                .border(0.9.dp, palette.glassBorder, keyShape)
-                                .combinedClickable(
-                                    onClick = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        when (primary) {
-                                            "CLR" -> onDigitsChange("")
-                                            "BACK" -> if (t9Digits.isNotEmpty()) onDigitsChange(t9Digits.dropLast(1))
-                                            else -> if (t9Digits.length < 10) onDigitsChange(t9Digits + primary)
-                                        }
-                                    },
-                                    onLongClick = {
-                                        if (primary == "BACK" || primary == "CLR") {
-                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            onDigitsChange("")
-                                        }
-                                    }
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            when (primary) {
-                                "BACK" -> {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Outlined.Backspace,
-                                        contentDescription = "Backspace",
-                                        tint = palette.ink,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
-                                "CLR" -> {
-                                    Text(
-                                        text = "CLR",
-                                        color = palette.inkMuted,
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        letterSpacing = 1.sp
-                                    )
-                                }
-                                else -> {
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Text(
-                                            text = primary,
-                                            color = palette.ink,
-                                            fontSize = 20.sp,
-                                            fontWeight = FontWeight.Light,
-                                            lineHeight = 22.sp
-                                        )
-                                        if (sub.isNotEmpty()) {
-                                            Text(
-                                                text = sub,
-                                                color = palette.inkMuted,
-                                                fontSize = 9.5.sp,
-                                                letterSpacing = 1.2.sp,
-                                                fontWeight = FontWeight.Medium
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
     }
 }
 

@@ -60,10 +60,31 @@ object SettingsSearchIndex {
         ),
         SettingsSearchEntry(
             id = "living_halo",
-            title = "Living Halo Progress Ring",
-            subtitle = "Live glowing arc for Battery, Timer, Music timeline & Weather temp/sky",
+            title = "Living Halo & Modular Smart Dome",
+            subtitle = "Live glowing arc for Battery, Timer, Music, Weather & Split Dual-Arc Devices/Steps",
             category = SettingsCategory.HOME_DECKS,
-            keywords = listOf("halo", "ring", "glow", "battery", "timer", "music", "weather", "arc", "orb", "dome")
+            keywords = listOf("halo", "ring", "glow", "battery", "timer", "music", "weather", "arc", "orb", "dome", "devices", "buds", "steps", "dual")
+        ),
+        SettingsSearchEntry(
+            id = "living_ambient_pill",
+            title = "Top Living Ambient Pill",
+            subtitle = "Live music waveform, focus countdown & upcoming meeting pill below the clock",
+            category = SettingsCategory.HOME_DECKS,
+            keywords = listOf("ambient", "pill", "island", "waveform", "music", "live", "top", "clock")
+        ),
+        SettingsSearchEntry(
+            id = "radial_edge_wheel",
+            title = "Radial Thumb Edge Wheel",
+            subtitle = "Swipe inward from the left or right edge for Flashlight, Screenshot, Voice Note, DND & QR",
+            category = SettingsCategory.HOME_DECKS,
+            keywords = listOf("radial", "edge", "wheel", "bezel", "quick", "flashlight", "screenshot", "voice", "dnd", "qr", "swipe")
+        ),
+        SettingsSearchEntry(
+            id = "depth_clock",
+            title = "3D Depth-Effect Clock (Obsidian Peaks)",
+            subtitle = "Obsidian Peaks mountain ridge softly overlaps the bottom edge of the hero clock",
+            category = SettingsCategory.HOME_DECKS,
+            keywords = listOf("depth", "3d", "obsidian", "peaks", "mountain", "clock", "parallax", "wallpaper")
         ),
         SettingsSearchEntry(
             id = "preferred_music_app",
@@ -289,6 +310,13 @@ object SettingsSearchIndex {
             subtitle = "Report a bug or suggest a feature on GitHub",
             category = SettingsCategory.SYSTEM_UPDATES,
             keywords = listOf("feedback", "bug", "report", "issue", "issues", "feature", "suggest", "github", "help")
+        ),
+        SettingsSearchEntry(
+            id = "share_setup",
+            title = "Share Your Spine Setup (QR & Setup Code)",
+            subtitle = "Generate a scannable QR card of your layout & colors, or import a friend's setup",
+            category = SettingsCategory.SYSTEM_UPDATES,
+            keywords = listOf("share", "setup", "qr", "code", "theme", "card", "export", "import", "reddit", "palette")
         ),
         SettingsSearchEntry(
             id = "backup_restore",

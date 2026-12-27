@@ -410,16 +410,17 @@ fun MonochromeGlassIcon(
 
         val effectiveCount = if (unreadCount > 0) unreadCount else if (hasUnreadDot) 1 else 0
         if (effectiveCount > 0 && badgeStyle != com.spinelauncher.data.NotificationBadgeStyle.OFF) {
-            val cutoutColor = if (palette.isLight) Color(0xFFE2EAE3) else Color(0xFF101713)
+            val cutoutColor = if (palette.isLight) Color(0xFFF4F8F6) else Color(0xFF0E1418)
             val badgeRed = Color(0xFFFF4D4F)
             if (badgeStyle == com.spinelauncher.data.NotificationBadgeStyle.COUNT) {
                 val badgeText = if (effectiveCount > 9) "9+" else effectiveCount.toString()
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .offset(x = 3.dp, y = (-3).dp)
-                        .defaultMinSize(minWidth = 19.dp)
-                        .height(19.dp)
+                        .offset(x = 5.dp, y = (-5).dp)
+                        .shadow(4.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.45f))
+                        .defaultMinSize(minWidth = 20.dp)
+                        .height(20.dp)
                         .clip(CircleShape)
                         .background(badgeRed)
                         .border(1.5.dp, cutoutColor, CircleShape)
@@ -429,17 +430,18 @@ fun MonochromeGlassIcon(
                     Text(
                         text = badgeText,
                         color = Color.White,
-                        fontSize = 9.5.sp,
+                        fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
-                        lineHeight = 9.5.sp
+                        lineHeight = 10.sp
                     )
                 }
             } else {
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .offset(x = 1.dp, y = (-1).dp)
-                        .size(9.dp)
+                        .offset(x = 3.dp, y = (-3).dp)
+                        .shadow(3.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.40f))
+                        .size(10.dp)
                         .clip(CircleShape)
                         .background(badgeRed)
                         .border(1.5.dp, cutoutColor, CircleShape)

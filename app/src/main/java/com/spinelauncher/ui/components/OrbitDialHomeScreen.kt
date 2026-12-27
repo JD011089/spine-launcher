@@ -130,7 +130,7 @@ import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-private enum class OrbitHubFace { CLOCK, MEDIA, TIMER, WEATHER }
+private enum class OrbitHubFace { CLOCK, MEDIA, TIMER, WEATHER, DEVICES }
 
 /**
  * Pure, unit-tested geometry solver for the Orbit Dial spatial hub.
@@ -225,7 +225,9 @@ class OrbitDialCallbacks(
     val onExpandShade: () -> Unit,
     val onDoubleTapSleep: () -> Unit,
     val onOpenGoogleFeed: () -> Unit,
-    val onOpenSettings: () -> Unit
+    val onOpenSettings: () -> Unit,
+    val onSelectCenterHubFace: (com.spinelauncher.data.CenterHubFace) -> Unit = {},
+    val onRequestEcosystemPermissions: () -> Unit = {}
 )
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -558,6 +560,14 @@ fun OrbitDialHomeScreen(
                             )
                         }
                     }
+
+                    LivingAmbientPill(
+                        state = state,
+                        onJumpToDomeFace = onSelectCenterHubFace,
+                        onOpenMusicAppOrPicker = onOpenMusicAppOrPicker,
+                        onOpenCalendarEvent = onOpenCalendarEvent,
+                        modifier = Modifier.padding(top = 8.dp)
+                    )
                     if (prefs.expressiveWidget != com.spinelauncher.data.ExpressiveHomeWidget.NONE) {
                         Spacer(modifier = Modifier.height(10.dp))
                         ExpressiveHomeWidgetHost(
@@ -599,6 +609,7 @@ fun OrbitDialHomeScreen(
                     onResetTimer = onResetTimer,
                     onCycleDeck = onCycleDeck,
                     onOpenDrawer = onOpenDrawer,
+                    onRequestEcosystemPermissions = onRequestEcosystemPermissions,
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
@@ -713,6 +724,7 @@ private fun OrbitDialSpatialStage(
     onResetTimer: () -> Unit,
     onCycleDeck: (Int) -> Unit,
     onOpenDrawer: () -> Unit,
+    onRequestEcosystemPermissions: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalSpinePalette.current
@@ -765,6 +777,7 @@ private fun OrbitDialSpatialStage(
             com.spinelauncher.data.CenterHubFace.MEDIA -> OrbitHubFace.MEDIA
             com.spinelauncher.data.CenterHubFace.TIMER -> OrbitHubFace.TIMER
             com.spinelauncher.data.CenterHubFace.WEATHER -> OrbitHubFace.WEATHER
+            com.spinelauncher.data.CenterHubFace.DEVICES -> OrbitHubFace.DEVICES
         }
 
         var mediaClockElapsedMs by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
@@ -781,12 +794,12 @@ private fun OrbitDialSpatialStage(
 
         val isMediaWavePlaying = hubFace == OrbitHubFace.MEDIA && state.nowPlaying?.isPlaying == true
         val animatedWaveAmpDp by animateFloatAsState(
-            targetValue = if (isMediaWavePlaying) 2.4f else 0f,
+            targetValue = if (isMediaWavePlaying) 2.2f else 0f,
             animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),
             label = "orbitHaloWaveAmp"
         )
 
-        // Living Halo Progress Ring state (all 4 faces live: Timer, Music timeline, Weather temp/sky, Battery)
+        // Living Halo Progress Ring state (all 5 faces live: Timer, Music timeline, Weather temp/sky, Devices Dual-Arc, Battery)
         val targetHaloProgress = when {
             state.isTimerRunning || hubFace == OrbitHubFace.TIMER ->
                 (state.timerSecondsRemaining / 900f).coerceIn(0.03f, 1f)
@@ -806,6 +819,7 @@ private fun OrbitDialSpatialStage(
             }
             hubFace == OrbitHubFace.WEATHER ->
                 Color(LivingHaloResolver.weatherColorArgb(state.weather))
+            hubFace == OrbitHubFace.DEVICES -> DUAL_HALO_PHONE_CYAN
             state.clockBattery.isCharging -> Color(0xFF34D399) // Charging Emerald
             state.clockBattery.batteryPercent <= 20 -> Color(0xFFFBBF24) // Low Battery Gold
             else -> palette.accent // Material You Dynamic Halo Accent
@@ -848,21 +862,50 @@ private fun OrbitDialSpatialStage(
 
             if (prefs.haloRingEnabled) {
                 val haloDiameterPx = hubDiameter.toPx() + 8.dp.toPx()
-                drawLivingHaloRing(
-                    center = Offset(size.width / 2f, size.height / 2f),
-                    haloDiameterPx = haloDiameterPx,
-                    progress = animatedHaloProgress,
-                    accentColor = animatedHaloColor,
-                    trackColor = palette.glassBorder.copy(alpha = 0.45f),
-                    bloomAlpha = (haloAlpha + 0.18f).coerceIn(0.24f, 0.48f),
-                    trackStrokePx = 2.5.dp.toPx(),
-                    bloomStrokePx = 8.5.dp.toPx(),
-                    coreStrokePx = 3.4.dp.toPx(),
-                    waveAmplitudePx = animatedWaveAmpDp.dp.toPx(),
-                    wavePhaseRad = haloWavePhaseRad,
-                    wavesPerFullCircle = 18f,
-                    showPlayheadDot = hubFace == OrbitHubFace.MEDIA && state.nowPlaying != null
-                )
+                if (hubFace == OrbitHubFace.DEVICES) {
+                    val eco = state.deviceEcosystem
+                    val phoneProg = (state.clockBattery.batteryPercent / 100f).coerceIn(0.05f, 1f)
+                    val btPct = eco.btBatteryPercent
+                    val stepProg = (eco.dailySteps.toFloat() / eco.stepGoal.coerceAtLeast(1).toFloat()).coerceIn(0.06f, 1f)
+                    val rightProg = if (btPct != null) (btPct / 100f).coerceIn(0.05f, 1f) else stepProg
+                    val rightLabel = if (btPct != null) {
+                        "${eco.btDeviceName ?: "BUDS"} $btPct%"
+                    } else {
+                        "STEPS ${(stepProg * 100).roundToInt()}%"
+                    }
+                    drawDualArcLivingHaloRing(
+                        center = Offset(size.width / 2f, size.height / 2f),
+                        haloDiameterPx = haloDiameterPx,
+                        leftProgress = phoneProg,
+                        rightProgress = rightProg,
+                        leftColor = DUAL_HALO_PHONE_CYAN,
+                        rightColor = DUAL_HALO_ACCESSORY_VIOLET,
+                        trackColor = palette.glassBorder.copy(alpha = 0.42f),
+                        bloomAlpha = (haloAlpha + 0.18f).coerceIn(0.24f, 0.48f),
+                        trackStrokePx = 2.5.dp.toPx(),
+                        bloomStrokePx = 8.5.dp.toPx(),
+                        coreStrokePx = 3.4.dp.toPx(),
+                        leftRimLabel = "PHONE ${state.clockBattery.batteryPercent}%",
+                        rightRimLabel = rightLabel,
+                        labelColorArgb = if (state.isLightMode) 0xCC1E293B.toInt() else 0xCCE2E8F0.toInt()
+                    )
+                } else {
+                    drawLivingHaloRing(
+                        center = Offset(size.width / 2f, size.height / 2f),
+                        haloDiameterPx = haloDiameterPx,
+                        progress = animatedHaloProgress,
+                        accentColor = animatedHaloColor,
+                        trackColor = palette.glassBorder.copy(alpha = 0.45f),
+                        bloomAlpha = (haloAlpha + 0.18f).coerceIn(0.24f, 0.48f),
+                        trackStrokePx = 2.5.dp.toPx(),
+                        bloomStrokePx = 8.5.dp.toPx(),
+                        coreStrokePx = 3.4.dp.toPx(),
+                        waveAmplitudePx = animatedWaveAmpDp.dp.toPx(),
+                        wavePhaseRad = haloWavePhaseRad,
+                        wavesPerFullCircle = 18f,
+                        showPlayheadDot = hubFace == OrbitHubFace.MEDIA && state.nowPlaying != null
+                    )
+                }
             }
         }
 
@@ -1059,6 +1102,7 @@ private fun OrbitDialSpatialStage(
                             OrbitHubFace.MEDIA -> onOpenMusicAppOrPicker()
                             OrbitHubFace.TIMER -> onExecuteQuickAction(QuickActionType.TIMER)
                             OrbitHubFace.WEATHER -> onOpenWeatherAppOrPicker()
+                            OrbitHubFace.DEVICES -> onRequestEcosystemPermissions()
                         }
                     },
                     onLongClick = {
@@ -1066,6 +1110,10 @@ private fun OrbitDialSpatialStage(
                             OrbitHubFace.MEDIA -> {
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 onOpenMusicAppPicker()
+                            }
+                            OrbitHubFace.TIMER -> {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onResetTimer()
                             }
                             OrbitHubFace.WEATHER -> {
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -1078,9 +1126,9 @@ private fun OrbitDialSpatialStage(
         ) {
             val safeArt = state.nowPlaying?.albumArt?.takeIf { !it.isRecycled }
             val showHubMusicArt = hubFace == OrbitHubFace.MEDIA && safeArt != null
-            if (showHubMusicArt && safeArt != null) {
+            if (showHubMusicArt) {
                 Image(
-                    bitmap = safeArt.asImageBitmap(),
+                    bitmap = safeArt!!.asImageBitmap(),
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
@@ -1321,47 +1369,12 @@ private fun OrbitDialSpatialStage(
                         }
 
                         OrbitHubFace.TIMER -> {
-                            val mins = state.timerSecondsRemaining / 60
-                            val secs = state.timerSecondsRemaining % 60
-                            Text(
-                                text = if (state.isTimerRunning) "FOCUS ACTIVE" else "FOCUS TIMER",
-                                color = animatedHaloColor,
-                                fontSize = 9.5.sp,
-                                letterSpacing = 1.4.sp,
-                                fontWeight = FontWeight.SemiBold
+                            FocusTimerDomeFace(
+                                secondsRemaining = state.timerSecondsRemaining,
+                                isRunning = state.isTimerRunning,
+                                accentColor = animatedHaloColor,
+                                onResetTimer = onResetTimer
                             )
-                            Spacer(modifier = Modifier.height(3.dp))
-                            Text(
-                                text = "%02d:%02d".format(mins, secs),
-                                color = palette.ink,
-                                fontSize = 32.sp,
-                                fontWeight = FontWeight.ExtraLight,
-                                letterSpacing = (-1).sp,
-                                maxLines = 1
-                            )
-                            Spacer(modifier = Modifier.height(5.dp))
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = if (state.isTimerRunning) "Tap to pause" else "Tap to start",
-                                    color = palette.inkMuted,
-                                    fontSize = 10.sp
-                                )
-                                if (state.timerSecondsRemaining != 900) {
-                                    Text(
-                                        text = "Reset",
-                                        color = palette.ink,
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        modifier = Modifier.clickable {
-                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                            onResetTimer()
-                                        }
-                                    )
-                                }
-                            }
                         }
 
                         OrbitHubFace.WEATHER -> {
@@ -1420,6 +1433,14 @@ private fun OrbitDialSpatialStage(
                                         .padding(horizontal = 6.dp, vertical = 1.dp)
                                 )
                             }
+                        }
+
+                        OrbitHubFace.DEVICES -> {
+                            ModularDevicesDomeFace(
+                                state = state,
+                                onCycleFace = onCycleCenterHubFace,
+                                onRequestEcosystemPermissions = onRequestEcosystemPermissions
+                            )
                         }
                     }
                 }

@@ -50,6 +50,54 @@ object StudioWallpaperManager {
             (h * scale).roundToInt().coerceAtLeast(640)
     }
 
+    private fun studioWallpaperDrawableRes(wallpaper: StudioWallpaper, isLight: Boolean): Int? = when (wallpaper) {
+        StudioWallpaper.OBSIDIAN_PEAKS -> if (isLight) com.spinelauncher.R.drawable.wp_obsidian_peaks_light else com.spinelauncher.R.drawable.wp_obsidian_peaks_dark
+        StudioWallpaper.NEBULA_AURORA -> if (isLight) com.spinelauncher.R.drawable.wp_nebula_aurora_light else com.spinelauncher.R.drawable.wp_nebula_aurora_dark
+        StudioWallpaper.EMERALD_GLASS -> if (isLight) com.spinelauncher.R.drawable.wp_emerald_glass_light else com.spinelauncher.R.drawable.wp_emerald_glass_dark
+        else -> null
+    }
+
+    private fun decodeCenterCroppedDrawable(context: Context, resId: Int, width: Int, height: Int): Bitmap? {
+        val raw = android.graphics.BitmapFactory.decodeResource(context.resources, resId) ?: return null
+        return try {
+            val out = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(out)
+            val scale = max(width.toFloat() / raw.width.toFloat(), height.toFloat() / raw.height.toFloat())
+            val dx = (width - raw.width * scale) / 2f
+            val dy = (height - raw.height * scale) / 2f
+            val matrix = android.graphics.Matrix().apply {
+                postScale(scale, scale)
+                postTranslate(dx, dy)
+            }
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+            canvas.drawBitmap(raw, matrix, paint)
+            out
+        } finally {
+            if (!raw.isRecycled) raw.recycle()
+        }
+    }
+
+    private const val SYNC_PREFS_NAME = "spine_wallpaper_sync"
+    private const val KEY_LAST_SYNCED_STAMP = "last_synced_stamp"
+    // Bump whenever built-in StudioWallpaper artwork changes so Android's WallpaperManager auto-refreshes
+    private const val ARTWORK_REV = "v3"
+
+    fun buildSyncStamp(wallpaper: StudioWallpaper, isLight: Boolean, target: StudioWallpaperTarget): String {
+        val effectiveLight = if (wallpaper.alwaysLight) true else isLight
+        return "$ARTWORK_REV:${wallpaper.name}:${if (effectiveLight) "L" else "D"}:${target.name}"
+    }
+
+    fun getLastSyncedStamp(context: Context): String? =
+        context.getSharedPreferences(SYNC_PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_LAST_SYNCED_STAMP, null)
+
+    private fun saveSyncedStamp(context: Context, stamp: String) {
+        context.getSharedPreferences(SYNC_PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_LAST_SYNCED_STAMP, stamp)
+            .apply()
+    }
+
     suspend fun applyStudioWallpaper(
         context: Context,
         wallpaper: StudioWallpaper,
@@ -62,10 +110,14 @@ object StudioWallpaperManager {
         }
         val metrics = context.resources.displayMetrics
         val (width, height) = computeRenderSize(metrics.widthPixels, metrics.heightPixels)
-        val bitmap = renderBitmap(wallpaper, isLight, width, height)
+        val effectiveLight = if (wallpaper.alwaysLight) true else isLight
+        val drawableRes = studioWallpaperDrawableRes(wallpaper, effectiveLight)
+        val bitmap = (drawableRes?.let { decodeCenterCroppedDrawable(context, it, width, height) })
+            ?: renderBitmap(wallpaper, effectiveLight, width, height)
         try {
             val flags = resolveWallpaperFlags(target)
             wm.setBitmap(bitmap, null, true, flags)
+            saveSyncedStamp(context, buildSyncStamp(wallpaper, effectiveLight, target))
             true
         } catch (_: Exception) {
             false
@@ -150,6 +202,9 @@ object StudioWallpaperManager {
 
         val effectiveLight = if (wallpaper.alwaysLight) true else isLight
         when (wallpaper) {
+            StudioWallpaper.OBSIDIAN_PEAKS -> drawObsidianPeaks(canvas, w, h, effectiveLight)
+            StudioWallpaper.NEBULA_AURORA -> drawNebulaAurora(canvas, w, h, effectiveLight)
+            StudioWallpaper.EMERALD_GLASS -> drawEmeraldGlass(canvas, w, h, effectiveLight)
             StudioWallpaper.SUNLIT_ATRIUM -> drawSunlitAtrium(canvas, w, h, effectiveLight)
             StudioWallpaper.OBSIDIAN_RIDGE -> drawObsidianRidge(canvas, w, h, effectiveLight)
             StudioWallpaper.BOTANICAL_MIST -> drawBotanicalMist(canvas, w, h, effectiveLight)
@@ -360,6 +415,247 @@ object StudioWallpaperManager {
         p.color = 0x188C7A62
         canvas.drawRect(w * 0.56f, 0f, w * 0.82f, h, p)
         drawRadialOrb(canvas, w * 0.52f, h * 0.30f, w * 0.78f, 0x52FDE68A.toInt())
+    }
+
+    private fun drawObsidianPeaks(canvas: Canvas, w: Float, h: Float, isLight: Boolean) {
+        val sky = if (isLight) {
+            intArrayOf(0xFFE7F0F2.toInt(), 0xFFD5E4E7.toInt(), 0xFFC5D7DB.toInt(), 0xFF9EB4BC.toInt())
+        } else {
+            intArrayOf(0xFF0A1116.toInt(), 0xFF101C23.toInt(), 0xFF172730.toInt(), 0xFF070C10.toInt())
+        }
+        val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(
+                0f, 0f, 0f, h,
+                sky,
+                floatArrayOf(0f, 0.24f, 0.42f, 1f),
+                Shader.TileMode.CLAMP
+            )
+        }
+        canvas.drawRect(0f, 0f, w, h, bgPaint)
+
+        // Luminous horizon mist glow behind central peak
+        val mistColor = if (isLight) 0x88FFFFFF.toInt() else 0x385EEAD4.toInt()
+        drawRadialOrb(canvas, w * 0.50f, h * 0.29f, w * 0.72f, mistColor)
+
+        // Subtle star glints in dark mode upper sky
+        if (!isLight) {
+            val starPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x55CFEAE5.toInt() }
+            val stars = arrayOf(
+                0.14f to 0.08f, 0.28f to 0.06f, 0.42f to 0.11f, 0.66f to 0.07f,
+                0.82f to 0.10f, 0.91f to 0.14f, 0.19f to 0.17f, 0.76f to 0.18f
+            )
+            for ((sx, sy) in stars) {
+                canvas.drawCircle(w * sx, h * sy, w * 0.0024f, starPaint)
+            }
+        }
+
+        // Far misty mountain silhouette range
+        val farPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = if (isLight) 0xFFB4C8CE.toInt() else 0xFF1B2B33.toInt()
+        }
+        canvas.drawPath(
+            Path().apply {
+                moveTo(0f, h * 0.34f)
+                lineTo(w * 0.12f, h * 0.305f)
+                lineTo(w * 0.27f, h * 0.335f)
+                lineTo(w * 0.44f, h * 0.285f)
+                lineTo(w * 0.61f, h * 0.32f)
+                lineTo(w * 0.78f, h * 0.292f)
+                lineTo(w * 0.92f, h * 0.328f)
+                lineTo(w, h * 0.305f)
+                lineTo(w, h)
+                lineTo(0f, h)
+                close()
+            },
+            farPaint
+        )
+
+        // Hero faceted Obsidian Peak (center ridge rising to y=0.220)
+        val heroPath = Path().apply {
+            moveTo(0f, h * 0.40f)
+            lineTo(w * 0.14f, h * 0.355f)
+            lineTo(w * 0.30f, h * 0.305f)
+            lineTo(w * 0.41f, h * 0.262f)
+            lineTo(w * 0.495f, h * 0.220f)
+            lineTo(w * 0.60f, h * 0.275f)
+            lineTo(w * 0.75f, h * 0.335f)
+            lineTo(w * 0.89f, h * 0.378f)
+            lineTo(w, h * 0.42f)
+            lineTo(w, h)
+            lineTo(0f, h)
+            close()
+        }
+        val heroFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(
+                w * 0.25f, h * 0.22f, w * 0.75f, h * 0.75f,
+                if (isLight) intArrayOf(0xFF9EB6BE.toInt(), 0xFF7D99A3.toInt(), 0xFF66838E.toInt())
+                else intArrayOf(0xFF1A2D34.toInt(), 0xFF0E1A20.toInt(), 0xFF070C10.toInt()),
+                null,
+                Shader.TileMode.CLAMP
+            )
+        }
+        canvas.drawPath(heroPath, heroFill)
+
+        // Right shadowed facet of hero peak
+        val shadowFacet = Path().apply {
+            moveTo(w * 0.495f, h * 0.220f)
+            lineTo(w * 0.46f, h * 0.305f)
+            lineTo(w * 0.50f, h * 0.40f)
+            lineTo(w * 0.74f, h * 0.49f)
+            lineTo(w, h * 0.42f)
+            lineTo(w * 0.89f, h * 0.378f)
+            lineTo(w * 0.75f, h * 0.335f)
+            lineTo(w * 0.60f, h * 0.275f)
+            close()
+        }
+        val facetPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = if (isLight) 0x3347646E.toInt() else 0x99060A0D.toInt()
+        }
+        canvas.drawPath(shadowFacet, facetPaint)
+
+        // Overlapping lower ridges for crisp 3D depth layers
+        val midRidge = Path().apply {
+            moveTo(0f, h * 0.46f)
+            lineTo(w * 0.22f, h * 0.388f)
+            lineTo(w * 0.38f, h * 0.338f)
+            lineTo(w * 0.51f, h * 0.418f)
+            lineTo(w * 0.69f, h * 0.468f)
+            lineTo(w, h * 0.53f)
+            lineTo(w, h)
+            lineTo(0f, h)
+            close()
+        }
+        val midFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(
+                0f, h * 0.34f, 0f, h * 0.86f,
+                if (isLight) intArrayOf(0xFF8AA4AE.toInt(), 0xFF6B8893.toInt())
+                else intArrayOf(0xFF14242A.toInt(), 0xFF070C10.toInt()),
+                null,
+                Shader.TileMode.CLAMP
+            )
+        }
+        canvas.drawPath(midRidge, midFill)
+
+        val frontRidge = Path().apply {
+            moveTo(0f, h * 0.59f)
+            lineTo(w * 0.18f, h * 0.528f)
+            lineTo(w * 0.40f, h * 0.458f)
+            lineTo(w * 0.58f, h * 0.420f)
+            lineTo(w * 0.74f, h * 0.505f)
+            lineTo(w, h * 0.61f)
+            lineTo(w, h)
+            lineTo(0f, h)
+            close()
+        }
+        val frontFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(
+                0f, h * 0.42f, 0f, h,
+                if (isLight) intArrayOf(0xFF77949F.toInt(), 0xFF5D7A85.toInt())
+                else intArrayOf(0xFF0F1B20.toInt(), 0xFF060A0D.toInt()),
+                null,
+                Shader.TileMode.CLAMP
+            )
+        }
+        canvas.drawPath(frontRidge, frontFill)
+
+        // Luminous glowing aqua-emerald rim strokes along the ridge crests
+        val glowColor = if (isLight) 0xAAFFFFFF.toInt() else 0x523CE8C2.toInt()
+        val coreColor = if (isLight) 0xDDF0FFFA.toInt() else 0xD86AF7D7.toInt()
+        val rimPaths = listOf(
+            Path().apply {
+                moveTo(0f, h * 0.40f)
+                lineTo(w * 0.14f, h * 0.355f)
+                lineTo(w * 0.30f, h * 0.305f)
+                lineTo(w * 0.41f, h * 0.262f)
+                lineTo(w * 0.495f, h * 0.220f)
+                lineTo(w * 0.60f, h * 0.275f)
+                lineTo(w * 0.75f, h * 0.335f)
+                lineTo(w * 0.89f, h * 0.378f)
+                lineTo(w, h * 0.42f)
+            },
+            Path().apply {
+                moveTo(0f, h * 0.46f)
+                lineTo(w * 0.22f, h * 0.388f)
+                lineTo(w * 0.38f, h * 0.338f)
+                lineTo(w * 0.51f, h * 0.418f)
+                lineTo(w * 0.69f, h * 0.468f)
+            },
+            Path().apply {
+                moveTo(w * 0.18f, h * 0.528f)
+                lineTo(w * 0.40f, h * 0.458f)
+                lineTo(w * 0.58f, h * 0.420f)
+                lineTo(w * 0.74f, h * 0.505f)
+            }
+        )
+        val bloomPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            color = glowColor
+            strokeWidth = w * 0.014f
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+        }
+        val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            color = coreColor
+            strokeWidth = w * 0.0036f
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+        }
+        for (rp in rimPaths) {
+            canvas.drawPath(rp, bloomPaint)
+            canvas.drawPath(rp, rimPaint)
+        }
+    }
+
+    private fun drawNebulaAurora(canvas: Canvas, w: Float, h: Float, isLight: Boolean) {
+        drawVerticalGradient(
+            canvas, w, h,
+            if (isLight) intArrayOf(0xFFEEF5FA.toInt(), 0xFFE2EEF7.toInt(), 0xFFEAE6F8.toInt())
+            else intArrayOf(0xFF070C15.toInt(), 0xFF0B1424.toInt(), 0xFF101325.toInt(), 0xFF070912.toInt())
+        )
+        drawRadialOrb(canvas, w * 0.22f, h * 0.36f, w * 0.85f, if (isLight) 0x555EEAD4.toInt() else 0x452DD4BF.toInt())
+        drawRadialOrb(canvas, w * 0.82f, h * 0.44f, w * 0.85f, if (isLight) 0x55C084FC.toInt() else 0x4CA855F7.toInt())
+
+        val r1 = Path().apply {
+            moveTo(-w * 0.1f, h * 0.30f)
+            cubicTo(w * 0.28f, h * 0.48f, w * 0.62f, h * 0.44f, w * 1.1f, h * 0.26f)
+        }
+        val r2 = Path().apply {
+            moveTo(-w * 0.1f, h * 0.64f)
+            cubicTo(w * 0.24f, h * 0.44f, w * 0.66f, h * 0.50f, w * 1.1f, h * 0.66f)
+        }
+        val p1 = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = w * 0.12f
+            strokeCap = Paint.Cap.ROUND
+            shader = LinearGradient(0f, 0f, w, 0f, intArrayOf(0x002DD4BF, 0xAA38BDF8.toInt(), 0xBB818CF8.toInt(), 0x88C084FC.toInt()), null, Shader.TileMode.CLAMP)
+        }
+        val p2 = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = w * 0.10f
+            strokeCap = Paint.Cap.ROUND
+            shader = LinearGradient(0f, 0f, w, 0f, intArrayOf(0x6634D399.toInt(), 0x9938BDF8.toInt(), 0xAAA855F7.toInt(), 0x00EC4899), null, Shader.TileMode.CLAMP)
+        }
+        canvas.drawPath(r1, p1)
+        canvas.drawPath(r2, p2)
+    }
+
+    private fun drawEmeraldGlass(canvas: Canvas, w: Float, h: Float, isLight: Boolean) {
+        drawVerticalGradient(
+            canvas, w, h,
+            if (isLight) intArrayOf(0xFFE7F2EE.toInt(), 0xFFD2E6DF.toInt(), 0xFFBED8CF.toInt())
+            else intArrayOf(0xFF142723.toInt(), 0xFF0E1D1B.toInt(), 0xFF0A1413.toInt(), 0xFF070F0E.toInt())
+        )
+        drawRadialOrb(canvas, w * 0.85f, h * 0.12f, w * 0.88f, if (isLight) 0x66FFFFFF.toInt() else 0x525EEAD4.toInt())
+        drawRadialOrb(canvas, w * 0.14f, h * 0.46f, w * 0.48f, if (isLight) 0x44FFFFFF.toInt() else 0x285EEAD4.toInt())
+        drawRadialOrb(canvas, w * 0.72f, h * 0.60f, w * 0.56f, if (isLight) 0x3899F6E4.toInt() else 0x222DD4BF.toInt())
+        val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = w * 0.004f
+            color = if (isLight) 0x66FFFFFF.toInt() else 0x1AFFFFFF.toInt()
+        }
+        canvas.drawCircle(w * 0.14f, h * 0.46f, w * 0.41f, rim)
+        canvas.drawCircle(w * 0.72f, h * 0.60f, w * 0.48f, rim)
     }
 
     private fun drawVerticalGradient(canvas: Canvas, w: Float, h: Float, colors: IntArray) {

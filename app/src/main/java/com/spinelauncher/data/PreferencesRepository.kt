@@ -85,6 +85,10 @@ class PreferencesRepository(private val context: Context) {
         val AUTO_DAY_NIGHT_WALLPAPER_PAIR = booleanPreferencesKey("auto_day_night_wallpaper_pair")
         val LIGHT_STUDIO_WALLPAPER = stringPreferencesKey("light_studio_wallpaper")
         val DARK_STUDIO_WALLPAPER = stringPreferencesKey("dark_studio_wallpaper")
+        val LIVING_AMBIENT_PILL_ENABLED = booleanPreferencesKey("living_ambient_pill_enabled")
+        val RADIAL_EDGE_WHEEL_ENABLED = booleanPreferencesKey("radial_edge_wheel_enabled")
+        val RADIAL_EDGE_WHEEL_SIDE = stringPreferencesKey("radial_edge_wheel_side")
+        val DEPTH_CLOCK_ENABLED = booleanPreferencesKey("depth_clock_enabled")
     }
 
     val prefs: Flow<LauncherPrefs> = context.spineDataStore.data.map { p ->
@@ -207,7 +211,13 @@ class PreferencesRepository(private val context: Context) {
                 ?: StudioWallpaper.PORCELAIN_DAWN,
             darkStudioWallpaper = p[Keys.DARK_STUDIO_WALLPAPER]
                 ?.let { runCatching { StudioWallpaper.valueOf(it) }.getOrNull() }
-                ?: StudioWallpaper.DEEP_AURORA
+                ?: StudioWallpaper.OBSIDIAN_PEAKS,
+            livingAmbientPillEnabled = p[Keys.LIVING_AMBIENT_PILL_ENABLED] ?: true,
+            radialEdgeWheelEnabled = p[Keys.RADIAL_EDGE_WHEEL_ENABLED] ?: true,
+            radialEdgeWheelSide = p[Keys.RADIAL_EDGE_WHEEL_SIDE]
+                ?.let { runCatching { RailSide.valueOf(it) }.getOrNull() }
+                ?: RailSide.RIGHT,
+            depthClockEnabled = p[Keys.DEPTH_CLOCK_ENABLED] ?: true
         )
     }
 
@@ -514,7 +524,27 @@ class PreferencesRepository(private val context: Context) {
             p[Keys.AUTO_DAY_NIGHT_WALLPAPER_PAIR] = restored.autoDayNightWallpaperPair
             p[Keys.LIGHT_STUDIO_WALLPAPER] = restored.lightStudioWallpaper.name
             p[Keys.DARK_STUDIO_WALLPAPER] = restored.darkStudioWallpaper.name
+            p[Keys.LIVING_AMBIENT_PILL_ENABLED] = restored.livingAmbientPillEnabled
+            p[Keys.RADIAL_EDGE_WHEEL_ENABLED] = restored.radialEdgeWheelEnabled
+            p[Keys.RADIAL_EDGE_WHEEL_SIDE] = restored.radialEdgeWheelSide.name
+            p[Keys.DEPTH_CLOCK_ENABLED] = restored.depthClockEnabled
         }
+    }
+
+    suspend fun setLivingAmbientPillEnabled(enabled: Boolean) {
+        context.spineDataStore.edit { it[Keys.LIVING_AMBIENT_PILL_ENABLED] = enabled }
+    }
+
+    suspend fun setRadialEdgeWheelEnabled(enabled: Boolean) {
+        context.spineDataStore.edit { it[Keys.RADIAL_EDGE_WHEEL_ENABLED] = enabled }
+    }
+
+    suspend fun setRadialEdgeWheelSide(side: RailSide) {
+        context.spineDataStore.edit { it[Keys.RADIAL_EDGE_WHEEL_SIDE] = side.name }
+    }
+
+    suspend fun setDepthClockEnabled(enabled: Boolean) {
+        context.spineDataStore.edit { it[Keys.DEPTH_CLOCK_ENABLED] = enabled }
     }
 
     suspend fun setPreferredMusicAppId(appId: String?) {

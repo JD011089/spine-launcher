@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.nativeCanvas
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -162,3 +163,164 @@ internal fun buildWavyCircularArcPath(
     }
     return path
 }
+
+/**
+ * Renders the split Dual-Arc Living Halo Ring from Mockup #3 for the Modular Smart Dome:
+ * - Left glowing cyan arc: Phone Battery % (with curved rim label e.g. "PHONE 84%")
+ * - Right glowing violet arc: Connected Bluetooth Earbuds/Watch % or Daily Step Goal % (e.g. "BUDS 92%")
+ */
+internal fun DrawScope.drawDualArcLivingHaloRing(
+    center: Offset,
+    haloDiameterPx: Float,
+    leftProgress: Float,
+    rightProgress: Float,
+    leftColor: Color,
+    rightColor: Color,
+    trackColor: Color,
+    bloomAlpha: Float,
+    trackStrokePx: Float,
+    bloomStrokePx: Float,
+    coreStrokePx: Float,
+    leftRimLabel: String,
+    rightRimLabel: String,
+    labelColorArgb: Int
+) {
+    val baseRadius = haloDiameterPx / 2f
+    if (baseRadius <= 4f) return
+    val topLeft = Offset(center.x - baseRadius, center.y - baseRadius)
+    val arcSize = Size(haloDiameterPx, haloDiameterPx)
+
+    // Left hemisphere track: 102° -> 258° (156° span, sweeping clockwise from bottom-left up to top-left)
+    val leftStart = 102f
+    val maxHalfSweep = 156f
+    // Right hemisphere track: -78° -> +78° (156° span, sweeping clockwise from top-right down to bottom-right)
+    val rightStart = -78f
+
+    drawArc(
+        color = trackColor,
+        startAngle = leftStart,
+        sweepAngle = maxHalfSweep,
+        useCenter = false,
+        topLeft = topLeft,
+        size = arcSize,
+        style = Stroke(width = trackStrokePx, cap = StrokeCap.Round)
+    )
+    drawArc(
+        color = trackColor,
+        startAngle = rightStart,
+        sweepAngle = maxHalfSweep,
+        useCenter = false,
+        topLeft = topLeft,
+        size = arcSize,
+        style = Stroke(width = trackStrokePx, cap = StrokeCap.Round)
+    )
+
+    // Active Left Cyan Arc (anchored from bottom-left upward, multi-layer neon bloom matching Mockup #3)
+    val leftSweep = maxHalfSweep * leftProgress.coerceIn(0.05f, 1f)
+    drawArc(
+        color = leftColor.copy(alpha = (bloomAlpha * 0.42f).coerceIn(0.10f, 0.28f)),
+        startAngle = leftStart,
+        sweepAngle = leftSweep,
+        useCenter = false,
+        topLeft = topLeft,
+        size = arcSize,
+        style = Stroke(width = bloomStrokePx * 1.75f, cap = StrokeCap.Round)
+    )
+    drawArc(
+        color = leftColor.copy(alpha = (bloomAlpha * 0.85f).coerceIn(0.22f, 0.52f)),
+        startAngle = leftStart,
+        sweepAngle = leftSweep,
+        useCenter = false,
+        topLeft = topLeft,
+        size = arcSize,
+        style = Stroke(width = bloomStrokePx, cap = StrokeCap.Round)
+    )
+    drawArc(
+        color = leftColor,
+        startAngle = leftStart,
+        sweepAngle = leftSweep,
+        useCenter = false,
+        topLeft = topLeft,
+        size = arcSize,
+        style = Stroke(width = coreStrokePx, cap = StrokeCap.Round)
+    )
+    drawArc(
+        color = Color.White.copy(alpha = 0.48f),
+        startAngle = leftStart,
+        sweepAngle = leftSweep,
+        useCenter = false,
+        topLeft = topLeft,
+        size = arcSize,
+        style = Stroke(width = coreStrokePx * 0.36f, cap = StrokeCap.Round)
+    )
+
+    // Active Right Violet Arc (sweeping from top-right downward, multi-layer neon bloom matching Mockup #3)
+    val rightSweep = maxHalfSweep * rightProgress.coerceIn(0.05f, 1f)
+    drawArc(
+        color = rightColor.copy(alpha = (bloomAlpha * 0.42f).coerceIn(0.10f, 0.28f)),
+        startAngle = rightStart,
+        sweepAngle = rightSweep,
+        useCenter = false,
+        topLeft = topLeft,
+        size = arcSize,
+        style = Stroke(width = bloomStrokePx * 1.75f, cap = StrokeCap.Round)
+    )
+    drawArc(
+        color = rightColor.copy(alpha = (bloomAlpha * 0.85f).coerceIn(0.22f, 0.52f)),
+        startAngle = rightStart,
+        sweepAngle = rightSweep,
+        useCenter = false,
+        topLeft = topLeft,
+        size = arcSize,
+        style = Stroke(width = bloomStrokePx, cap = StrokeCap.Round)
+    )
+    drawArc(
+        color = rightColor,
+        startAngle = rightStart,
+        sweepAngle = rightSweep,
+        useCenter = false,
+        topLeft = topLeft,
+        size = arcSize,
+        style = Stroke(width = coreStrokePx, cap = StrokeCap.Round)
+    )
+    drawArc(
+        color = Color.White.copy(alpha = 0.44f),
+        startAngle = rightStart,
+        sweepAngle = rightSweep,
+        useCenter = false,
+        topLeft = topLeft,
+        size = arcSize,
+        style = Stroke(width = coreStrokePx * 0.36f, cap = StrokeCap.Round)
+    )
+
+    // Crisp curved micro-labels centered cleanly inside the recessed outer bezel channel ("PHONE 84%" / "BUDS 92%")
+    val labelRadius = baseRadius + coreStrokePx * 2.55f
+    val labelRect = android.graphics.RectF(
+        center.x - labelRadius,
+        center.y - labelRadius,
+        center.x + labelRadius,
+        center.y + labelRadius
+    )
+    val textPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = labelColorArgb
+        textSize = (baseRadius * 0.118f).coerceIn(13f, 20f)
+        textAlign = android.graphics.Paint.Align.CENTER
+        letterSpacing = 0.08f
+        typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
+    }
+
+    val nativeCanvas = drawContext.canvas.nativeCanvas
+    if (leftRimLabel.isNotBlank()) {
+        val leftTextPath = android.graphics.Path().apply {
+            addArc(labelRect, 198f, 64f)
+        }
+        nativeCanvas.drawTextOnPath(leftRimLabel, leftTextPath, 0f, 0f, textPaint)
+    }
+    if (rightRimLabel.isNotBlank()) {
+        val rightTextPath = android.graphics.Path().apply {
+            addArc(labelRect, -82f, 64f)
+        }
+        nativeCanvas.drawTextOnPath(rightRimLabel, rightTextPath, 0f, 0f, textPaint)
+    }
+}
+

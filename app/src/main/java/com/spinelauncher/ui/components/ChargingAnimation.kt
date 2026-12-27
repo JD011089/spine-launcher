@@ -128,7 +128,9 @@ fun ChargingAnimation(
                 }
         ) {
             when (layout) {
-                HomeLayout.THUMB_ARC -> ThumbArcCharge(fill, level, statusText, accent, ink, inkMuted, phase, pulse)
+                HomeLayout.THUMB_ARC,
+                HomeLayout.NEBULA_CONSOLE,
+                HomeLayout.CRESCENT_BAR -> ThumbArcCharge(fill, level, statusText, accent, ink, inkMuted, phase, pulse)
                 HomeLayout.ORBIT_DIAL -> OrbitDialCharge(fill, level, statusText, accent, ink, inkMuted, phase, pulse)
                 HomeLayout.SPINE_RAIL -> SpineRailCharge(fill, level, statusText, accent, ink, inkMuted, phase, pulse, railSide)
             }

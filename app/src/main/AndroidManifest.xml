@@ -24,6 +24,12 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Apply Spine Studio wallpapers directly to Android Home Screen and/or Lock Screen (zero swipe-home flash) -->
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
+    <!-- Optional: Live Bluetooth earbuds/watch battery arc in the Modular Smart Dome -->
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <!-- Optional: Live daily step counter in the Modular Smart Dome -->
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
+    <!-- Optional: 1-tap Do Not Disturb toggle from the Radial Thumb Edge Wheel -->
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
 
     <application
         android:allowBackup="true"

@@ -4,6 +4,7 @@ import android.os.Build
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,10 +28,16 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import com.spinelauncher.R
 import com.spinelauncher.data.RailSide
 import com.spinelauncher.data.StudioWallpaper
 
@@ -315,6 +322,9 @@ fun SpineArchitecturalBackdrop(
 ) {
     val effectiveLight = if (wallpaper.alwaysLight) true else isLight
     when (wallpaper) {
+        StudioWallpaper.OBSIDIAN_PEAKS -> ObsidianPeaksBackdrop(effectiveLight, modifier)
+        StudioWallpaper.NEBULA_AURORA -> NebulaAuroraBackdrop(effectiveLight, modifier)
+        StudioWallpaper.EMERALD_GLASS -> EmeraldGlassBackdrop(effectiveLight, modifier)
         StudioWallpaper.SUNLIT_ATRIUM -> SunlitAtriumBackdrop(effectiveLight, modifier)
         StudioWallpaper.OBSIDIAN_RIDGE -> ObsidianRidgeBackdrop(effectiveLight, modifier)
         StudioWallpaper.BOTANICAL_MIST -> BotanicalMistBackdrop(effectiveLight, modifier)
@@ -642,3 +652,54 @@ private fun SandstoneMistBackdrop(modifier: Modifier) {
         }
     }
 }
+
+/**
+ * High-resolution Obsidian Peaks wallpaper (Mockup #2) — lush layered obsidian mountain peaks
+ * with luminous cyan-emerald bioluminescent ridge highlights (and frosted Alpine Mist in Light mode).
+ */
+@Composable
+private fun ObsidianPeaksBackdrop(isLight: Boolean, modifier: Modifier) {
+    Image(
+        painter = painterResource(
+            id = if (isLight) R.drawable.wp_obsidian_peaks_light else R.drawable.wp_obsidian_peaks_dark
+        ),
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = modifier.fillMaxSize()
+    )
+}
+
+/**
+ * High-resolution Nebula Aurora wallpaper (Mockup #3) — flowing translucent cyan, emerald &
+ * electric-violet silk light waves (with a pearl-aqua-lavender silk edition in Light mode).
+ */
+@Composable
+private fun NebulaAuroraBackdrop(isLight: Boolean, modifier: Modifier) {
+    Image(
+        painter = painterResource(
+            id = if (isLight) R.drawable.wp_nebula_aurora_light else R.drawable.wp_nebula_aurora_dark
+        ),
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = modifier.fillMaxSize()
+    )
+}
+
+/**
+ * High-resolution Emerald Glass wallpaper (Mockup #4) — deep obsidian-emerald volumetric frosted
+ * glass spheres with luminous seafoam rim caustics (and alabaster-mint glass spheres in Light mode).
+ */
+@Composable
+private fun EmeraldGlassBackdrop(isLight: Boolean, modifier: Modifier) {
+    Image(
+        painter = painterResource(
+            id = if (isLight) R.drawable.wp_emerald_glass_light else R.drawable.wp_emerald_glass_dark
+        ),
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = modifier.fillMaxSize()
+    )
+}
+
+
+

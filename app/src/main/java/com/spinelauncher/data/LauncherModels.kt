@@ -23,6 +23,8 @@ enum class DrawerMode {
 
 enum class HomeLayout {
     THUMB_ARC,
+    NEBULA_CONSOLE,
+    CRESCENT_BAR,
     ORBIT_DIAL,
     SPINE_RAIL
 }
@@ -79,7 +81,8 @@ enum class CenterHubFace {
     PRIMARY,
     MEDIA,
     TIMER,
-    WEATHER
+    WEATHER,
+    DEVICES
 }
 
 enum class QuickActionType(val label: String) {
@@ -96,8 +99,12 @@ enum class QuickActionType(val label: String) {
 enum class StudioWallpaper(
     val title: String,
     val subtitle: String,
-    val alwaysLight: Boolean = false
+    val alwaysLight: Boolean = false,
+    val supportsDepthClock: Boolean = false
 ) {
+    OBSIDIAN_PEAKS("Obsidian Peaks", "Depth 3D • Glowing obsidian ridges", supportsDepthClock = true),
+    NEBULA_AURORA("Nebula Aurora", "Mockup #3 • Cyan-violet aurora ribbons"),
+    EMERALD_GLASS("Emerald Glass", "Mockup #4 • Luminous sage glass orbs"),
     SUNLIT_ATRIUM("Sunlit Atrium", "Day/Night • Window light"),
     OBSIDIAN_RIDGE("Obsidian Ridge", "Day/Night • Mountain ridge"),
     BOTANICAL_MIST("Botanical Mist", "Day/Night • Soft sage"),
@@ -266,7 +273,12 @@ data class LauncherPrefs(
     val showOtherDeckAlerts: Boolean = true,
     val autoDayNightWallpaperPair: Boolean = false,
     val lightStudioWallpaper: StudioWallpaper = StudioWallpaper.PORCELAIN_DAWN,
-    val darkStudioWallpaper: StudioWallpaper = StudioWallpaper.DEEP_AURORA,
+    val darkStudioWallpaper: StudioWallpaper = StudioWallpaper.OBSIDIAN_PEAKS,
+    // v2.5 Modular Smart Dome, Living Ambient Pill, Radial Edge Wheel & Depth Clock
+    val livingAmbientPillEnabled: Boolean = true,
+    val radialEdgeWheelEnabled: Boolean = true,
+    val radialEdgeWheelSide: RailSide = RailSide.RIGHT,
+    val depthClockEnabled: Boolean = true,
 ) {
     companion object {
         const val GOOGLE_WEATHER_APP_ID = "__spine_google_weather__"
@@ -285,6 +297,23 @@ data class LauncherPrefs(
         if (hideOtherProfiles) add(AppProfileType.OTHER)
     }
 }
+
+data class ConnectedBtDevice(
+    val shortName: String,
+    val fullName: String,
+    val batteryPercent: Int?
+)
+
+data class DeviceEcosystemState(
+    val btDeviceName: String? = null,
+    val btBatteryPercent: Int? = null,
+    val connectedDevices: List<ConnectedBtDevice> = emptyList(),
+    val dailySteps: Int = 0,
+    val stepGoal: Int = 8000,
+    val hasBluetoothPermission: Boolean = false,
+    val hasActivityPermission: Boolean = false,
+    val isDndActive: Boolean = false
+)
 
 data class OffScreenDeckAlert(
     val deckIndex: Int,
