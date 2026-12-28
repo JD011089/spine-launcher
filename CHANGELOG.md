@@ -1,3 +1,9 @@
+# What's New in Spine Launcher v2.5.6
+
+- **Accurate step progress** — The Steps page now uses the entire ring for your daily goal. Zero steps shows 0%, even when Bluetooth accessories are connected.
+- **Step sensor status** — Spine tells you when Physical activity access is off or the step sensor is unavailable. Tap the step count to learn when tracking starts.
+- **Music controls** — Tap the access prompt on Music to open Android’s Notification access settings or reconnect the listener. Long-press Music to choose your player.
+
 # What's New in Spine Launcher v2.5.5
 
 - **2 New Home Layouts — Nebula Console & Crescent Bar:** Pick from **5 spatial one-handed home layouts** in **Settings → Home & Decks**:
