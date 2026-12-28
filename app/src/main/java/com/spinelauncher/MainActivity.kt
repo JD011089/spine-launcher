@@ -1,5 +1,8 @@
 package com.spinelauncher
 
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import android.Manifest
 import android.app.Activity
 import android.appwidget.AppWidgetManager
@@ -32,6 +35,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.layout.Column
+import com.spinelauncher.data.WeatherStatus
 import com.spinelauncher.service.SpineNotificationService
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -175,6 +181,37 @@ private fun SpineLauncherRoot(
     ) { granted ->
         viewModel.refreshGlances()
         if (granted) viewModel.showStatusToast("Contacts search active ✓")
+    }
+
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    if (state.prefs.centerHubFace == com.spinelauncher.data.CenterHubFace.WEATHER && !state.isDrawerOpen) {
+        LaunchedEffect(lifecycle) {
+            lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                while (true) {
+                    viewModel.refreshCircleWeather()
+                    kotlinx.coroutines.delay(30 * 60_000L)
+                }
+            }
+        }
+    }
+
+    var showWeatherSetup by remember { mutableStateOf(false) }
+    val openWeather: () -> Unit = {
+        if (state.weather == null || state.weatherStatus == WeatherStatus.CACHED) {
+            showWeatherSetup = true
+        } else {
+            viewModel.openPreferredWeatherAppOrPicker()
+        }
+    }
+    val localWeatherLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            viewModel.setWeatherCity("")
+            showWeatherSetup = false
+        } else {
+            viewModel.showStatusToast("Enter a city to see weather without location access")
+        }
     }
 
     val locationPermissionLauncher = rememberLauncherForActivityResult(
@@ -350,6 +387,7 @@ private fun SpineLauncherRoot(
         }
     }
 
+    var pendingUpdate by remember { mutableStateOf<com.spinelauncher.data.GitHubReleaseInfo?>(null) }
     var showMediaAccess by remember { mutableStateOf(false) }
     var showAccessibilityDisclosure by remember { mutableStateOf(false) }
 
@@ -409,6 +447,43 @@ private fun SpineLauncherRoot(
         materialYouEnabled = state.prefs.materialYouEnabled
     ) {
         val palette = LocalSpinePalette.current
+
+        pendingUpdate?.let { release ->
+            com.spinelauncher.ui.components.UpdateDialog(release) { pendingUpdate = null }
+        }
+        if (showWeatherSetup) {
+            var city by remember { mutableStateOf(state.prefs.weatherCity) }
+            AlertDialog(
+                onDismissRequest = { showWeatherSetup = false },
+                title = { Text("Weather in the circle") },
+                text = {
+                    Column {
+                        Text(when (state.weatherStatus) {
+                            WeatherStatus.CITY_NOT_FOUND -> "City not found. Check the spelling or try a nearby city."
+                            WeatherStatus.UNAVAILABLE, WeatherStatus.CACHED ->
+                                "Couldn’t refresh. Check your connection or try another location."
+                            else -> "Choose a location for the forecast. Your preferred app still opens when you tap the forecast."
+                        })
+                        OutlinedTextField(value = city, onValueChange = { city = it },
+                            label = { Text("City") }, placeholder = { Text("Seattle") }, singleLine = true)
+                        TextButton(onClick = {
+                            localWeatherLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+                        }) { Text("Use approximate location") }
+                        Text("Spine sends the city or approximate coordinates to Open-Meteo.",
+                            fontSize = 12.sp, lineHeight = 16.sp)
+                    }
+                },
+                confirmButton = {
+                    TextButton(enabled = city.isNotBlank(), onClick = {
+                        viewModel.setWeatherCity(city.trim())
+                        showWeatherSetup = false
+                    }) { Text("Show weather") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showWeatherSetup = false }) { Text("Cancel") }
+                }
+            )
+        }
 
         if (showMediaAccess) {
             val granted = remember { SpineNotificationService.isAccessGranted(context) }
@@ -470,7 +545,7 @@ private fun SpineLauncherRoot(
                             onMediaSkipPrev = viewModel::skipMediaPrevious,
                             onOpenMusicAppOrPicker = viewModel::openPreferredMusicAppOrPicker,
                             onOpenMusicAppPicker = { viewModel.openMusicAppPicker(launchOnSelect = false) },
-                            onOpenWeatherAppOrPicker = viewModel::openPreferredWeatherAppOrPicker,
+                            onOpenWeatherAppOrPicker = openWeather,
                             onOpenWeatherAppPicker = { viewModel.openWeatherAppPicker(launchOnSelect = false) },
                             onSelectCenterHubFace = viewModel::setCenterHubFace,
                             onCycleCenterHubFace = viewModel::cycleCenterHubFace,
@@ -539,7 +614,7 @@ private fun SpineLauncherRoot(
                             onMediaSkipPrev = viewModel::skipMediaPrevious,
                             onOpenMusicAppOrPicker = viewModel::openPreferredMusicAppOrPicker,
                             onOpenMusicAppPicker = { viewModel.openMusicAppPicker(launchOnSelect = false) },
-                            onOpenWeatherAppOrPicker = viewModel::openPreferredWeatherAppOrPicker,
+                            onOpenWeatherAppOrPicker = openWeather,
                             onOpenWeatherAppPicker = { viewModel.openWeatherAppPicker(launchOnSelect = false) },
                             onCycleCenterHubFace = viewModel::cycleCenterHubFace,
                             onOpenNotificationAccess = { showMediaAccess = true },
@@ -801,7 +876,7 @@ private fun SpineLauncherRoot(
                     onReplayOnboarding = viewModel::replayOnboarding,
                     onSetAutoCheckUpdates = viewModel::setAutoCheckUpdates,
                     onCheckForUpdates = { viewModel.checkForUpdates(manual = true) },
-                    onOpenUpdateDownload = viewModel::openUpdateDownload,
+                    onOpenUpdateDownload = { pendingUpdate = it },
                     onOpenFeedbackGitHub = viewModel::openFeedbackGitHub,
                     onOpenNotificationAccess = viewModel::openNotificationAccessSettings,
                     onOpenAccessibilitySettings = {

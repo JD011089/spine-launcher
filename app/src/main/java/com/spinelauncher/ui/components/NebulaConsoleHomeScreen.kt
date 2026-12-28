@@ -1223,24 +1223,7 @@ private fun NebulaSmartCenterDome(
                         onResetTimer = callbacks.onResetTimer
                     )
                 }
-                CenterHubFace.WEATHER -> {
-                    val w = state.weather
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            text = if (w != null) "${w.tempDisplay}°" else "Weather",
-                            color = palette.ink,
-                            fontSize = if (w != null) 30.sp else 16.sp,
-                            fontWeight = FontWeight.ExtraLight
-                        )
-                        Text(
-                            text = w?.condition ?: (state.preferredWeatherAppLabel ?: "Tap to pick"),
-                            color = palette.inkMuted,
-                            fontSize = 10.5.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
+                CenterHubFace.WEATHER -> WeatherDomeFace(state)
             }
         }
     }

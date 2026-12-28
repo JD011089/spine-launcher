@@ -23,13 +23,16 @@ Every permission below is optional and only used to power the specific feature y
 - **Bluetooth (`BLUETOOTH_CONNECT`)**: Strictly optional. Used locally to read connected Bluetooth earbud/watch names and battery levels for the Smart Dome's **Devices & Steps** face.
 - **Physical Activity (`ACTIVITY_RECOGNITION`)**: Strictly optional. Reads Android's on-device hardware step counter (`TYPE_STEP_COUNTER`) locally to show your daily steps in the **Devices & Steps** dome.
 - **Do Not Disturb Access (`ACCESS_NOTIFICATION_POLICY`)**: Strictly optional. Used only when you tap **Do Not Disturb** inside the Radial Edge Wheel to toggle Android's local interruption filter.
-- **Coarse Location (`ACCESS_COARSE_LOCATION`) & Internet (`INTERNET`)**: Used solely when you configure a weather city or enable local weather to fetch forecasts from [Open-Meteo](https://open-meteo.com/), or when you check for app updates from GitHub Releases. No personal identifiers or advertising IDs are sent.
+- **Install updates (`REQUEST_INSTALL_PACKAGES`)**: When you request an update, Spine downloads the APK to its private cache and verifies the package, version and signer. Android asks you to approve installation. Daily checks never install updates.
+- **Coarse Location (`ACCESS_COARSE_LOCATION`) & Internet (`INTERNET`)**: Used solely when you configure a weather city or enable local weather to fetch forecasts from [Open-Meteo](https://open-meteo.com/), or when you check for or download app updates from GitHub Releases. No personal identifiers or advertising IDs are sent.
 
 ## Third-Party Services
 
 The only external network requests Spine makes are:
 - [Open-Meteo](https://open-meteo.com/)'s public weather API (`api.open-meteo.com` / `geocoding-api.open-meteo.com`) when live weather is configured.
 - GitHub's public Releases API (`api.github.com/repos/JD011089/spine-launcher/releases/latest`) when you manually check for updates or leave automatic daily update checks enabled.
+
+- GitHub Releases and its asset servers when you tap Download update.
 
 ## Contact
 

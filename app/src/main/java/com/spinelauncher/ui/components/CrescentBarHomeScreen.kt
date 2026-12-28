@@ -831,6 +831,8 @@ private fun CompactCrescentBarDock(
                             color = if (state.isLightMode) Color(0xFF0A7D6D) else Color(0xFF9DFBF0),
                             modifier = Modifier.size(30.dp)
                         )
+                    } else if (face == CenterHubFace.WEATHER) {
+                        WeatherDomeFace(state, compact = true)
                     } else if (face == CenterHubFace.MEDIA && np != null) {
                         Icon(
                             imageVector = if (np.isPlaying) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,

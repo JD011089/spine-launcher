@@ -2171,63 +2171,7 @@ private fun ThumbArcCenterDome(
                         )
                     }
 
-                    ThumbDomeFace.WEATHER -> {
-                        val w = state.weather
-                        if (w != null) {
-                            Text(
-                                text = "${w.tempDisplay}°",
-                                color = palette.ink,
-                                fontSize = 34.sp,
-                                fontWeight = FontWeight.ExtraLight,
-                                maxLines = 1
-                            )
-                            Text(
-                                text = w.condition,
-                                color = palette.inkMuted,
-                                fontSize = 11.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Spacer(modifier = Modifier.height(3.dp))
-                            Text(
-                                text = "H:${w.highDisplay}°  L:${w.lowDisplay}°",
-                                color = palette.inkFaint,
-                                fontSize = 10.sp,
-                                maxLines = 1
-                            )
-                        } else {
-                            Text(
-                                text = state.preferredWeatherAppLabel ?: "WEATHER",
-                                color = animatedHaloColor,
-                                fontSize = 10.sp,
-                                letterSpacing = 1.1.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = if (state.preferredWeatherAppLabel != null) "Tap to open" else "Tap to pick app",
-                                color = palette.ink,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Medium
-                            )
-                            Spacer(modifier = Modifier.height(3.dp))
-                            Text(
-                                text = "Set city",
-                                color = palette.accent,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(999.dp))
-                                    .clickable {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        onRefreshWeatherOrSettings()
-                                    }
-                                    .padding(horizontal = 6.dp, vertical = 1.dp)
-                            )
-                        }
-                    }
+                    ThumbDomeFace.WEATHER -> WeatherDomeFace(state)
 
                     ThumbDomeFace.DEVICES -> {
                         ModularDevicesDomeFace(

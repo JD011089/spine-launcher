@@ -30,7 +30,6 @@ import com.spinelauncher.data.DeckResolver
 import com.spinelauncher.data.DeviceProfileInfo
 import com.spinelauncher.data.DockSlotTarget
 import com.spinelauncher.data.FocusTask
-import com.spinelauncher.data.GitHubReleaseInfo
 import com.spinelauncher.data.GitHubUpdateChecker
 import com.spinelauncher.data.GlanceRepository
 import com.spinelauncher.data.IconColorStyle
@@ -61,6 +60,11 @@ import com.spinelauncher.data.UniversalSearchRepository
 import com.spinelauncher.data.UpdateCheckResult
 import com.spinelauncher.data.UsagePulseRepository
 import com.spinelauncher.data.WeatherGlance
+import com.spinelauncher.data.WeatherReport
+import com.spinelauncher.data.WeatherStatus
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.collectLatest
 import com.spinelauncher.data.WeatherRepository
 import com.spinelauncher.service.AccessibilityBridge
 import com.spinelauncher.service.NotificationStateHub
@@ -98,6 +102,7 @@ data class LauncherUiState(
     val isLightMode: Boolean = false,
     val clockBattery: ClockBatteryState = ClockBatteryState(),
     val weather: WeatherGlance? = null,
+    val weatherStatus: WeatherStatus = WeatherStatus.LOADING,
     val nowPlaying: NowPlayingInfo? = null,
     val preferredMusicApp: AppEntry? = null,
     val isPickingPreferredMusicApp: Boolean = false,
@@ -331,13 +336,17 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
 
         viewModelScope.launch {
+            prefsRepo.prefs.map { it.weatherCity to it.tempUnit }.distinctUntilChanged()
+                .collectLatest { (city, unit) -> weatherRepo.refreshIfNeeded(city, unit) }
+        }
+
+        viewModelScope.launch {
             installedPacks.value = iconCache.discoverIconPacks()
         }
 
         viewModelScope.launch {
             prefsRepo.prefs.collect { prefs ->
                 smartDeckController.setUseBluetoothForChill(prefs.smartAutoDecksUseBluetooth)
-                weatherRepo.refreshIfNeeded(prefs.weatherCity, prefs.tempUnit)
                 maybeResyncStaleStudioWallpaper(prefs)
             }
         }
@@ -574,7 +583,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             prefs = core.prefs,
             isLightMode = isLight,
             clockBattery = core.clockBattery,
-            weather = live.weather,
+            weather = live.weather.glance,
+            weatherStatus = live.weather.status,
             nowPlaying = live.nowPlaying,
             preferredMusicApp = core.prefs.preferredMusicAppId?.let { appsById[it] },
             isPickingPreferredMusicApp = ui.isPickingPreferredMusicApp,
@@ -920,6 +930,11 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             }
             if (calApp != null) launchApp(calApp)
         }
+    }
+
+    fun refreshCircleWeather() = viewModelScope.launch {
+        val prefs = prefsRepo.prefs.first()
+        weatherRepo.refreshIfNeeded(prefs.weatherCity, prefs.tempUnit)
     }
 
     fun refreshWeatherOrOpenSettings() {
@@ -1705,18 +1720,6 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    fun openUpdateDownload(release: GitHubReleaseInfo? = null) {
-        val ctx = getApplication<Application>()
-        val targetUrl = release?.apkDownloadUrl ?: release?.htmlUrl ?: GitHubUpdateChecker.RELEASES_PAGE_URL
-        runCatching {
-            ctx.startActivity(
-                Intent(Intent.ACTION_VIEW, Uri.parse(targetUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            )
-        }.onFailure {
-            showStatusToast("Could not open browser for update")
-        }
-    }
-
     fun openFeedbackGitHub() {
         val ctx = getApplication<Application>()
         val layoutName = uiState.value.prefs.homeLayout.name
@@ -1949,9 +1952,12 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun setWeatherCity(city: String) {
         viewModelScope.launch {
-            prefsRepo.setWeatherCity(city)
             val current = prefsRepo.prefs.first()
-            weatherRepo.refreshIfNeeded(city, current.tempUnit, force = true)
+            if (city.trim() == current.weatherCity) {
+                weatherRepo.refreshIfNeeded(city, current.tempUnit, force = true)
+            } else {
+                prefsRepo.setWeatherCity(city)
+            }
         }
     }
 
@@ -2128,7 +2134,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         val unreadCounts: Map<String, Int>,
         val nowPlaying: NowPlayingInfo?,
         val connected: Boolean,
-        val weather: WeatherGlance?
+        val weather: WeatherReport
     )
 
     private data class HardwareSignals(

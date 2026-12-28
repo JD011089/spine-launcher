@@ -368,7 +368,8 @@ data class WeatherGlance(
     val unitSymbol: String,
     val wmoCode: Int,
     val updatedAtMillis: Long,
-    val hourlyPoints: List<HourlyTempPoint> = emptyList()
+    val hourlyPoints: List<HourlyTempPoint> = emptyList(),
+    val isDay: Boolean = true
 )
 
 data class ContactSearchResult(

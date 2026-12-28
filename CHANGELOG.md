@@ -1,3 +1,9 @@
+# What's New in Spine Launcher v2.5.7
+
+- **Update from Spine** — In Settings → System & Updates, check for updates, download the APK and tap Install update. Android asks for confirmation and may require permission to install from Spine.
+- **Weather in the circle** — Tap Weather to choose a city or approximate location. See the temperature and animated conditions, with daily highs and lows on larger circles.
+- **Weather shortcuts** — Tap a loaded forecast to open your weather app. Long-press to choose another app. Spine refreshes the forecast every 30 minutes while the weather circle is active.
+
 # What's New in Spine Launcher v2.5.6
 
 - **Accurate step progress** — The Steps page now uses the entire ring for your daily goal. Zero steps shows 0%, even when Bluetooth accessories are connected.

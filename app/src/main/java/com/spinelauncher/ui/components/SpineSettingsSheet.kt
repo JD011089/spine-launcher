@@ -200,7 +200,7 @@ class SpineSettingsCallbacks(
     val onReplayOnboarding: () -> Unit,
     val onSetAutoCheckUpdates: (Boolean) -> Unit,
     val onCheckForUpdates: () -> Unit,
-    val onOpenUpdateDownload: (GitHubReleaseInfo?) -> Unit,
+    val onOpenUpdateDownload: (GitHubReleaseInfo) -> Unit,
     val onOpenFeedbackGitHub: () -> Unit,
     val onOpenNotificationAccess: () -> Unit,
     val onOpenAccessibilitySettings: () -> Unit,
@@ -514,7 +514,7 @@ fun SpineSettingsSheet(
                                                             fontWeight = FontWeight.SemiBold
                                                         )
                                                         Text(
-                                                            text = "Tap to view release notes & download",
+                                                            text = "Tap to review and install the update",
                                                             color = palette.onAccentContainer.copy(alpha = 0.82f),
                                                             fontSize = 11.sp
                                                         )
@@ -2032,7 +2032,7 @@ fun SpineSettingsSheet(
                                                             )
                                                             Spacer(modifier = Modifier.width(6.dp))
                                                             Text(
-                                                                text = "Download ${updateState.release.tagName} →",
+                                                                text = "Download update ${updateState.release.tagName}",
                                                                 color = palette.onAccent,
                                                                 fontSize = 12.sp,
                                                                 fontWeight = FontWeight.SemiBold
@@ -2073,9 +2073,14 @@ fun SpineSettingsSheet(
                                                                 maxLines = 1
                                                             )
                                                         }
+                                                        val releaseContext = LocalContext.current
                                                         ActionPill(
                                                             label = "GitHub →",
-                                                            onClick = { onOpenUpdateDownload(null) }
+                                                            onClick = {
+                                                                val intent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(
+                                                                    com.spinelauncher.data.GitHubUpdateChecker.RELEASES_PAGE_URL))
+                                                                runCatching { releaseContext.startActivity(intent) }
+                                                            }
                                                         )
                                                     }
                                                 }

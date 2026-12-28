@@ -13,7 +13,9 @@ data class GitHubReleaseInfo(
     val releaseNotes: String,
     val htmlUrl: String,
     val apkDownloadUrl: String?,
-    val publishedAt: String
+    val publishedAt: String,
+    val apkSize: Long = 0,
+    val apkDigest: String? = null
 )
 
 sealed interface UpdateCheckResult {
@@ -87,21 +89,10 @@ object GitHubUpdateChecker {
         val htmlUrl = obj.optString("html_url", "").trim().ifBlank { RELEASES_PAGE_URL }
         val publishedAt = obj.optString("published_at", "").trim()
 
-        var apkUrl: String? = null
+        if (obj.optBoolean("draft") || obj.optBoolean("prerelease")) return null
         val assets = obj.optJSONArray("assets")
-        if (assets != null) {
-            for (i in 0 until assets.length()) {
-                val asset = assets.optJSONObject(i) ?: continue
-                val assetName = asset.optString("name", "").lowercase()
-                val dl = asset.optString("browser_download_url", "").trim()
-                if (assetName.endsWith(".apk") && dl.isNotBlank()) {
-                    // Prefer release APK over debug APK if multiple APK assets exist
-                    if (apkUrl == null || !assetName.contains("debug")) {
-                        apkUrl = dl
-                    }
-                }
-            }
-        }
+        val asset = (0 until (assets?.length() ?: 0)).mapNotNull { assets?.optJSONObject(it) }
+            .firstOrNull { it.optString("name") == "Spine-$tag.apk" }
 
         return GitHubReleaseInfo(
             tagName = tag,
@@ -109,7 +100,9 @@ object GitHubUpdateChecker {
             title = name,
             releaseNotes = body,
             htmlUrl = htmlUrl,
-            apkDownloadUrl = apkUrl,
+            apkDownloadUrl = asset?.optString("browser_download_url"),
+            apkSize = asset?.optLong("size") ?: 0L,
+            apkDigest = asset?.optString("digest")?.takeIf { it.isNotBlank() && it != "null" },
             publishedAt = publishedAt
         )
     }

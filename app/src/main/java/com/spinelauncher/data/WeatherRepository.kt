@@ -10,7 +10,6 @@ import android.os.CancellationSignal
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -32,38 +31,62 @@ class WeatherRepository(private val context: Context) {
 
     private val cachePrefs = context.getSharedPreferences(CACHE_PREFS, Context.MODE_PRIVATE)
 
-    private val _weather = MutableStateFlow<WeatherGlance?>(loadCachedWeather())
-    val weather: StateFlow<WeatherGlance?> = _weather.asStateFlow()
+    private var lastFetchKey = cachePrefs.getString(KEY_FETCH_KEY, "").orEmpty()
+    private val _weather = MutableStateFlow(WeatherReport(loadCachedWeather(), WeatherStatus.LOADING))
+    val weather = _weather.asStateFlow()
 
-    private var lastFetchKey: String = cachePrefs.getString(KEY_FETCH_KEY, "").orEmpty()
-    private var lastFetchMillis: Long = cachePrefs.getLong(KEY_UPDATED_AT, 0L)
+    // Calls originate on the main dispatcher. A slow response cannot overwrite a newer city.
+    private var generation = 0L
+    private var pendingKey: String? = null
 
-    suspend fun refreshIfNeeded(
-        cityQuery: String,
-        unit: TempUnit,
-        force: Boolean = false
-    ) {
-        val now = System.currentTimeMillis()
+    suspend fun refreshIfNeeded(cityQuery: String, unit: TempUnit, force: Boolean = false) {
         val key = "${cityQuery.trim().lowercase()}|${unit.name}"
-        val stale = (now - lastFetchMillis) > 30L * 60L * 1000L
-        if (!force && !stale && key == lastFetchKey && _weather.value != null) {
+        val now = System.currentTimeMillis()
+        val cached = _weather.value.glance.usableFor(lastFetchKey, key, now)
+        if (cityQuery.isBlank() && ContextCompat.checkSelfPermission(context,
+                Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            generation++
+            pendingKey = null
+            _weather.value = WeatherReport(null, WeatherStatus.SETUP)
+            return
+        }
+        if (pendingKey == key && !force) return
+        if (!force && cached != null && now - cached.updatedAtMillis < 30L * 60 * 1000) {
+            if (pendingKey == null) _weather.value = WeatherReport(cached, WeatherStatus.READY)
             return
         }
 
-        val fetched = withContext(Dispatchers.IO) {
-            runCatching {
-                val coords = resolveCoordinates(cityQuery) ?: return@runCatching null
+        val request = ++generation
+        pendingKey = key
+        _weather.value = WeatherReport(cached, WeatherStatus.LOADING)
+        try {
+            val fetched = withContext(Dispatchers.IO) {
+                val coords = resolveCoordinates(cityQuery) ?: return@withContext null
                 fetchForecast(coords.lat, coords.lon, coords.label, unit)
-            }.getOrNull()
-        }
-
-        if (fetched != null) {
-            lastFetchKey = key
-            lastFetchMillis = now
-            _weather.value = fetched
-            saveCachedWeather(fetched, key)
+            }
+            if (request != generation) return
+            if (fetched != null) {
+                lastFetchKey = key
+                _weather.value = WeatherReport(fetched, WeatherStatus.READY)
+                saveCachedWeather(fetched, key)
+            } else {
+                _weather.value = unavailable(cached)
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: CityNotFound) {
+            if (request == generation) _weather.value = WeatherReport(null, WeatherStatus.CITY_NOT_FOUND)
+        } catch (_: Exception) {
+            if (request == generation) _weather.value = unavailable(cached)
+        } finally {
+            if (request == generation) pendingKey = null
         }
     }
+
+    private fun unavailable(cached: WeatherGlance?) = WeatherReport(cached,
+        if (cached == null) WeatherStatus.UNAVAILABLE else WeatherStatus.CACHED)
+
+    private class CityNotFound : Exception()
 
     private data class GeoPoint(val lat: Double, val lon: Double, val label: String)
 
@@ -73,8 +96,8 @@ class WeatherRepository(private val context: Context) {
             val encoded = URLEncoder.encode(trimmed, "UTF-8")
             val body = httpGet("https://geocoding-api.open-meteo.com/v1/search?name=$encoded&count=1&language=en&format=json")
                 ?: return null
-            val results = JSONObject(body).optJSONArray("results") ?: return null
-            if (results.length() == 0) return null
+            val results = JSONObject(body).optJSONArray("results") ?: throw CityNotFound()
+            if (results.length() == 0) throw CityNotFound()
             val first = results.getJSONObject(0)
             return GeoPoint(
                 lat = first.getDouble("latitude"),
@@ -138,7 +161,7 @@ class WeatherRepository(private val context: Context) {
         val unitParam = if (unit == TempUnit.FAHRENHEIT) "fahrenheit" else "celsius"
         val url = "https://api.open-meteo.com/v1/forecast" +
             "?latitude=$lat&longitude=$lon" +
-            "&current=temperature_2m,weather_code" +
+            "&current=temperature_2m,weather_code,is_day" +
             "&hourly=temperature_2m" +
             "&daily=temperature_2m_max,temperature_2m_min" +
             "&temperature_unit=$unitParam&forecast_days=2&timezone=auto"
@@ -164,7 +187,8 @@ class WeatherRepository(private val context: Context) {
             unitSymbol = if (unit == TempUnit.FAHRENHEIT) "°F" else "°C",
             wmoCode = code,
             updatedAtMillis = System.currentTimeMillis(),
-            hourlyPoints = hourlyPoints
+            hourlyPoints = hourlyPoints,
+            isDay = current.optInt("is_day", 1) == 1
         )
     }
 
@@ -179,6 +203,7 @@ class WeatherRepository(private val context: Context) {
                 .putString(KEY_LOC, w.locationName)
                 .putString(KEY_UNIT, w.unitSymbol)
                 .putInt(KEY_WMO, w.wmoCode)
+                .putBoolean("is_day", w.isDay)
                 .putLong(KEY_UPDATED_AT, w.updatedAtMillis)
                 .apply()
         }
@@ -198,6 +223,7 @@ class WeatherRepository(private val context: Context) {
                 locationName = cachePrefs.getString(KEY_LOC, "Local").orEmpty(),
                 unitSymbol = cachePrefs.getString(KEY_UNIT, "°F").orEmpty(),
                 wmoCode = cachePrefs.getInt(KEY_WMO, 0),
+                isDay = cachePrefs.getBoolean("is_day", true),
                 updatedAtMillis = updated
             )
         }.getOrNull()
@@ -272,7 +298,7 @@ class WeatherRepository(private val context: Context) {
             80, 81, 82 -> "Showers"
             85, 86 -> "Snow Showers"
             95, 96, 99 -> "Storm"
-            else -> "Clear"
+            else -> "Weather"
         }
     }
 }
