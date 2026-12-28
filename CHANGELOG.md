@@ -1,3 +1,9 @@
+# What's New in Spine Launcher v2.5.9
+
+- **Preview your layout** — Open Home & Decks and swipe through five layout choices. Tap a layout to apply it or tap the preview to open the live editor.
+- **Edit decks at a glance** — See the apps in each deck and tap a row to change the lineup.
+- **Expandable settings** — Tap a section to expand or collapse it. See current choices in the summaries and keep frequently used controls in view.
+
 # What's New in Spine Launcher v2.5.8
 
 - **Pinned settings** — Tap Edit next to Pinned to choose four shortcuts or swap their positions. Search for a setting or browse all five categories below.

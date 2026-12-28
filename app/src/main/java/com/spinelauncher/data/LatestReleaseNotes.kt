@@ -6,7 +6,7 @@ package com.spinelauncher.data
  * Replace these items with each new release to keep the changelog clean and focused.
  */
 object LatestReleaseNotes {
-    const val VERSION_LABEL = "v2.5.8"
+    const val VERSION_LABEL = "v2.5.9"
 
     data class Highlight(
         val title: String,
@@ -15,16 +15,16 @@ object LatestReleaseNotes {
 
     val highlights: List<Highlight> = listOf(
         Highlight(
-            title = "Pinned settings",
-            summary = "Tap Edit next to Pinned to choose four shortcuts or swap their positions. Search for a setting or browse all five categories below."
+            title = "Preview your layout",
+            summary = "Open Home & Decks and swipe through five layout choices. Tap a layout to apply it or tap the preview to open the live editor."
         ),
         Highlight(
-            title = "Live home editor",
-            summary = "Tap Layout or Weather to preview changes on your home screen. Switch between Layout, Weather and Icons, or drag the panel to see more."
+            title = "Edit decks at a glance",
+            summary = "See the apps in each deck and tap a row to change the lineup."
         ),
         Highlight(
-            title = "Weather controls",
-            summary = "Choose a location, switch between °F and °C, turn weather animation on or off and pick your weather app in one place."
+            title = "Expandable settings",
+            summary = "Tap a section to expand or collapse it. See current choices in the summaries and keep frequently used controls in view."
         )
     )
 }

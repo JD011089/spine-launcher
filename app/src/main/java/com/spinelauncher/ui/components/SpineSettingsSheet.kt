@@ -62,8 +62,9 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -280,27 +281,16 @@ fun SpineSettingsSheet(
     BackHandler(enabled = !isInSubPicker) { activeCategory = null }
 
     Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(palette.drawerScrim.copy(alpha = palette.drawerScrim.alpha * chromeAlpha))
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .padding(18.dp)
+        modifier = Modifier.fillMaxSize().pointerInput(Unit) { }
+            .background((if (palette.isLight) Color(0xFFEEF5F0) else Color(0xFF10221B)).copy(alpha = chromeAlpha))
+            .statusBarsPadding().navigationBarsPadding().padding(horizontal = 14.dp)
     ) {
-        val cardShape = RoundedCornerShape(26.dp)
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .clip(cardShape)
-                .background(palette.glassCard.copy(alpha = palette.glassCard.alpha * chromeAlpha))
-                .border(1.dp, palette.glassBorder.copy(alpha = palette.glassBorder.alpha * chromeAlpha), cardShape)
-                .padding(20.dp)
-        ) {
+        Column(Modifier.fillMaxSize()) {
             // Sheet Header (Back arrow when inside a category or picker + Title + Close button)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .alpha(chromeAlpha),
+                    .heightIn(min = 60.dp).alpha(chromeAlpha),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -308,7 +298,7 @@ fun SpineSettingsSheet(
                 if (showBackButton) {
                     Box(
                         modifier = Modifier
-                            .size(32.dp)
+                            .size(44.dp)
                             .clip(CircleShape)
                             .background(palette.glassSurface)
                             .border(0.75.dp, palette.glassBorder, CircleShape)
@@ -328,7 +318,7 @@ fun SpineSettingsSheet(
                             imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
                             contentDescription = "Back",
                             tint = palette.ink,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(24.dp)
                         )
                     }
                 }
@@ -352,15 +342,15 @@ fun SpineSettingsSheet(
                 Text(
                     text = title,
                     color = palette.ink,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Medium,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
                 Box(
                     modifier = Modifier
-                        .size(32.dp)
+                        .size(44.dp)
                         .clip(CircleShape)
                         .background(palette.glassSurface)
                         .border(0.75.dp, palette.glassBorder, CircleShape)
@@ -380,12 +370,12 @@ fun SpineSettingsSheet(
                         imageVector = Icons.Outlined.Close,
                         contentDescription = "Close",
                         tint = palette.ink,
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(24.dp)
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(6.dp))
 
             when {
                 isInSubPicker -> {
@@ -425,16 +415,18 @@ fun SpineSettingsSheet(
                                 verticalArrangement = Arrangement.spacedBy(12.dp),
                                 contentPadding = PaddingValues(bottom = 10.dp)
                             ) {
-                                val tab = when (category) {
-                                    SettingsCategory.HOME_DECKS -> EditorTab.LAYOUT
-                                    SettingsCategory.GESTURES_WEATHER -> EditorTab.WEATHER
-                                    SettingsCategory.ICONS_SIZES -> EditorTab.ICONS
-                                    else -> null
+                                if (category == SettingsCategory.APPEARANCE || category == SettingsCategory.ICONS_SIZES) item {
+                                    Box(Modifier.alpha(chromeAlpha)) {
+                                        LayoutPreview(state, iconCache) {
+                                            activeCategory = null
+                                            onEditHome(EditorTab.ICONS)
+                                        }
+                                    }
                                 }
-                                if (tab != null) item {
-                                    ActionPill("Edit " + tab.title.lowercase() + " on home screen", {
+                                if (category == SettingsCategory.GESTURES_WEATHER) item {
+                                    ActionPill("Edit weather on home screen", {
                                         activeCategory = null
-                                        onEditHome(tab)
+                                        onEditHome(EditorTab.WEATHER)
                                     }, Modifier.fillMaxWidth())
                                 }
                                 if (category == SettingsCategory.APPEARANCE) item {
@@ -444,37 +436,94 @@ fun SpineSettingsSheet(
                                 }
                                 when (category) {
                                     SettingsCategory.HOME_DECKS -> {
-                                        // 1. Home Layout
+                                        item {
+                                            LayoutPreview(state, iconCache) {
+                                                activeCategory = null
+                                                onEditHome(EditorTab.LAYOUT)
+                                            }
+                                        }
+                                        item { LayoutChoices(prefs, onSetHomeLayout) }
+                                        // 2. Decks (Daily / Work / Chill)
                                         item {
                                             SettingsGroupCard(
-                                                title = "HOME LAYOUT",
+                                                "Decks", Icons.Outlined.Layers, state.decks.joinToString(" · ") { it.name },
+                                                tint = Color(0xFF9CF4CE), initialOpen = true,
                                                 modifier = Modifier.alpha(chromeAlpha)
                                             ) {
-                                                Text(
-                                                    text = "Pick your spatial home style — Thumb Arc, Nebula Console, Crescent Bar, Orbit Dial, or Spine Rail.",
-                                                    color = palette.inkMuted,
-                                                    fontSize = 11.sp
+                                                DeckRows(state, iconCache, onEditDeck)
+                                                ToggleRow(
+                                                    title = "Show deck bar",
+                                                    subtitle = "Swipe to switch decks even when the bar is hidden",
+                                                    checked = !prefs.hideDeckBar,
+                                                    onCheckedChange = { onSetHideDeckBar(!it) }
+                                                )
+                                                ToggleRow(
+                                                    title = "Other deck alerts",
+                                                    subtitle = "Show unread alerts from inactive decks",
+                                                    checked = prefs.showOtherDeckAlerts,
+                                                    onCheckedChange = onSetShowOtherDeckAlerts
+                                                )
+                                                ToggleRow(
+                                                    title = "Smart Auto-Decks",
+                                                    subtitle = "Work weekdays 9–5, Chill late evening (respects manual switches)",
+                                                    checked = prefs.smartAutoDecks,
+                                                    onCheckedChange = onSetSmartAutoDecks
+                                                )
+                                                if (prefs.smartAutoDecks) {
+                                                    ToggleRow(
+                                                        title = "Bluetooth Audio → Chill",
+                                                        subtitle = "Also switch to Chill when headphones/speakers connect",
+                                                        checked = prefs.smartAutoDecksUseBluetooth,
+                                                        onCheckedChange = onSetSmartAutoDecksUseBluetooth
+                                                    )
+                                                }
+                                                if (prefs.homeLayout == HomeLayout.SPINE_RAIL) {
+                                                    Spacer(modifier = Modifier.height(8.dp))
+                                                    ActionPill(
+                                                        label = "Pinned Anchor Slots (${prefs.pinnedAnchorIds.size}/2 locked across decks)",
+                                                        onClick = { onManageAnchors(true) },
+                                                        modifier = Modifier.fillMaxWidth()
+                                                    )
+                                                }
+                                            }
+                                        }
+
+                                    item {
+                                        SettingsGroupCard("Home layout", Icons.Outlined.Dashboard, prefs.homeLayout.displayName + if (prefs.homeLayout == HomeLayout.SPINE_RAIL) " · Rail position" else if (prefs.haloRingEnabled) " · Living Halo on" else " · Living Halo off",
+                                            tint = Color(0xFFFFC58B), modifier = Modifier.alpha(chromeAlpha)) {
+                                                if (prefs.homeLayout != HomeLayout.SPINE_RAIL) {
+                                                    Spacer(modifier = Modifier.height(6.dp))
+                                                    ToggleRow(
+                                                        title = "Living Halo Progress Ring",
+                                                        subtitle = "Live arc for Battery, Timer, Music timeline & Weather temp/sky",
+                                                        checked = prefs.haloRingEnabled,
+                                                        onCheckedChange = onSetHaloRingEnabled
+                                                    )
+                                                }
+                                                if (prefs.homeLayout == HomeLayout.SPINE_RAIL) {
+                                                    Spacer(modifier = Modifier.height(8.dp))
+                                                    SegmentedRow(
+                                                        options = listOf(
+                                                            RailSide.RIGHT to "Right Edge",
+                                                            RailSide.LEFT to "Left Edge"
+                                                        ),
+                                                        selected = prefs.railSide,
+                                                        onSelect = onSetRailSide
+                                                    )
+                                                }
+                                                Spacer(modifier = Modifier.height(4.dp))
+                                                ToggleRow(
+                                                    title = "Hide Android Status Bar",
+                                                    subtitle = "Ultra-clean edge-to-edge canvas",
+                                                    checked = prefs.hideStatusBar,
+                                                    onCheckedChange = onSetHideStatusBar
                                                 )
                                                 Spacer(modifier = Modifier.height(8.dp))
-                                                SegmentedRow(
-                                                    options = listOf(
-                                                        HomeLayout.THUMB_ARC to "Thumb Arc",
-                                                        HomeLayout.ORBIT_DIAL to "Orbit Dial",
-                                                        HomeLayout.SPINE_RAIL to "Spine Rail"
-                                                    ),
-                                                    selected = prefs.homeLayout,
-                                                    onSelect = onSetHomeLayout
-                                                )
-                                                Spacer(modifier = Modifier.height(6.dp))
-                                                SegmentedRow(
-                                                    options = listOf(
-                                                        HomeLayout.NEBULA_CONSOLE to "Nebula Console",
-                                                        HomeLayout.CRESCENT_BAR to "Crescent Bar"
-                                                    ),
-                                                    selected = prefs.homeLayout,
-                                                    onSelect = onSetHomeLayout
-                                                )
-                                                Spacer(modifier = Modifier.height(6.dp))
+                                        }
+                                    }
+                                    item {
+                                        SettingsGroupCard("Charging", Icons.Outlined.Bolt, if (prefs.chargingAnimationEnabled) "Animation on" else "Animation off",
+                                            tint = Color(0xFF85D9FF), modifier = Modifier.alpha(chromeAlpha)) {
                                                 ToggleRow(
                                                     title = "Charging Animation",
                                                     subtitle = "Plays a charging animation matching your layout when you plug in",
@@ -508,34 +557,11 @@ fun SpineSettingsSheet(
                                                     lineHeight = 14.sp,
                                                     modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)
                                                 )
-                                                if (prefs.homeLayout != HomeLayout.SPINE_RAIL) {
-                                                    Spacer(modifier = Modifier.height(6.dp))
-                                                    ToggleRow(
-                                                        title = "Living Halo Progress Ring",
-                                                        subtitle = "Live arc for Battery, Timer, Music timeline & Weather temp/sky",
-                                                        checked = prefs.haloRingEnabled,
-                                                        onCheckedChange = onSetHaloRingEnabled
-                                                    )
-                                                }
-                                                if (prefs.homeLayout == HomeLayout.SPINE_RAIL) {
-                                                    Spacer(modifier = Modifier.height(8.dp))
-                                                    SegmentedRow(
-                                                        options = listOf(
-                                                            RailSide.RIGHT to "Right Edge",
-                                                            RailSide.LEFT to "Left Edge"
-                                                        ),
-                                                        selected = prefs.railSide,
-                                                        onSelect = onSetRailSide
-                                                    )
-                                                }
-                                                Spacer(modifier = Modifier.height(4.dp))
-                                                ToggleRow(
-                                                    title = "Hide Android Status Bar",
-                                                    subtitle = "Ultra-clean edge-to-edge canvas",
-                                                    checked = prefs.hideStatusBar,
-                                                    onCheckedChange = onSetHideStatusBar
-                                                )
-                                                Spacer(modifier = Modifier.height(8.dp))
+                                        }
+                                    }
+                                    item {
+                                        SettingsGroupCard("Preferred apps", Icons.Outlined.MusicNote, (state.preferredMusicApp?.label ?: "Choose music") + " · " + (state.preferredWeatherAppLabel ?: "Choose weather"),
+                                            tint = Color(0xFFFFAF91), modifier = Modifier.alpha(chromeAlpha)) {
                                                 ActionPill(
                                                     label = "Preferred Music App: ${state.preferredMusicApp?.label ?: "Not set (Tap to choose)"}",
                                                     onClick = onPickPreferredMusicApp,
@@ -547,9 +573,8 @@ fun SpineSettingsSheet(
                                                     onClick = onPickPreferredWeatherApp,
                                                     modifier = Modifier.fillMaxWidth()
                                                 )
-                                            }
                                         }
-
+                                    }
                                         item {
                                             EnhancementsSettingsCard(
                                                 state = state,
@@ -561,73 +586,11 @@ fun SpineSettingsSheet(
                                             )
                                         }
 
-                                        // 2. Decks (Daily / Work / Chill)
-                                        item {
-                                            SettingsGroupCard(
-                                                title = "DECKS (DAILY / WORK / CHILL)",
-                                                modifier = Modifier.alpha(chromeAlpha)
-                                            ) {
-                                                Text(
-                                                    text = "Choose the exact apps shown in each deck. Tip: long-press any deck pill on Home to jump straight here.",
-                                                    color = palette.inkMuted,
-                                                    fontSize = 11.sp,
-                                                    lineHeight = 15.sp
-                                                )
-                                                Spacer(modifier = Modifier.height(10.dp))
-                                                Row(
-                                                    modifier = Modifier.fillMaxWidth(),
-                                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                                ) {
-                                                    state.decks.forEachIndexed { idx, deck ->
-                                                        ActionPill(
-                                                            label = "${deck.name} (${deck.appIds.size})",
-                                                            onClick = { onEditDeck(idx) },
-                                                            modifier = Modifier.weight(1f)
-                                                        )
-                                                    }
-                                                }
-                                                Spacer(modifier = Modifier.height(6.dp))
-                                                ToggleRow(
-                                                    title = "Hide Deck Pills on Home",
-                                                    subtitle = "Hide the Daily · Work · Chill bar on all 3 views for a cleaner look — swipe the arc, hub, or rail to switch",
-                                                    checked = prefs.hideDeckBar,
-                                                    onCheckedChange = onSetHideDeckBar
-                                                )
-                                                ToggleRow(
-                                                    title = "Other-Deck Notification Indicator",
-                                                    subtitle = "Show a dot on inactive decks — or a swipe pill when deck pills are hidden — for unread notifications",
-                                                    checked = prefs.showOtherDeckAlerts,
-                                                    onCheckedChange = onSetShowOtherDeckAlerts
-                                                )
-                                                ToggleRow(
-                                                    title = "Smart Auto-Decks",
-                                                    subtitle = "Work weekdays 9–5, Chill late evening (respects manual switches)",
-                                                    checked = prefs.smartAutoDecks,
-                                                    onCheckedChange = onSetSmartAutoDecks
-                                                )
-                                                if (prefs.smartAutoDecks) {
-                                                    ToggleRow(
-                                                        title = "Bluetooth Audio → Chill",
-                                                        subtitle = "Also switch to Chill when headphones/speakers connect",
-                                                        checked = prefs.smartAutoDecksUseBluetooth,
-                                                        onCheckedChange = onSetSmartAutoDecksUseBluetooth
-                                                    )
-                                                }
-                                                if (prefs.homeLayout == HomeLayout.SPINE_RAIL) {
-                                                    Spacer(modifier = Modifier.height(8.dp))
-                                                    ActionPill(
-                                                        label = "Pinned Anchor Slots (${prefs.pinnedAnchorIds.size}/2 locked across decks)",
-                                                        onClick = { onManageAnchors(true) },
-                                                        modifier = Modifier.fillMaxWidth()
-                                                    )
-                                                }
-                                            }
-                                        }
-
                                         // 3. Quick Actions
                                         item {
                                             SettingsGroupCard(
-                                                title = "QUICK ACTIONS",
+                                                "Quick actions", Icons.Outlined.FlashOn, "${prefs.enabledQuickActions.size} enabled",
+                                                tint = Color(0xFFFFBE92), initialOpen = false,
                                                 modifier = Modifier.alpha(chromeAlpha)
                                             ) {
                                                 Text(
@@ -682,7 +645,8 @@ fun SpineSettingsSheet(
                                         // 4. Material 3 Expressive Home Widgets & Optional Android Widget
                                         item {
                                             SettingsGroupCard(
-                                                title = "HOME WIDGETS (M3 EXPRESSIVE & ANDROID)",
+                                                "Home widgets", Icons.Outlined.Widgets, "Spine widgets and Android widgets",
+                                                tint = Color(0xFFC6A5FF), initialOpen = false,
                                                 modifier = Modifier.alpha(chromeAlpha)
                                             ) {
                                                 if (prefs.homeLayout != HomeLayout.SPINE_RAIL) {
@@ -789,7 +753,8 @@ fun SpineSettingsSheet(
                                         // 1. Theme & Dynamic Color
                                         item {
                                             SettingsGroupCard(
-                                                title = "THEME & DYNAMIC COLOR",
+                                                "Theme & color", Icons.Outlined.Palette, if (state.isLightMode) "Light" else "Dark",
+                                                tint = Color(0xFF95D4FF), initialOpen = true,
                                                 modifier = Modifier.alpha(chromeAlpha)
                                             ) {
                                                 SegmentedRow(
@@ -826,7 +791,8 @@ fun SpineSettingsSheet(
                                         // 2. Wallpaper (System vs Spine Studio)
                                         item {
                                             SettingsGroupCard(
-                                                title = "WALLPAPER",
+                                                "Wallpaper", Icons.Outlined.Wallpaper, if (prefs.useSystemWallpaper) "System wallpaper" else state.activeStudioWallpaper.title,
+                                                tint = Color(0xFF9CF4CE), initialOpen = false,
                                                 modifier = Modifier.alpha(chromeAlpha)
                                             ) {
                                                 SegmentedRow(
@@ -1186,7 +1152,8 @@ fun SpineSettingsSheet(
                                         if (prefs.homeLayout != HomeLayout.THUMB_ARC) {
                                             item {
                                                 SettingsGroupCard(
-                                                    title = "1-TAP STUDIO PRESETS",
+                                                    "Studio presets", Icons.Outlined.AutoAwesome, "Apply a coordinated look",
+                                                    tint = Color(0xFFFFBE92), initialOpen = false,
                                                     modifier = Modifier.alpha(chromeAlpha)
                                                 ) {
                                                     val presetRows = StudioMoodPreset.entries.chunked(2)
@@ -1244,7 +1211,8 @@ fun SpineSettingsSheet(
                                         // 1. Live Icon Shapes & Color Studio
                                         item {
                                             SettingsGroupCard(
-                                                title = if (prefs.homeLayout == HomeLayout.THUMB_ARC) "THUMB ARC ORB STYLE" else "ICON SHAPE & COLOR",
+                                                "Icon shape & color", Icons.Outlined.Apps, prefs.iconShapeStyle.name.lowercase().replace('_', ' '),
+                                                tint = Color(0xFFC6A5FF), initialOpen = true,
                                                 modifier = Modifier.alpha(chromeAlpha)
                                             ) {
                                                 val previewApps = state.activeDeckApps.take(5)
@@ -1381,24 +1349,10 @@ fun SpineSettingsSheet(
 
                                         // 3. Live-Preview Ergonomics Sliders (fades card chrome while dragging so Home previews live!)
                                         item {
-                                            val sliderCardShape = RoundedCornerShape(20.dp)
-                                            Column(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .clip(sliderCardShape)
-                                                    .background(palette.glassSurface.copy(alpha = palette.glassSurface.alpha * chromeAlpha))
-                                                    .border(
-                                                        width = 0.85.dp,
-                                                        color = palette.glassBorder.copy(alpha = palette.glassBorder.alpha * chromeAlpha),
-                                                        shape = sliderCardShape
-                                                    )
-                                                    .padding(14.dp)
-                                            ) {
-                                                Column(modifier = Modifier.alpha(chromeAlpha)) {
-                                                    SectionLabel("SIZE & GLASS (HOLD SLIDER TO LIVE-PREVIEW)")
-                                                    Spacer(modifier = Modifier.height(6.dp))
-                                                }
-
+                                            SettingsGroupCard("Size & glass", Icons.Outlined.Tune,
+                                                "Icons ${prefs.iconSizeDp.toInt()} dp · Clock ${prefs.clockSizeSp.toInt()} sp",
+                                                chrome = chromeAlpha) {
+                                                Text("Hold a slider to preview on Home", color = palette.inkMuted, modifier = Modifier.alpha(chromeAlpha))
                                                 SliderRow(
                                                     sliderKey = "glass",
                                                     activeSliderKey = activeSliderKey,
@@ -1469,7 +1423,8 @@ fun SpineSettingsSheet(
                                         // 4. Glyph Engine & Icon Packs
                                         item {
                                             SettingsGroupCard(
-                                                title = "GLYPH ENGINE & ICON PACKS",
+                                                "Icon packs & style", Icons.Outlined.Brush, prefs.iconPackPackage ?: "Built-in icons",
+                                                tint = Color(0xFF95D4FF), initialOpen = false,
                                                 modifier = Modifier.alpha(chromeAlpha)
                                             ) {
                                                 SegmentedRow(
@@ -1515,7 +1470,8 @@ fun SpineSettingsSheet(
                                         // 1. App Drawer Style
                                         item {
                                             SettingsGroupCard(
-                                                title = "APP DRAWER STYLE",
+                                                "Drawer style", Icons.Outlined.GridView, prefs.drawerMode.name.replace('_', ' '),
+                                                tint = Color(0xFF9CF4CE), initialOpen = true,
                                                 modifier = Modifier.alpha(chromeAlpha)
                                             ) {
                                                 Text(
@@ -1538,7 +1494,8 @@ fun SpineSettingsSheet(
                                         // 2. Hidden Apps & Mindful Pause
                                         item {
                                             SettingsGroupCard(
-                                                title = "APP VISIBILITY & MINDFUL PAUSE",
+                                                "Visibility & mindful pause", Icons.Outlined.VisibilityOff, "${prefs.hiddenAppIds.size} hidden · ${prefs.mindfulAppIds.size} mindful",
+                                                tint = Color(0xFFFFBE92), initialOpen = false,
                                                 modifier = Modifier.alpha(chromeAlpha)
                                             ) {
                                                 ActionPill(
@@ -1560,7 +1517,8 @@ fun SpineSettingsSheet(
                                             val secondaryProfiles = state.deviceProfiles.filter { it.type != AppProfileType.PERSONAL }
                                             val hasOtherProfile = secondaryProfiles.any { it.type == AppProfileType.OTHER }
                                             SettingsGroupCard(
-                                                title = "ANDROID PROFILES (WORK & PRIVATE SPACE)",
+                                                "Android profiles", Icons.Outlined.Work, "Work and private space",
+                                                tint = Color(0xFFC6A5FF), initialOpen = false,
                                                 modifier = Modifier.alpha(chromeAlpha)
                                             ) {
                                                 val summaryText = if (secondaryProfiles.isEmpty()) {
@@ -1640,7 +1598,8 @@ fun SpineSettingsSheet(
                                         // 1. Home Gestures
                                         item {
                                             SettingsGroupCard(
-                                                title = "HOME GESTURES",
+                                                "Home gestures", Icons.Outlined.TouchApp, "Double tap and swipes",
+                                                tint = Color(0xFF95D4FF), initialOpen = true,
                                                 modifier = Modifier.alpha(chromeAlpha)
                                             ) {
                                                 ToggleRow(
@@ -1673,7 +1632,8 @@ fun SpineSettingsSheet(
                                         // 2. Live Weather
                                         item {
                                             SettingsGroupCard(
-                                                title = "LIVE WEATHER (OPEN-METEO)",
+                                                "Live weather", Icons.Outlined.WbSunny, prefs.weatherCity.ifBlank { state.weather?.locationName ?: "Device location" },
+                                                tint = Color(0xFF9CF4CE), initialOpen = false,
                                                 modifier = Modifier.alpha(chromeAlpha)
                                             ) {
                                                 Row(
@@ -1737,7 +1697,8 @@ fun SpineSettingsSheet(
                                         // 0. Plain-English What's New Changelog (latest update only)
                                         item {
                                             SettingsGroupCard(
-                                                title = "WHAT'S NEW IN ${com.spinelauncher.data.LatestReleaseNotes.VERSION_LABEL.uppercase()}",
+                                                "What’s new", Icons.Outlined.AutoAwesome, "Spine ${state.appVersionName}",
+                                                tint = Color(0xFFFFBE92), initialOpen = false,
                                                 modifier = Modifier.alpha(chromeAlpha)
                                             ) {
                                                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1777,7 +1738,8 @@ fun SpineSettingsSheet(
                                         // 1. GitHub Releases App Updates
                                         item {
                                             SettingsGroupCard(
-                                                title = "APP UPDATES (GITHUB)",
+                                                "App updates", Icons.Outlined.Sync, if (state.updateCheckResult is UpdateCheckResult.UpdateAvailable) "Update available" else "Check GitHub for updates",
+                                                tint = Color(0xFFC6A5FF), initialOpen = true,
                                                 modifier = Modifier.alpha(chromeAlpha)
                                             ) {
                                                 val updateCardShape = RoundedCornerShape(16.dp)
@@ -1930,7 +1892,8 @@ fun SpineSettingsSheet(
                                         // 2. Feedback & Feature Requests (GitHub Issues)
                                         item {
                                             SettingsGroupCard(
-                                                title = "SEND FEEDBACK",
+                                                "Feedback", Icons.Outlined.ChatBubbleOutline, "Report a problem or suggest a feature",
+                                                tint = Color(0xFF95D4FF), initialOpen = false,
                                                 modifier = Modifier.alpha(chromeAlpha)
                                             ) {
                                                 Text(
@@ -1980,7 +1943,8 @@ fun SpineSettingsSheet(
                                         // 3. Backup, Restore & Welcome Tour
                                         item {
                                             SettingsGroupCard(
-                                                title = "BACKUP, RESTORE & TOUR",
+                                                "Backup, restore & tour", Icons.Outlined.Backup, "Save or restore your setup",
+                                                tint = Color(0xFF9CF4CE), initialOpen = false,
                                                 modifier = Modifier.alpha(chromeAlpha)
                                             ) {
                                                 ActionPill(
@@ -2016,7 +1980,8 @@ fun SpineSettingsSheet(
                                         // 4. Privacy, Permissions & Default Home
                                         item {
                                             SettingsGroupCard(
-                                                title = "PRIVACY, PERMISSIONS & DEFAULT HOME",
+                                                "Privacy & permissions", Icons.Outlined.Shield, "Permissions and default launcher",
+                                                tint = Color(0xFFFFBE92), initialOpen = false,
                                                 modifier = Modifier.alpha(chromeAlpha)
                                             ) {
                                                 val privacyShape = RoundedCornerShape(14.dp)
@@ -2583,28 +2548,6 @@ private fun androidx.compose.foundation.layout.ColumnScope.SpineSettingsAppPicke
 }
 
 @Composable
-private fun SettingsGroupCard(
-    title: String,
-    modifier: Modifier = Modifier,
-    content: @Composable ColumnScope.() -> Unit
-) {
-    val palette = LocalSpinePalette.current
-    val shape = RoundedCornerShape(20.dp)
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(palette.glassSurface)
-            .border(0.85.dp, palette.glassBorder, shape)
-            .padding(14.dp)
-    ) {
-        SectionLabel(title)
-        Spacer(modifier = Modifier.height(8.dp))
-        content()
-    }
-}
-
-@Composable
 internal fun SettingsSearchBar(
     query: String,
     onQueryChange: (String) -> Unit
@@ -2774,27 +2717,14 @@ private fun ToggleRow(
     onCheckedChange: (Boolean) -> Unit
 ) {
     val palette = LocalSpinePalette.current
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(text = title, color = palette.ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-            Text(text = subtitle, color = palette.inkMuted, fontSize = 11.sp)
+    Row(Modifier.fillMaxWidth().settingAction(checked) { onCheckedChange(!checked) }
+        .heightIn(min = 52.dp).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, color = palette.ink, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            Text(subtitle, color = palette.inkMuted, fontSize = 13.sp, lineHeight = 17.sp)
         }
-        Spacer(modifier = Modifier.width(8.dp))
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = palette.onAccent,
-                checkedTrackColor = palette.accent,
-                uncheckedThumbColor = palette.inkMuted,
-                uncheckedTrackColor = palette.glassSurface
-            )
-        )
+        Spacer(Modifier.width(10.dp))
+        SettingsSwitch(checked)
     }
 }
 
@@ -2886,22 +2816,22 @@ private fun <T> SegmentedRow(
                 modifier = Modifier
                     .weight(1f)
                     .clip(shape)
-                    .background(if (isSelected) palette.accentContainer else palette.glassSurface)
+                    .background(if (isSelected) settingsAccent else palette.glassSurface)
                     .border(
                         width = 1.dp,
-                        color = if (isSelected) palette.accent.copy(alpha = 0.55f) else palette.glassBorder,
+                        color = if (isSelected) settingsAccent else palette.glassBorder,
                         shape = shape
                     )
-                    .clickable { onSelect(value) }
+                    .clickable { onSelect(value) }.heightIn(min = 46.dp)
                     .padding(vertical = 10.dp, horizontal = 2.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = label,
-                    color = if (isSelected) palette.onAccentContainer else palette.ink,
-                    fontSize = if (isDense) 10.5.sp else 11.5.sp,
+                    color = if (!isSelected) palette.ink else if (palette.isLight) Color.White else Color(0xFF10271C),
+                    fontSize = if (isDense) 11.sp else 13.sp,
                     fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                    maxLines = 1,
+                    maxLines = 2, lineHeight = 16.sp,
                     overflow = TextOverflow.Ellipsis
                 )
             }
@@ -2923,15 +2853,15 @@ private fun ActionPill(
             .background(palette.glassSurface)
             .border(1.dp, palette.glassBorder, shape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 11.dp),
+            .heightIn(min = 46.dp).padding(horizontal = 12.dp, vertical = 9.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = label,
             color = palette.ink,
-            fontSize = 12.sp,
+            fontSize = 14.sp,
             fontWeight = FontWeight.Normal,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
     }
@@ -3009,7 +2939,8 @@ private fun NotificationBadgesSettingsCard(
     val appCount = state.unreadCountsByPackage.size
 
     SettingsGroupCard(
-        title = "NOTIFICATION BADGES ON ICONS",
+        "Notification badges", Icons.Outlined.Notifications, state.prefs.notificationBadgeStyle.name.lowercase(),
+        tint = Color(0xFFC6A5FF), initialOpen = false,
         modifier = Modifier.alpha(chromeAlpha)
     ) {
         Text(
@@ -3072,7 +3003,8 @@ private fun EnhancementsSettingsCard(
 ) {
     val prefs = state.prefs
     SettingsGroupCard(
-        title = "ENHANCEMENTS & EDGE TOOLS",
+        "Enhancements", Icons.Outlined.AutoAwesome, "Ambient pill, edge wheel and depth clock",
+        tint = Color(0xFF95D4FF), initialOpen = false,
         modifier = Modifier.alpha(chromeAlpha)
     ) {
         ToggleRow(

@@ -54,7 +54,7 @@ Spine replaces cluttered icon grids with **5 distinct one-handed layouts** (**Th
 
 ## Install
 
-1. Download the latest `Spine-v2.5.8.apk` from **[GitHub Releases](https://github.com/JD011089/spine-launcher/releases/latest)**.
+1. Download the latest `Spine-v2.5.9.apk` from **[GitHub Releases](https://github.com/JD011089/spine-launcher/releases/latest)**.
 2. Open the APK on your Android 12+ device and allow installs from your browser or files app if prompted.
 3. Follow the quick interactive Welcome Tour and optionally set **Spine** as your Default Home Launcher.
 
@@ -109,7 +109,7 @@ keyAlias=spine
 keyPassword=your-key-password
 ```
 
-Or configure the matching GitHub Actions repository secrets (`SPINE_KEYSTORE_BASE64`, `SPINE_KEYSTORE_PASSWORD`, `SPINE_KEY_ALIAS`, `SPINE_KEY_PASSWORD`) so pushing a version tag (`git tag v2.5.8 && git push origin v2.5.8`) automatically builds and publishes a signed Release APK on GitHub Releases.
+Or configure the matching GitHub Actions repository secrets (`SPINE_KEYSTORE_BASE64`, `SPINE_KEYSTORE_PASSWORD`, `SPINE_KEY_ALIAS`, `SPINE_KEY_PASSWORD`) so pushing a version tag (`git tag v2.5.9 && git push origin v2.5.9`) automatically builds and publishes a signed Release APK on GitHub Releases.
 
 ---
 
