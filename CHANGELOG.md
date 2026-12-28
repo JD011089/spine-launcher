@@ -1,3 +1,9 @@
+# What's New in Spine Launcher v2.5.8
+
+- **Pinned settings** — Tap Edit next to Pinned to choose four shortcuts or swap their positions. Search for a setting or browse all five categories below.
+- **Live home editor** — Tap Layout or Weather to preview changes on your home screen. Switch between Layout, Weather and Icons, or drag the panel to see more.
+- **Weather controls** — Choose a location, switch between °F and °C, turn weather animation on or off and pick your weather app in one place.
+
 # What's New in Spine Launcher v2.5.7
 
 - **Update from Spine** — In Settings → System & Updates, check for updates, download the APK and tap Install update. Android asks for confirmation and may require permission to install from Spine.

@@ -102,9 +102,7 @@ import com.spinelauncher.service.SpineNotificationService
 import com.spinelauncher.data.QuickActionType
 import com.spinelauncher.data.RailSide
 import com.spinelauncher.data.SettingsCategory
-import com.spinelauncher.data.SettingsQuickAction
 import com.spinelauncher.data.SettingsSearchEntry
-import com.spinelauncher.data.SettingsSearchIndex
 import com.spinelauncher.data.StudioMoodPreset
 import com.spinelauncher.data.StudioWallpaper
 import com.spinelauncher.data.StudioWallpaperTarget
@@ -129,6 +127,13 @@ private fun categoryIcon(category: SettingsCategory): ImageVector = when (catego
 
 @androidx.compose.runtime.Immutable
 class SpineSettingsCallbacks(
+    val onSetPins: (List<com.spinelauncher.data.SettingsPin>) -> Unit,
+    val onSetAnimateWeather: (Boolean) -> Unit,
+    val onWeatherSetup: () -> Unit,
+    val editorTab: EditorTab?,
+    val onEditHome: (EditorTab?) -> Unit,
+    val sheetFraction: Float,
+    val onSheetFraction: (Float) -> Unit,
     val onLivePreviewChange: (Boolean) -> Unit,
     val onApplyMoodPreset: (StudioMoodPreset) -> Unit,
     val onSetHomeLayout: (HomeLayout) -> Unit,
@@ -233,7 +238,6 @@ fun SpineSettingsSheet(
     var cityInput by remember(prefs.weatherCity) { mutableStateOf(prefs.weatherCity) }
     var activeSliderKey by remember { mutableStateOf<String?>(null) }
     var activeCategory by remember { mutableStateOf<SettingsCategory?>(null) }
-    var settingsSearchQuery by remember { mutableStateOf("") }
     var pickerQuery by remember { mutableStateOf("") }
 
     LaunchedEffect(editingIdx, editingSubTrayId, state.managingAnchors, state.managingMindfulApps, state.managingHiddenApps) {
@@ -242,7 +246,6 @@ fun SpineSettingsSheet(
     LaunchedEffect(state.isSettingsOpen) {
         if (!state.isSettingsOpen) {
             activeCategory = null
-            settingsSearchQuery = ""
         }
     }
 
@@ -266,13 +269,15 @@ fun SpineSettingsSheet(
         state.managingMindfulApps ||
         state.managingHiddenApps
 
-    BackHandler(enabled = !isInSubPicker && (activeCategory != null || settingsSearchQuery.isNotEmpty())) {
-        if (activeCategory != null) {
-            activeCategory = null
-        } else {
-            settingsSearchQuery = ""
+    if (!isInSubPicker && activeCategory == null) {
+        if (editorTab == null) QuickSettings(state, callbacks, { activeCategory = it }, onEditHome)
+        else {
+            BackHandler(enabled = !state.isPickingPreferredWeatherApp) { onEditHome(null) }
+            LiveEditor(state, callbacks, editorTab)
         }
+        return@with
     }
+    BackHandler(enabled = !isInSubPicker) { activeCategory = null }
 
     Box(
         modifier = Modifier
@@ -413,203 +418,30 @@ fun SpineSettingsSheet(
                         label = "settingsCategoryNav",
                         modifier = Modifier.weight(1f)
                     ) { category ->
-                        if (category == null) {
-                            // CATEGORY HUB + INSTANT SEARCH
-                            val searchResults = remember(settingsSearchQuery) {
-                                SettingsSearchIndex.search(settingsSearchQuery)
-                            }
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .alpha(chromeAlpha)
-                            ) {
-                                SettingsSearchBar(
-                                    query = settingsSearchQuery,
-                                    onQueryChange = { settingsSearchQuery = it }
-                                )
-                                Spacer(modifier = Modifier.height(12.dp))
-
-                                LazyColumn(
-                                    modifier = Modifier.weight(1f),
-                                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                                    contentPadding = PaddingValues(bottom = 8.dp)
-                                ) {
-                                    if (settingsSearchQuery.isNotBlank()) {
-                                        if (searchResults.isEmpty()) {
-                                            item(key = "search_empty") {
-                                                val emptyShape = RoundedCornerShape(18.dp)
-                                                Column(
-                                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .clip(emptyShape)
-                                                        .background(palette.glassSurface)
-                                                        .border(0.8.dp, palette.glassBorder, emptyShape)
-                                                        .padding(horizontal = 16.dp, vertical = 20.dp)
-                                                ) {
-                                                    Text(
-                                                        text = "No settings matching \"${settingsSearchQuery.trim()}\"",
-                                                        color = palette.ink,
-                                                        fontSize = 13.5.sp,
-                                                        fontWeight = FontWeight.Medium
-                                                    )
-                                                    Spacer(modifier = Modifier.height(8.dp))
-                                                    ActionPill(
-                                                        label = "Clear search",
-                                                        onClick = { settingsSearchQuery = "" }
-                                                    )
-                                                }
-                                            }
-                                        } else {
-                                            items(searchResults, key = { "sr_${it.id}" }) { entry ->
-                                                SettingsSearchResultRow(
-                                                    entry = entry,
-                                                    onClick = {
-                                                        settingsSearchQuery = ""
-                                                        activeCategory = entry.category
-                                                        when (entry.quickAction) {
-                                                            SettingsQuickAction.MANAGE_HIDDEN_APPS -> onManageHiddenApps(true)
-                                                            SettingsQuickAction.MANAGE_MINDFUL_APPS -> onManageMindfulApps(true)
-                                                            SettingsQuickAction.MANAGE_ANCHORS -> {
-                                                                if (prefs.homeLayout == HomeLayout.SPINE_RAIL) {
-                                                                    onManageAnchors(true)
-                                                                }
-                                                            }
-                                                            SettingsQuickAction.PICK_PREFERRED_MUSIC_APP -> onPickPreferredMusicApp()
-                                                            SettingsQuickAction.PICK_PREFERRED_WEATHER_APP -> onPickPreferredWeatherApp()
-                                                            SettingsQuickAction.OPEN_CATEGORY -> Unit
-                                                        }
-                                                    }
-                                                )
-                                            }
-                                        }
-                                    } else {
-                                        // Update available banner right on the Hub when a new GitHub release exists
-                                        val updateState = state.updateCheckResult
-                                        if (updateState is UpdateCheckResult.UpdateAvailable) {
-                                            item(key = "hub_update_banner") {
-                                                val bannerShape = RoundedCornerShape(18.dp)
-                                                Row(
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .clip(bannerShape)
-                                                        .background(palette.accentContainer)
-                                                        .border(1.dp, palette.accent.copy(alpha = 0.55f), bannerShape)
-                                                        .clickable { activeCategory = SettingsCategory.SYSTEM_UPDATES }
-                                                        .padding(horizontal = 14.dp, vertical = 11.dp)
-                                                ) {
-                                                    Icon(
-                                                        imageVector = Icons.Outlined.Download,
-                                                        contentDescription = null,
-                                                        tint = palette.onAccentContainer,
-                                                        modifier = Modifier.size(18.dp)
-                                                    )
-                                                    Spacer(modifier = Modifier.width(10.dp))
-                                                    Column(modifier = Modifier.weight(1f)) {
-                                                        Text(
-                                                            text = "Spine ${updateState.release.tagName} Available",
-                                                            color = palette.onAccentContainer,
-                                                            fontSize = 13.sp,
-                                                            fontWeight = FontWeight.SemiBold
-                                                        )
-                                                        Text(
-                                                            text = "Tap to review and install the update",
-                                                            color = palette.onAccentContainer.copy(alpha = 0.82f),
-                                                            fontSize = 11.sp
-                                                        )
-                                                    }
-                                                    Icon(
-                                                        imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                                                        contentDescription = null,
-                                                        tint = palette.onAccentContainer,
-                                                        modifier = Modifier.size(18.dp)
-                                                    )
-                                                }
-                                            }
-                                        }
-
-                                        // 6 Clean Material 3 Expressive Category Cards with Live Summaries
-                                        items(SettingsCategory.entries, key = { it.name }) { cat ->
-                                            val liveSummary = when (cat) {
-                                                SettingsCategory.HOME_DECKS -> {
-                                                    val layoutLabel = when (prefs.homeLayout) {
-                                                        HomeLayout.THUMB_ARC -> "Thumb Arc"
-                                                        HomeLayout.NEBULA_CONSOLE -> "Nebula Console"
-                                                        HomeLayout.CRESCENT_BAR -> "Crescent Bar"
-                                                        HomeLayout.ORBIT_DIAL -> "Orbit Dial"
-                                                        HomeLayout.SPINE_RAIL -> "Spine Rail"
-                                                    }
-                                                    val deckStatus = if (prefs.hideDeckBar) "Deck pills hidden" else "Daily · Work · Chill"
-                                                    "$layoutLabel · $deckStatus"
-                                                }
-                                                SettingsCategory.APPEARANCE -> {
-                                                    val modeLabel = when (prefs.themeMode) {
-                                                        ThemeMode.AUTO_WALLPAPER -> "Auto"
-                                                        ThemeMode.DARK -> "Dark"
-                                                        ThemeMode.LIGHT -> "Light"
-                                                    }
-                                                    val wallLabel = if (prefs.useSystemWallpaper) "System Wallpaper" else prefs.studioWallpaper.title
-                                                    val m3 = if (prefs.materialYouEnabled) " · Material You" else ""
-                                                    "$modeLabel · $wallLabel$m3"
-                                                }
-                                                SettingsCategory.ICONS_SIZES -> {
-                                                    val badgeLabel = when (prefs.notificationBadgeStyle) {
-                                                        NotificationBadgeStyle.COUNT -> "Numbers"
-                                                        NotificationBadgeStyle.DOT -> "Dots"
-                                                        NotificationBadgeStyle.OFF -> "Badges off"
-                                                    }
-                                                    "${prefs.iconSizeDp.roundToInt()}dp · Clock ${((prefs.clockSizeSp / 60f) * 100f).roundToInt()}% · $badgeLabel"
-                                                }
-                                                SettingsCategory.DRAWER_PRIVACY -> {
-                                                    val drawerLabel = if (prefs.drawerMode == DrawerMode.T9_DIAL) "T9 Dial" else "A–Z List"
-                                                    "$drawerLabel · ${prefs.hiddenAppIds.size} hidden · ${prefs.mindfulAppIds.size} mindful"
-                                                }
-                                                SettingsCategory.GESTURES_WEATHER -> {
-                                                    val activeGestures = listOf(
-                                                        prefs.swipeRightForGoogleFeed,
-                                                        prefs.swipeDownForShade,
-                                                        prefs.doubleTapToSleep
-                                                    ).count { it }
-                                                    val unit = if (prefs.tempUnit == TempUnit.FAHRENHEIT) "°F" else "°C"
-                                                    val city = prefs.weatherCity.ifBlank { "GPS" }
-                                                    "$activeGestures gestures · $city ($unit)"
-                                                }
-                                                SettingsCategory.SYSTEM_UPDATES -> {
-                                                    val homeTag = if (state.isDefaultHome) "Default Home ✓" else "Not default Home"
-                                                    "v${state.appVersionName} · $homeTag"
-                                                }
-                                            }
-                                            SettingsHubCategoryCard(
-                                                title = cat.title,
-                                                subtitle = liveSummary,
-                                                icon = categoryIcon(cat),
-                                                accentHighlight = cat == SettingsCategory.SYSTEM_UPDATES &&
-                                                    state.updateCheckResult is UpdateCheckResult.UpdateAvailable,
-                                                onClick = { activeCategory = cat }
-                                            )
-                                        }
-
-                                        if (!state.isDefaultHome) {
-                                            item(key = "hub_default_home_nudge") {
-                                                Spacer(modifier = Modifier.height(2.dp))
-                                                ActionPill(
-                                                    label = "Set Spine as Default Home Launcher →",
-                                                    onClick = onOpenDefaultLauncher,
-                                                    modifier = Modifier.fillMaxWidth()
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        } else {
+                        if (category != null) {
                             // FOCUSED CATEGORY SUB-PAGE
                             LazyColumn(
                                 modifier = Modifier.fillMaxSize(),
                                 verticalArrangement = Arrangement.spacedBy(12.dp),
                                 contentPadding = PaddingValues(bottom = 10.dp)
                             ) {
+                                val tab = when (category) {
+                                    SettingsCategory.HOME_DECKS -> EditorTab.LAYOUT
+                                    SettingsCategory.GESTURES_WEATHER -> EditorTab.WEATHER
+                                    SettingsCategory.ICONS_SIZES -> EditorTab.ICONS
+                                    else -> null
+                                }
+                                if (tab != null) item {
+                                    ActionPill("Edit " + tab.title.lowercase() + " on home screen", {
+                                        activeCategory = null
+                                        onEditHome(tab)
+                                    }, Modifier.fillMaxWidth())
+                                }
+                                if (category == SettingsCategory.APPEARANCE) item {
+                                    ActionPill("Icons, badges & sizes", {
+                                        activeCategory = SettingsCategory.ICONS_SIZES
+                                    }, Modifier.fillMaxWidth())
+                                }
                                 when (category) {
                                     SettingsCategory.HOME_DECKS -> {
                                         // 1. Home Layout
@@ -2773,7 +2605,7 @@ private fun SettingsGroupCard(
 }
 
 @Composable
-private fun SettingsSearchBar(
+internal fun SettingsSearchBar(
     query: String,
     onQueryChange: (String) -> Unit
 ) {
@@ -2784,23 +2616,23 @@ private fun SettingsSearchBar(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(palette.glassSurface)
+            .background(if (palette.isLight) Color.White else Color(0xFF324A41))
             .border(0.9.dp, palette.glassBorder, shape)
-            .padding(horizontal = 14.dp, vertical = 10.dp)
+            .padding(horizontal = 14.dp, vertical = 11.dp)
     ) {
         Icon(
             imageVector = Icons.Outlined.Search,
             contentDescription = "Search settings",
             tint = palette.inkMuted,
-            modifier = Modifier.size(16.dp)
+            modifier = Modifier.size(22.dp)
         )
         Spacer(modifier = Modifier.width(8.dp))
         Box(modifier = Modifier.weight(1f)) {
             if (query.isEmpty()) {
                 Text(
-                    text = "Search settings (deck, clock, weather, badges...)",
+                    text = "Search settings",
                     color = palette.inkMuted,
-                    fontSize = 12.5.sp,
+                    fontSize = 16.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -2809,7 +2641,7 @@ private fun SettingsSearchBar(
                 value = query,
                 onValueChange = onQueryChange,
                 singleLine = true,
-                textStyle = TextStyle(color = palette.ink, fontSize = 13.sp),
+                textStyle = TextStyle(color = palette.ink, fontSize = 16.sp),
                 cursorBrush = SolidColor(palette.ink),
                 modifier = Modifier.fillMaxWidth()
             )
@@ -2820,7 +2652,7 @@ private fun SettingsSearchBar(
                 contentDescription = "Clear search",
                 tint = palette.inkMuted,
                 modifier = Modifier
-                    .size(16.dp)
+                    .size(22.dp)
                     .clickable { onQueryChange("") }
             )
         }
@@ -2828,75 +2660,7 @@ private fun SettingsSearchBar(
 }
 
 @Composable
-private fun SettingsHubCategoryCard(
-    title: String,
-    subtitle: String,
-    icon: ImageVector,
-    accentHighlight: Boolean = false,
-    onClick: () -> Unit
-) {
-    val palette = LocalSpinePalette.current
-    val cardShape = RoundedCornerShape(20.dp)
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(cardShape)
-            .background(palette.glassSurface)
-            .border(
-                width = if (accentHighlight) 1.2.dp else 0.85.dp,
-                color = if (accentHighlight) palette.accent.copy(alpha = 0.65f) else palette.glassBorder,
-                shape = cardShape
-            )
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 13.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .size(38.dp)
-                .clip(CircleShape)
-                .background(palette.accentContainer)
-                .border(0.8.dp, palette.accent.copy(alpha = 0.35f), CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = palette.onAccentContainer,
-                modifier = Modifier.size(19.dp)
-            )
-        }
-        Spacer(modifier = Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                color = palette.ink,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = subtitle,
-                color = palette.inkMuted,
-                fontSize = 11.5.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-        Spacer(modifier = Modifier.width(6.dp))
-        Icon(
-            imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-            contentDescription = null,
-            tint = palette.inkMuted,
-            modifier = Modifier.size(18.dp)
-        )
-    }
-}
-
-@Composable
-private fun SettingsSearchResultRow(
+internal fun SettingsSearchResultRow(
     entry: SettingsSearchEntry,
     onClick: () -> Unit
 ) {

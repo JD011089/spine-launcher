@@ -50,8 +50,8 @@ internal fun WeatherDomeFace(state: LauncherUiState, compact: Boolean = false) {
                     fontWeight = FontWeight.SemiBold, maxLines = 1)
                 if (!compact) Text(hint, color = palette.accent, fontSize = (12*textScale).sp, maxLines = 1)
             } else {
-                val phase = rememberInfiniteTransition(label = "weather").animateFloat(
-                    0f, 1f, infiniteRepeatable(tween(6000, easing = LinearEasing)), label = "sky")
+                val phase = if (state.prefs.animateWeather) rememberInfiniteTransition(label = "weather").animateFloat(
+                    0f, 1f, infiniteRepeatable(tween(6000, easing = LinearEasing)), label = "sky") else null
                 Canvas(Modifier.height(if (compact) 17.dp else (29*scale).dp).aspectRatio(100f / 64)) {
                     val unit = size.height / 64f
                     val canvas = this
@@ -64,7 +64,7 @@ internal fun WeatherDomeFace(state: LauncherUiState, compact: Boolean = false) {
                                 width*unit, StrokeCap.Round)
                         }
                     }
-                    ink.drawSky(skyFor(w.wmoCode), w.isDay, phase.value, state.isLightMode)
+                    ink.drawSky(skyFor(w.wmoCode), w.isDay, phase?.value ?: 0.25f, state.isLightMode)
                 }
                 Text(if (compact) "${w.tempDisplay}°" else "${w.tempDisplay}${w.unitSymbol}",
                     color = palette.ink, fontWeight = FontWeight.Medium, maxLines = 1,

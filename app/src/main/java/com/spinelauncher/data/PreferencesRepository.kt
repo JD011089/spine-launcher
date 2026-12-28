@@ -16,6 +16,8 @@ private val Context.spineDataStore by preferencesDataStore(name = "spine_launche
 class PreferencesRepository(private val context: Context) {
 
     private object Keys {
+        val SETTINGS_PINS = stringPreferencesKey("settings_pins")
+        val ANIMATE_WEATHER = booleanPreferencesKey("animate_weather")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val HOME_LAYOUT = stringPreferencesKey("home_layout")
         val MIGRATED_V22_THUMB_ARC = booleanPreferencesKey("migrated_v22_thumb_arc")
@@ -144,6 +146,8 @@ class PreferencesRepository(private val context: Context) {
         LauncherPrefs(
             themeMode = theme,
             homeLayout = homeLayout,
+            settingsPins = SettingsPin.decode(p[Keys.SETTINGS_PINS]),
+            animateWeather = p[Keys.ANIMATE_WEATHER] ?: true,
             haloRingEnabled = p[Keys.HALO_RING_ENABLED] ?: true,
             chargingAnimationEnabled = p[Keys.CHARGING_ANIMATION_ENABLED] ?: true,
             notificationBadgeStyle = badgeStyle,
@@ -250,6 +254,14 @@ class PreferencesRepository(private val context: Context) {
 
     suspend fun setChargingAnimationEnabled(enabled: Boolean) {
         context.spineDataStore.edit { it[Keys.CHARGING_ANIMATION_ENABLED] = enabled }
+    }
+
+    suspend fun setSettingsPins(pins: List<SettingsPin>) {
+        context.spineDataStore.edit { it[Keys.SETTINGS_PINS] = pins.joinToString(",") { pin -> pin.name } }
+    }
+
+    suspend fun setAnimateWeather(enabled: Boolean) {
+        context.spineDataStore.edit { it[Keys.ANIMATE_WEATHER] = enabled }
     }
 
     suspend fun setHaloRingEnabled(enabled: Boolean) {
@@ -466,6 +478,8 @@ class PreferencesRepository(private val context: Context) {
             p[Keys.THEME_MODE] = restored.themeMode.name
             p[Keys.HOME_LAYOUT] = restored.homeLayout.name
             p[Keys.MIGRATED_V22_THUMB_ARC] = true
+            p[Keys.SETTINGS_PINS] = restored.settingsPins.joinToString(",") { it.name }
+            p[Keys.ANIMATE_WEATHER] = restored.animateWeather
             p[Keys.HALO_RING_ENABLED] = restored.haloRingEnabled
             p[Keys.CHARGING_ANIMATION_ENABLED] = restored.chargingAnimationEnabled
             p[Keys.NOTIFICATION_BADGE_STYLE] = restored.notificationBadgeStyle.name

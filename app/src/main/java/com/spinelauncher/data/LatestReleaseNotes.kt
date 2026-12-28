@@ -6,7 +6,7 @@ package com.spinelauncher.data
  * Replace these items with each new release to keep the changelog clean and focused.
  */
 object LatestReleaseNotes {
-    const val VERSION_LABEL = "v2.5.7"
+    const val VERSION_LABEL = "v2.5.8"
 
     data class Highlight(
         val title: String,
@@ -15,16 +15,16 @@ object LatestReleaseNotes {
 
     val highlights: List<Highlight> = listOf(
         Highlight(
-            title = "Update from Spine",
-            summary = "In Settings → System & Updates, check for updates, download the APK and tap Install update. Android asks for confirmation and may require permission to install from Spine."
+            title = "Pinned settings",
+            summary = "Tap Edit next to Pinned to choose four shortcuts or swap their positions. Search for a setting or browse all five categories below."
         ),
         Highlight(
-            title = "Weather in the circle",
-            summary = "Tap Weather to choose a city or approximate location. See the temperature and animated conditions, with daily highs and lows on larger circles."
+            title = "Live home editor",
+            summary = "Tap Layout or Weather to preview changes on your home screen. Switch between Layout, Weather and Icons, or drag the panel to see more."
         ),
         Highlight(
-            title = "Weather shortcuts",
-            summary = "Tap a loaded forecast to open your weather app. Long-press to choose another app. Spine refreshes the forecast every 30 minutes while the weather circle is active."
+            title = "Weather controls",
+            summary = "Choose a location, switch between °F and °C, turn weather animation on or off and pick your weather app in one place."
         )
     )
 }

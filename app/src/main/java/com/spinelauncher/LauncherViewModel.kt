@@ -1902,6 +1902,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
     fun setHomeLayout(layout: com.spinelauncher.data.HomeLayout) = viewModelScope.launch { prefsRepo.setHomeLayout(layout) }
     fun setChargingAnimationEnabled(enabled: Boolean) = viewModelScope.launch { prefsRepo.setChargingAnimationEnabled(enabled) }
+    fun setSettingsPins(pins: List<com.spinelauncher.data.SettingsPin>) = viewModelScope.launch { prefsRepo.setSettingsPins(pins) }
+    fun setAnimateWeather(enabled: Boolean) = viewModelScope.launch { prefsRepo.setAnimateWeather(enabled) }
     fun setHaloRingEnabled(enabled: Boolean) = viewModelScope.launch { prefsRepo.setHaloRingEnabled(enabled) }
     fun setNotificationBadgeStyle(style: com.spinelauncher.data.NotificationBadgeStyle) {
         viewModelScope.launch { prefsRepo.setNotificationBadgeStyle(style) }

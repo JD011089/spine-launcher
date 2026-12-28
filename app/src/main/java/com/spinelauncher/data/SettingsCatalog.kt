@@ -47,9 +47,9 @@ object SettingsSearchIndex {
         SettingsSearchEntry(
             id = "home_layout",
             title = "Home Layout",
-            subtitle = "Switch between Thumb Arc, Orbit Dial, and Spine Rail",
+            subtitle = "Thumb Arc, Nebula Console, Crescent Bar, Orbit Dial or Spine Rail",
             category = SettingsCategory.HOME_DECKS,
-            keywords = listOf("layout", "thumb", "arc", "orbit", "dial", "spine", "rail", "style", "view", "mode")
+            keywords = listOf("layout", "nebula", "console", "crescent", "bar", "thumb", "arc", "orbit", "dial", "spine", "rail", "style", "view", "mode")
         ),
         SettingsSearchEntry(
             id = "charging_animation",
@@ -286,7 +286,7 @@ object SettingsSearchIndex {
             title = "Live Weather (City, °F / °C & GPS)",
             subtitle = "Set manual city, temperature unit, or coarse location",
             category = SettingsCategory.GESTURES_WEATHER,
-            keywords = listOf("weather", "temperature", "fahrenheit", "celsius", "city", "gps", "location", "forecast", "meteo")
+            keywords = listOf("weather", "animate weather", "temperature", "fahrenheit", "celsius", "city", "gps", "location", "forecast", "meteo")
         ),
 
         // System & Updates

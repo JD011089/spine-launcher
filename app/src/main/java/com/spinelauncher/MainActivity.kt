@@ -60,6 +60,8 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.graphics.graphicsLayer
+import com.spinelauncher.ui.components.EditorTab
 import com.spinelauncher.data.HomeLayout
 import com.spinelauncher.ui.components.AlertDigestOverlay
 import com.spinelauncher.ui.components.BreathePauseOverlay
@@ -144,7 +146,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun SpineLauncherRoot(
+internal fun SpineLauncherRoot(
     state: LauncherUiState,
     viewModel: LauncherViewModel
 ) {
@@ -416,6 +418,9 @@ private fun SpineLauncherRoot(
         }
     }
 
+    var editor by remember(state.isSettingsOpen) { mutableStateOf<EditorTab?>(null) }
+    var sheetFraction by remember(state.isSettingsOpen) { mutableStateOf(.46f) }
+    val editingHome = editor != null
     var isLivePreviewingSlider by remember { mutableStateOf(false) }
     LaunchedEffect(state.isSettingsOpen) {
         if (!state.isSettingsOpen) isLivePreviewingSlider = false
@@ -436,7 +441,7 @@ private fun SpineLauncherRoot(
         state.renamingAppId != null ||
         state.renamingDeckId != null
     val blurRadius by animateDpAsState(
-        targetValue = if (hasModalOverlay) 16.dp else 0.dp,
+        targetValue = if (hasModalOverlay && !editingHome) 16.dp else 0.dp,
         animationSpec = tween(160),
         label = "homeBlur"
     )
@@ -523,177 +528,192 @@ private fun SpineLauncherRoot(
 
             // Home Canvas (Thumb Arc, Orbit Dial Spatial Hub, or Classic Spine Rail)
             AnimatedVisibility(
-                visible = !state.isDrawerOpen,
+                visible = !state.isDrawerOpen || editingHome,
+                modifier = if (!editingHome) Modifier else Modifier.graphicsLayer {
+                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(.5f, 1f)
+                    translationY = -size.height * sheetFraction - 4.dp.toPx()
+                    scaleX = if (state.prefs.homeLayout == HomeLayout.SPINE_RAIL) 1f - sheetFraction
+                        else ((size.height * (1f - sheetFraction) - 118.dp.toPx()) / 310.dp.toPx()).coerceIn(.4f, 1f)
+                    scaleY = scaleX
+                },
                 enter = fadeIn(tween(240)),
                 exit = fadeOut(tween(180))
             ) {
-                when (state.prefs.homeLayout) {
-                    HomeLayout.THUMB_ARC,
-                    HomeLayout.NEBULA_CONSOLE,
-                    HomeLayout.CRESCENT_BAR -> {
-                        val arcCallbacks = com.spinelauncher.ui.components.ThumbArcCallbacks(
-                            onLaunchApp = { app -> viewModel.launchApp(app) },
-                            onLaunchShortcut = viewModel::launchShortcut,
-                            onOpenCalendarEvent = viewModel::openCalendarEvent,
-                            onRefreshWeatherOrSettings = viewModel::refreshWeatherOrOpenSettings,
-                            onOpenAlertDigest = { viewModel.setAlertDigestOpen(true) },
-                            onOpenQuickNoteEditor = { viewModel.setEditingQuickNote(true) },
-                            onToggleFocusTask = viewModel::toggleFocusTask,
-                            onOpenAddFocusTask = { viewModel.setAddingFocusTask(true) },
-                            onMediaPlayPause = viewModel::toggleMediaPlayPause,
-                            onMediaSkipNext = viewModel::skipMediaNext,
-                            onMediaSkipPrev = viewModel::skipMediaPrevious,
-                            onOpenMusicAppOrPicker = viewModel::openPreferredMusicAppOrPicker,
-                            onOpenMusicAppPicker = { viewModel.openMusicAppPicker(launchOnSelect = false) },
-                            onOpenWeatherAppOrPicker = openWeather,
-                            onOpenWeatherAppPicker = { viewModel.openWeatherAppPicker(launchOnSelect = false) },
-                            onSelectCenterHubFace = viewModel::setCenterHubFace,
-                            onCycleCenterHubFace = viewModel::cycleCenterHubFace,
-                            onOpenNotificationAccess = { showMediaAccess = true },
-                            onExecuteQuickAction = viewModel::executeQuickAction,
-                            onExecuteDockSlot = viewModel::executeDockSlot,
-                            onCustomizeDockSlot = viewModel::openDockSlotCustomizer,
-                            onResetTimer = viewModel::resetTimer,
-                            onToggleSubTray = viewModel::toggleSubTray,
-                            onCloseSubTray = viewModel::closeSubTray,
-                            onCustomizeSubTray = viewModel::openSubTrayCustomizer,
-                            onDismissNotification = viewModel::dismissNotification,
-                            onSelectDeck = viewModel::selectDeck,
-                            onEditDeckDirect = { idx ->
-                                viewModel.setSettingsOpen(true)
-                                viewModel.setEditingDeck(idx)
-                            },
-                            onCycleDeck = viewModel::cycleDeck,
-                            onOpenDrawer = { viewModel.setDrawerOpen(true) },
-                            onExpandShade = viewModel::expandNotificationShade,
-                            onDoubleTapSleep = viewModel::triggerDoubleTapSleep,
-                            onOpenGoogleFeed = viewModel::openGoogleDiscoverFeed,
-                            onOpenSettings = { viewModel.setSettingsOpen(true) },
-                            onRequestEcosystemPermissions = requestEcosystemPermissions
-                        )
-                        when (state.prefs.homeLayout) {
-                            HomeLayout.NEBULA_CONSOLE -> com.spinelauncher.ui.components.NebulaConsoleHomeScreen(
-                                state = state,
-                                iconCache = viewModel.iconCache,
-                                widgetHostManager = viewModel.widgetHostManager,
-                                callbacks = arcCallbacks,
-                                modifier = Modifier.blur(blurRadius)
+                // Start the preview with the requested face, without animating from the saved one.
+                androidx.compose.runtime.key(editor == EditorTab.WEATHER) {
+                    val state = if (!editingHome) state else state.copy(prefs = state.prefs.copy(
+                        canvasWidgetId = 0, expressiveWidget = com.spinelauncher.data.ExpressiveHomeWidget.NONE,
+                        centerHubFace = if (editor == EditorTab.WEATHER) com.spinelauncher.data.CenterHubFace.WEATHER
+                            else state.prefs.centerHubFace
+                    ))
+                    when (state.prefs.homeLayout) {
+                        HomeLayout.THUMB_ARC,
+                        HomeLayout.NEBULA_CONSOLE,
+                        HomeLayout.CRESCENT_BAR -> {
+                            val arcCallbacks = com.spinelauncher.ui.components.ThumbArcCallbacks(
+                                onLaunchApp = { app -> viewModel.launchApp(app) },
+                                onLaunchShortcut = viewModel::launchShortcut,
+                                onOpenCalendarEvent = viewModel::openCalendarEvent,
+                                onRefreshWeatherOrSettings = viewModel::refreshWeatherOrOpenSettings,
+                                onOpenAlertDigest = { viewModel.setAlertDigestOpen(true) },
+                                onOpenQuickNoteEditor = { viewModel.setEditingQuickNote(true) },
+                                onToggleFocusTask = viewModel::toggleFocusTask,
+                                onOpenAddFocusTask = { viewModel.setAddingFocusTask(true) },
+                                onMediaPlayPause = viewModel::toggleMediaPlayPause,
+                                onMediaSkipNext = viewModel::skipMediaNext,
+                                onMediaSkipPrev = viewModel::skipMediaPrevious,
+                                onOpenMusicAppOrPicker = viewModel::openPreferredMusicAppOrPicker,
+                                onOpenMusicAppPicker = { viewModel.openMusicAppPicker(launchOnSelect = false) },
+                                onOpenWeatherAppOrPicker = openWeather,
+                                onOpenWeatherAppPicker = { viewModel.openWeatherAppPicker(launchOnSelect = false) },
+                                onSelectCenterHubFace = viewModel::setCenterHubFace,
+                                onCycleCenterHubFace = viewModel::cycleCenterHubFace,
+                                onOpenNotificationAccess = { showMediaAccess = true },
+                                onExecuteQuickAction = viewModel::executeQuickAction,
+                                onExecuteDockSlot = viewModel::executeDockSlot,
+                                onCustomizeDockSlot = viewModel::openDockSlotCustomizer,
+                                onResetTimer = viewModel::resetTimer,
+                                onToggleSubTray = viewModel::toggleSubTray,
+                                onCloseSubTray = viewModel::closeSubTray,
+                                onCustomizeSubTray = viewModel::openSubTrayCustomizer,
+                                onDismissNotification = viewModel::dismissNotification,
+                                onSelectDeck = viewModel::selectDeck,
+                                onEditDeckDirect = { idx ->
+                                    viewModel.setSettingsOpen(true)
+                                    viewModel.setEditingDeck(idx)
+                                },
+                                onCycleDeck = viewModel::cycleDeck,
+                                onOpenDrawer = { viewModel.setDrawerOpen(true) },
+                                onExpandShade = viewModel::expandNotificationShade,
+                                onDoubleTapSleep = viewModel::triggerDoubleTapSleep,
+                                onOpenGoogleFeed = viewModel::openGoogleDiscoverFeed,
+                                onOpenSettings = { viewModel.setSettingsOpen(true) },
+                                onRequestEcosystemPermissions = requestEcosystemPermissions
                             )
-                            HomeLayout.CRESCENT_BAR -> com.spinelauncher.ui.components.CrescentBarHomeScreen(
+                            when (state.prefs.homeLayout) {
+                                HomeLayout.NEBULA_CONSOLE -> com.spinelauncher.ui.components.NebulaConsoleHomeScreen(
+                                    state = state,
+                                    iconCache = viewModel.iconCache,
+                                    widgetHostManager = viewModel.widgetHostManager,
+                                    callbacks = arcCallbacks,
+                                    modifier = Modifier.blur(blurRadius)
+                                )
+                                HomeLayout.CRESCENT_BAR -> com.spinelauncher.ui.components.CrescentBarHomeScreen(
+                                    state = state,
+                                    iconCache = viewModel.iconCache,
+                                    widgetHostManager = viewModel.widgetHostManager,
+                                    callbacks = arcCallbacks,
+                                    modifier = Modifier.blur(blurRadius)
+                                )
+                                else -> ThumbArcHomeScreen(
+                                    state = state,
+                                    iconCache = viewModel.iconCache,
+                                    widgetHostManager = viewModel.widgetHostManager,
+                                    callbacks = arcCallbacks,
+                                    modifier = Modifier.blur(blurRadius)
+                                )
+                            }
+                        }
+
+                        HomeLayout.ORBIT_DIAL -> {
+                            OrbitDialHomeScreen(
                                 state = state,
                                 iconCache = viewModel.iconCache,
-                                widgetHostManager = viewModel.widgetHostManager,
-                                callbacks = arcCallbacks,
-                                modifier = Modifier.blur(blurRadius)
-                            )
-                            else -> ThumbArcHomeScreen(
-                                state = state,
-                                iconCache = viewModel.iconCache,
-                                widgetHostManager = viewModel.widgetHostManager,
-                                callbacks = arcCallbacks,
+                                callbacks = com.spinelauncher.ui.components.OrbitDialCallbacks(
+                                    onLaunchApp = { app -> viewModel.launchApp(app) },
+                                onLaunchShortcut = viewModel::launchShortcut,
+                                onOpenCalendarEvent = viewModel::openCalendarEvent,
+                                onRefreshWeatherOrSettings = viewModel::refreshWeatherOrOpenSettings,
+                                onOpenAlertDigest = { viewModel.setAlertDigestOpen(true) },
+                                onOpenQuickNoteEditor = { viewModel.setEditingQuickNote(true) },
+                                onToggleFocusTask = viewModel::toggleFocusTask,
+                                onOpenAddFocusTask = { viewModel.setAddingFocusTask(true) },
+                                onMediaPlayPause = viewModel::toggleMediaPlayPause,
+                                onMediaSkipNext = viewModel::skipMediaNext,
+                                onMediaSkipPrev = viewModel::skipMediaPrevious,
+                                onOpenMusicAppOrPicker = viewModel::openPreferredMusicAppOrPicker,
+                                onOpenMusicAppPicker = { viewModel.openMusicAppPicker(launchOnSelect = false) },
+                                onOpenWeatherAppOrPicker = openWeather,
+                                onOpenWeatherAppPicker = { viewModel.openWeatherAppPicker(launchOnSelect = false) },
+                                onCycleCenterHubFace = viewModel::cycleCenterHubFace,
+                                onOpenNotificationAccess = { showMediaAccess = true },
+                                onExecuteQuickAction = viewModel::executeQuickAction,
+                                onExecuteDockSlot = viewModel::executeDockSlot,
+                                onCustomizeDockSlot = viewModel::openDockSlotCustomizer,
+                                onResetTimer = viewModel::resetTimer,
+                                onToggleSubTray = viewModel::toggleSubTray,
+                                onCloseSubTray = viewModel::closeSubTray,
+                                onCustomizeSubTray = viewModel::openSubTrayCustomizer,
+                                onDismissNotification = viewModel::dismissNotification,
+                                onSelectDeck = viewModel::selectDeck,
+                                onEditDeckDirect = { idx ->
+                                    viewModel.setSettingsOpen(true)
+                                    viewModel.setEditingDeck(idx)
+                                },
+                                onCycleDeck = viewModel::cycleDeck,
+                                onOpenDrawer = { viewModel.setDrawerOpen(true) },
+                                onExpandShade = viewModel::expandNotificationShade,
+                                onDoubleTapSleep = viewModel::triggerDoubleTapSleep,
+                                onOpenGoogleFeed = viewModel::openGoogleDiscoverFeed,
+                                onOpenSettings = { viewModel.setSettingsOpen(true) },
+                                onSelectCenterHubFace = viewModel::setCenterHubFace,
+                                onRequestEcosystemPermissions = requestEcosystemPermissions
+                                ),
                                 modifier = Modifier.blur(blurRadius)
                             )
                         }
-                    }
 
-                    HomeLayout.ORBIT_DIAL -> {
-                        OrbitDialHomeScreen(
-                            state = state,
-                            iconCache = viewModel.iconCache,
-                            callbacks = com.spinelauncher.ui.components.OrbitDialCallbacks(
+                        HomeLayout.SPINE_RAIL -> {
+                            SpineHomeScreen(
+                                state = state,
+                                iconCache = viewModel.iconCache,
+                                widgetHostManager = viewModel.widgetHostManager,
                                 onLaunchApp = { app -> viewModel.launchApp(app) },
-                            onLaunchShortcut = viewModel::launchShortcut,
-                            onOpenCalendarEvent = viewModel::openCalendarEvent,
-                            onRefreshWeatherOrSettings = viewModel::refreshWeatherOrOpenSettings,
-                            onOpenAlertDigest = { viewModel.setAlertDigestOpen(true) },
-                            onOpenQuickNoteEditor = { viewModel.setEditingQuickNote(true) },
-                            onToggleFocusTask = viewModel::toggleFocusTask,
-                            onOpenAddFocusTask = { viewModel.setAddingFocusTask(true) },
-                            onMediaPlayPause = viewModel::toggleMediaPlayPause,
-                            onMediaSkipNext = viewModel::skipMediaNext,
-                            onMediaSkipPrev = viewModel::skipMediaPrevious,
-                            onOpenMusicAppOrPicker = viewModel::openPreferredMusicAppOrPicker,
-                            onOpenMusicAppPicker = { viewModel.openMusicAppPicker(launchOnSelect = false) },
-                            onOpenWeatherAppOrPicker = openWeather,
-                            onOpenWeatherAppPicker = { viewModel.openWeatherAppPicker(launchOnSelect = false) },
-                            onCycleCenterHubFace = viewModel::cycleCenterHubFace,
-                            onOpenNotificationAccess = { showMediaAccess = true },
-                            onExecuteQuickAction = viewModel::executeQuickAction,
-                            onExecuteDockSlot = viewModel::executeDockSlot,
-                            onCustomizeDockSlot = viewModel::openDockSlotCustomizer,
-                            onResetTimer = viewModel::resetTimer,
-                            onToggleSubTray = viewModel::toggleSubTray,
-                            onCloseSubTray = viewModel::closeSubTray,
-                            onCustomizeSubTray = viewModel::openSubTrayCustomizer,
-                            onDismissNotification = viewModel::dismissNotification,
-                            onSelectDeck = viewModel::selectDeck,
-                            onEditDeckDirect = { idx ->
-                                viewModel.setSettingsOpen(true)
-                                viewModel.setEditingDeck(idx)
-                            },
-                            onCycleDeck = viewModel::cycleDeck,
-                            onOpenDrawer = { viewModel.setDrawerOpen(true) },
-                            onExpandShade = viewModel::expandNotificationShade,
-                            onDoubleTapSleep = viewModel::triggerDoubleTapSleep,
-                            onOpenGoogleFeed = viewModel::openGoogleDiscoverFeed,
-                            onOpenSettings = { viewModel.setSettingsOpen(true) },
-                            onSelectCenterHubFace = viewModel::setCenterHubFace,
-                            onRequestEcosystemPermissions = requestEcosystemPermissions
-                            ),
-                            modifier = Modifier.blur(blurRadius)
-                        )
-                    }
-
-                    HomeLayout.SPINE_RAIL -> {
-                        SpineHomeScreen(
-                            state = state,
-                            iconCache = viewModel.iconCache,
-                            widgetHostManager = viewModel.widgetHostManager,
-                            onLaunchApp = { app -> viewModel.launchApp(app) },
-                            onLaunchPackage = viewModel::launchByPackage,
-                            onLaunchShortcut = viewModel::launchShortcut,
-                            onOpenMusicFallback = viewModel::openMusicFallback,
-                            onOpenCalendarEvent = viewModel::openCalendarEvent,
-                            onRefreshWeatherOrSettings = viewModel::refreshWeatherOrOpenSettings,
-                            onOpenAlertDigest = { viewModel.setAlertDigestOpen(true) },
-                            onMediaPlayPause = viewModel::toggleMediaPlayPause,
-                            onMediaSkipNext = viewModel::skipMediaNext,
-                            onMediaSkipPrev = viewModel::skipMediaPrevious,
-                            onCycleCanvasMode = viewModel::cycleCanvasMode,
-                            onPickWidget = ::launchWidgetPicker,
-                            onClearWidget = viewModel::clearCanvasWidget,
-                            onOpenQuickNoteEditor = { viewModel.setEditingQuickNote(true) },
-                            onExecuteQuickAction = viewModel::executeQuickAction,
-                            onExecuteDockSlot = viewModel::executeDockSlot,
-                            onCustomizeDockSlot = viewModel::openDockSlotCustomizer,
-                            onResetTimer = viewModel::resetTimer,
-                            onToggleTask = viewModel::toggleFocusTask,
-                            onDeleteTask = viewModel::deleteFocusTask,
-                            onOpenAddTaskDialog = { viewModel.setAddingFocusTask(true) },
-                            onToggleSubTray = viewModel::toggleSubTray,
-                            onCloseSubTray = viewModel::closeSubTray,
-                            onCustomizeSubTray = viewModel::openSubTrayCustomizer,
-                            onDismissNotification = viewModel::dismissNotification,
-                            onSelectDeck = viewModel::selectDeck,
-                            onEditDeckDirect = { idx ->
-                                viewModel.setSettingsOpen(true)
-                                viewModel.setEditingDeck(idx)
-                            },
-                            onCycleDeck = viewModel::cycleDeck,
-                            onOpenDrawer = { viewModel.setDrawerOpen(true) },
-                            onExpandShade = viewModel::expandNotificationShade,
-                            onDoubleTapSleep = viewModel::triggerDoubleTapSleep,
-                            onOpenGoogleFeed = viewModel::openGoogleDiscoverFeed,
-                            onOpenSettings = { viewModel.setSettingsOpen(true) },
-                            modifier = Modifier.blur(blurRadius)
-                        )
+                                onLaunchPackage = viewModel::launchByPackage,
+                                onLaunchShortcut = viewModel::launchShortcut,
+                                onOpenMusicFallback = viewModel::openMusicFallback,
+                                onOpenCalendarEvent = viewModel::openCalendarEvent,
+                                onRefreshWeatherOrSettings = viewModel::refreshWeatherOrOpenSettings,
+                                onOpenAlertDigest = { viewModel.setAlertDigestOpen(true) },
+                                onMediaPlayPause = viewModel::toggleMediaPlayPause,
+                                onMediaSkipNext = viewModel::skipMediaNext,
+                                onMediaSkipPrev = viewModel::skipMediaPrevious,
+                                onCycleCanvasMode = viewModel::cycleCanvasMode,
+                                onPickWidget = ::launchWidgetPicker,
+                                onClearWidget = viewModel::clearCanvasWidget,
+                                onOpenQuickNoteEditor = { viewModel.setEditingQuickNote(true) },
+                                onExecuteQuickAction = viewModel::executeQuickAction,
+                                onExecuteDockSlot = viewModel::executeDockSlot,
+                                onCustomizeDockSlot = viewModel::openDockSlotCustomizer,
+                                onResetTimer = viewModel::resetTimer,
+                                onToggleTask = viewModel::toggleFocusTask,
+                                onDeleteTask = viewModel::deleteFocusTask,
+                                onOpenAddTaskDialog = { viewModel.setAddingFocusTask(true) },
+                                onToggleSubTray = viewModel::toggleSubTray,
+                                onCloseSubTray = viewModel::closeSubTray,
+                                onCustomizeSubTray = viewModel::openSubTrayCustomizer,
+                                onDismissNotification = viewModel::dismissNotification,
+                                onSelectDeck = viewModel::selectDeck,
+                                onEditDeckDirect = { idx ->
+                                    viewModel.setSettingsOpen(true)
+                                    viewModel.setEditingDeck(idx)
+                                },
+                                onCycleDeck = viewModel::cycleDeck,
+                                onOpenDrawer = { viewModel.setDrawerOpen(true) },
+                                onExpandShade = viewModel::expandNotificationShade,
+                                onDoubleTapSleep = viewModel::triggerDoubleTapSleep,
+                                onOpenGoogleFeed = viewModel::openGoogleDiscoverFeed,
+                                onOpenSettings = { viewModel.setSettingsOpen(true) },
+                                modifier = Modifier.blur(blurRadius)
+                            )
+                        }
                     }
                 }
             }
 
             // Morphed T9 Quick-Dial / A-Z Drawer & Universal Search
             AnimatedVisibility(
-                visible = state.isDrawerOpen,
+                visible = state.isDrawerOpen && !editingHome,
                 enter = fadeIn(tween(220)) + slideInVertically(tween(260)) { it / 8 },
                 exit = fadeOut(tween(180)) + slideOutVertically(tween(210)) { it / 10 }
             ) {
@@ -802,6 +822,13 @@ private fun SpineLauncherRoot(
                     state = state,
                     iconCache = viewModel.iconCache,
                     callbacks = com.spinelauncher.ui.components.SpineSettingsCallbacks(
+                        editorTab = editor,
+                        onEditHome = { editor = it },
+                        sheetFraction = sheetFraction,
+                        onSheetFraction = { sheetFraction = it },
+                        onSetPins = viewModel::setSettingsPins,
+                        onSetAnimateWeather = viewModel::setAnimateWeather,
+                        onWeatherSetup = { showWeatherSetup = true },
                         onLivePreviewChange = { isLivePreviewingSlider = it },
                     onApplyMoodPreset = viewModel::applyMoodPreset,
                     onSetHomeLayout = viewModel::setHomeLayout,

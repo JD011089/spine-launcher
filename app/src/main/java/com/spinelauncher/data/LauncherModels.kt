@@ -207,6 +207,8 @@ data class DeckConfig(
 )
 
 data class LauncherPrefs(
+    val settingsPins: List<SettingsPin> = SettingsPin.defaults,
+    val animateWeather: Boolean = true,
     val themeMode: ThemeMode = ThemeMode.AUTO_WALLPAPER,
     val homeLayout: HomeLayout = HomeLayout.THUMB_ARC,
     val haloRingEnabled: Boolean = true,

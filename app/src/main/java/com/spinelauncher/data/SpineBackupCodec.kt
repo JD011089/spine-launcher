@@ -33,6 +33,8 @@ object SpineBackupCodec {
         addNum("formatVersion", FORMAT_VERSION)
         addStr("themeMode", prefs.themeMode.name)
         addStr("homeLayout", prefs.homeLayout.name)
+        addStr("settingsPins", prefs.settingsPins.joinToString(",") { it.name })
+        addBool("animateWeather", prefs.animateWeather)
         addBool("haloRingEnabled", prefs.haloRingEnabled)
         addBool("chargingAnimationEnabled", prefs.chargingAnimationEnabled)
         addStr("notificationBadgeStyle", prefs.notificationBadgeStyle.name)
@@ -150,6 +152,8 @@ object SpineBackupCodec {
         return fallback.copy(
             themeMode = theme,
             homeLayout = homeLayout,
+            settingsPins = str("settingsPins")?.let { SettingsPin.decode(it) } ?: fallback.settingsPins,
+            animateWeather = bool("animateWeather", fallback.animateWeather),
             haloRingEnabled = bool("haloRingEnabled", fallback.haloRingEnabled),
             chargingAnimationEnabled = bool("chargingAnimationEnabled", fallback.chargingAnimationEnabled),
             notificationBadgeStyle = badgeStyle,
