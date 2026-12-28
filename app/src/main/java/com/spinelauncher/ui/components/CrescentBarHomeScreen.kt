@@ -788,7 +788,7 @@ private fun CompactCrescentBarDock(
                         onLongClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             when (face) {
-                                CenterHubFace.MEDIA -> callbacks.onOpenMusicAppOrPicker()
+                                CenterHubFace.MEDIA -> callbacks.onOpenMusicAppPicker()
                                 CenterHubFace.TIMER -> callbacks.onResetTimer()
                                 CenterHubFace.WEATHER -> callbacks.onOpenWeatherAppPicker()
                                 else -> callbacks.onOpenDrawer()

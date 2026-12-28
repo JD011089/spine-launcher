@@ -312,6 +312,7 @@ data class DeviceEcosystemState(
     val stepGoal: Int = 8000,
     val hasBluetoothPermission: Boolean = false,
     val hasActivityPermission: Boolean = false,
+    val stepSensorReady: Boolean = false,
     val isDndActive: Boolean = false
 )
 

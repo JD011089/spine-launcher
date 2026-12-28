@@ -30,6 +30,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import com.spinelauncher.service.SpineNotificationService
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -185,9 +188,14 @@ private fun SpineLauncherRoot(
         contract = ActivityResultContracts.RequestMultiplePermissions()
     ) { results ->
         viewModel.refreshDeviceEcosystem()
-        if (results.values.any { it }) {
-            viewModel.showStatusToast("Devices & Steps live tracking active ✓")
-        }
+        val activity = results[Manifest.permission.ACTIVITY_RECOGNITION] == true
+        val bluetooth = results[Manifest.permission.BLUETOOTH_CONNECT] == true
+        viewModel.showStatusToast(when {
+            activity && bluetooth -> "Physical activity and Bluetooth allowed"
+            activity -> "Physical activity allowed"
+            bluetooth -> "Bluetooth allowed. Steps need Physical activity access."
+            else -> "Devices and steps need permission in App info"
+        })
     }
 
     val requestEcosystemPermissions: () -> Unit = {
@@ -342,6 +350,7 @@ private fun SpineLauncherRoot(
         }
     }
 
+    var showMediaAccess by remember { mutableStateOf(false) }
     var showAccessibilityDisclosure by remember { mutableStateOf(false) }
 
     BackHandler(enabled = true) {
@@ -401,6 +410,33 @@ private fun SpineLauncherRoot(
     ) {
         val palette = LocalSpinePalette.current
 
+        if (showMediaAccess) {
+            val granted = remember { SpineNotificationService.isAccessGranted(context) }
+            AlertDialog(
+                onDismissRequest = { showMediaAccess = false },
+                title = { Text("Notification access for music") },
+                text = {
+                    Text(if (granted)
+                        "Access is allowed. Try reconnecting the listener, then start a song in your player."
+                    else
+                        "To show live playback controls, Spine needs special access to read notifications, including their contents. This is separate from permission to send notifications. Select this copy of Spine in Notification access.\n\nLong-press Music to choose a player without granting access.")
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        showMediaAccess = false
+                        if (granted) SpineNotificationService.ensureBoundOrRefresh(context)
+                        else viewModel.openNotificationAccessSettings()
+                    }) { Text(if (granted) "Reconnect" else "Open settings") }
+                },
+                dismissButton = {
+                    TextButton(onClick = {
+                        showMediaAccess = false
+                        if (granted) viewModel.openNotificationAccessSettings()
+                    }) { Text(if (granted) "Open settings" else "Cancel") }
+                }
+            )
+        }
+
         Box(modifier = Modifier.fillMaxSize()) {
             if (!state.prefs.useSystemWallpaper) {
                 SpineArchitecturalBackdrop(
@@ -438,7 +474,7 @@ private fun SpineLauncherRoot(
                             onOpenWeatherAppPicker = { viewModel.openWeatherAppPicker(launchOnSelect = false) },
                             onSelectCenterHubFace = viewModel::setCenterHubFace,
                             onCycleCenterHubFace = viewModel::cycleCenterHubFace,
-                            onOpenNotificationAccess = viewModel::openNotificationAccessSettings,
+                            onOpenNotificationAccess = { showMediaAccess = true },
                             onExecuteQuickAction = viewModel::executeQuickAction,
                             onExecuteDockSlot = viewModel::executeDockSlot,
                             onCustomizeDockSlot = viewModel::openDockSlotCustomizer,
@@ -506,7 +542,7 @@ private fun SpineLauncherRoot(
                             onOpenWeatherAppOrPicker = viewModel::openPreferredWeatherAppOrPicker,
                             onOpenWeatherAppPicker = { viewModel.openWeatherAppPicker(launchOnSelect = false) },
                             onCycleCenterHubFace = viewModel::cycleCenterHubFace,
-                            onOpenNotificationAccess = viewModel::openNotificationAccessSettings,
+                            onOpenNotificationAccess = { showMediaAccess = true },
                             onExecuteQuickAction = viewModel::executeQuickAction,
                             onExecuteDockSlot = viewModel::executeDockSlot,
                             onCustomizeDockSlot = viewModel::openDockSlotCustomizer,

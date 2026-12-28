@@ -1956,12 +1956,21 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun openNotificationAccessSettings() {
-        runCatching {
-            val intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val app = getApplication<Application>()
+        val component = android.content.ComponentName(app, SpineNotificationService::class.java)
+        val detail = Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
+            .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, component.flattenToString())
+        for (intent in listOf(detail, Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))) {
+            try {
+                app.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                return
+            } catch (_: android.content.ActivityNotFoundException) {
+                // Some manufacturers only expose the listener list.
+            } catch (_: SecurityException) {
+                // A device policy may restrict this settings screen.
             }
-            getApplication<Application>().startActivity(intent)
         }
+        showStatusToast("Open Settings and search for Notification access")
     }
 
     fun openAccessibilitySettings() {

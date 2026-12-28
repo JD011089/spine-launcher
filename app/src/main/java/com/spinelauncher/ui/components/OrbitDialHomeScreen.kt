@@ -1,5 +1,8 @@
 package com.spinelauncher.ui.components
 
+import com.spinelauncher.data.deviceReading
+import com.spinelauncher.data.needsMediaAccess
+
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -772,6 +775,7 @@ private fun OrbitDialSpatialStage(
         val labelWidth = metrics.labelWidthDp.dp
         val labelHalfShiftDp = if (prefs.showAppLabels) 8.dp else 0.dp
 
+        val devicesPager = remember(prefs.centerHubFace) { DevicesPager() }
         val hubFace = when (prefs.centerHubFace) {
             com.spinelauncher.data.CenterHubFace.PRIMARY -> OrbitHubFace.CLOCK
             com.spinelauncher.data.CenterHubFace.MEDIA -> OrbitHubFace.MEDIA
@@ -865,19 +869,13 @@ private fun OrbitDialSpatialStage(
                 if (hubFace == OrbitHubFace.DEVICES) {
                     val eco = state.deviceEcosystem
                     val phoneProg = (state.clockBattery.batteryPercent / 100f).coerceIn(0.05f, 1f)
-                    val btPct = eco.btBatteryPercent
-                    val stepProg = (eco.dailySteps.toFloat() / eco.stepGoal.coerceAtLeast(1).toFloat()).coerceIn(0.06f, 1f)
-                    val rightProg = if (btPct != null) (btPct / 100f).coerceIn(0.05f, 1f) else stepProg
-                    val rightLabel = if (btPct != null) {
-                        "${eco.btDeviceName ?: "BUDS"} $btPct%"
-                    } else {
-                        "STEPS ${(stepProg * 100).roundToInt()}%"
-                    }
+                    val reading = eco.deviceReading(devicesPager.stepsSelected)
                     drawDualArcLivingHaloRing(
                         center = Offset(size.width / 2f, size.height / 2f),
                         haloDiameterPx = haloDiameterPx,
                         leftProgress = phoneProg,
-                        rightProgress = rightProg,
+                        rightProgress = reading.fraction,
+                        stepsOnly = devicesPager.stepsSelected,
                         leftColor = DUAL_HALO_PHONE_CYAN,
                         rightColor = DUAL_HALO_ACCESSORY_VIOLET,
                         trackColor = palette.glassBorder.copy(alpha = 0.42f),
@@ -886,7 +884,7 @@ private fun OrbitDialSpatialStage(
                         bloomStrokePx = 8.5.dp.toPx(),
                         coreStrokePx = 3.4.dp.toPx(),
                         leftRimLabel = "PHONE ${state.clockBattery.batteryPercent}%",
-                        rightRimLabel = rightLabel,
+                        rightRimLabel = reading.label,
                         labelColorArgb = if (state.isLightMode) 0xCC1E293B.toInt() else 0xCCE2E8F0.toInt()
                     )
                 } else {
@@ -1099,7 +1097,9 @@ private fun OrbitDialSpatialStage(
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         when (hubFace) {
                             OrbitHubFace.CLOCK -> onOpenDrawer()
-                            OrbitHubFace.MEDIA -> onOpenMusicAppOrPicker()
+                            OrbitHubFace.MEDIA -> if (needsMediaAccess(state.notificationServiceConnected, state.nowPlaying != null)) {
+                                onOpenNotificationAccess()
+                            } else onOpenMusicAppOrPicker()
                             OrbitHubFace.TIMER -> onExecuteQuickAction(QuickActionType.TIMER)
                             OrbitHubFace.WEATHER -> onOpenWeatherAppOrPicker()
                             OrbitHubFace.DEVICES -> onRequestEcosystemPermissions()
@@ -1341,17 +1341,12 @@ private fun OrbitDialSpatialStage(
                                 Spacer(modifier = Modifier.height(2.dp))
                                 if (!state.notificationServiceConnected) {
                                     Text(
-                                        text = "Enable access",
+                                        text = "Tap for access",
                                         color = palette.accent,
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 1,
                                         modifier = Modifier
-                                            .clip(RoundedCornerShape(999.dp))
-                                            .clickable {
-                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                onOpenNotificationAccess()
-                                            }
                                             .padding(horizontal = 6.dp, vertical = 1.dp)
                                     )
                                 } else {
@@ -1438,7 +1433,7 @@ private fun OrbitDialSpatialStage(
                         OrbitHubFace.DEVICES -> {
                             ModularDevicesDomeFace(
                                 state = state,
-                                onCycleFace = onCycleCenterHubFace,
+                                pager = devicesPager,
                                 onRequestEcosystemPermissions = onRequestEcosystemPermissions
                             )
                         }

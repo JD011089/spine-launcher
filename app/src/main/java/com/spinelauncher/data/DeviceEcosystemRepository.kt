@@ -86,6 +86,8 @@ class DeviceEcosystemRepository(private val context: Context) {
             addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED)
             addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
             addAction(NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED)
+            addAction(Intent.ACTION_DATE_CHANGED)
+            addAction(Intent.ACTION_TIMEZONE_CHANGED)
         }
         runCatching {
             ContextCompat.registerReceiver(
@@ -130,6 +132,9 @@ class DeviceEcosystemRepository(private val context: Context) {
         val actGranted = hasActivityPermission()
         if (actGranted) {
             ensureStepSensorRegistered()
+        } else if (stepListenerRegistered) {
+            sensorManager?.unregisterListener(stepListener)
+            stepListenerRegistered = false
         }
 
         val connectedList = if (btGranted) readConnectedBluetoothDevices() else emptyList()
@@ -149,6 +154,7 @@ class DeviceEcosystemRepository(private val context: Context) {
             dailySteps = maxOf(_state.value.dailySteps, cachedSteps).let { if (prefs.getString("steps_day", null) == today) it else 0 },
             hasBluetoothPermission = btGranted,
             hasActivityPermission = actGranted,
+            stepSensorReady = stepListenerRegistered,
             isDndActive = dndActive
         )
     }

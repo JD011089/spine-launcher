@@ -1,5 +1,8 @@
 package com.spinelauncher.ui.components
 
+import com.spinelauncher.data.deviceReading
+import com.spinelauncher.data.needsMediaAccess
+
 import android.os.SystemClock
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -547,6 +550,7 @@ private fun NebulaConsoleBottomStage(
     val palette = LocalSpinePalette.current
     val haptic = LocalHapticFeedback.current
     val prefs = state.prefs
+    val devicesPager = remember(prefs.centerHubFace) { DevicesPager() }
     val face = prefs.centerHubFace
     val arcApps = state.activeDeckApps.take(6)
 
@@ -795,15 +799,13 @@ private fun NebulaConsoleBottomStage(
                     if (face == CenterHubFace.DEVICES) {
                         val eco = state.deviceEcosystem
                         val phoneProg = (state.clockBattery.batteryPercent / 100f).coerceIn(0.05f, 1f)
-                        val btPct = eco.btBatteryPercent
-                        val stepProg = (eco.dailySteps.toFloat() / eco.stepGoal.coerceAtLeast(1).toFloat()).coerceIn(0.06f, 1f)
-                        val rightProg = if (btPct != null) (btPct / 100f).coerceIn(0.05f, 1f) else stepProg
-                        val rightLabel = if (btPct != null) "${eco.btDeviceName ?: "BUDS"} $btPct%" else "STEPS ${(stepProg * 100).roundToInt()}%"
+                        val reading = eco.deviceReading(devicesPager.stepsSelected)
                         drawDualArcLivingHaloRing(
                             center = Offset(cx, cy),
                             haloDiameterPx = haloDia,
                             leftProgress = phoneProg,
-                            rightProgress = rightProg,
+                            rightProgress = reading.fraction,
+                            stepsOnly = devicesPager.stepsSelected,
                             leftColor = DUAL_HALO_PHONE_CYAN,
                             rightColor = DUAL_HALO_ACCESSORY_VIOLET,
                             trackColor = Color.White.copy(alpha = if (state.isLightMode) 0.45f else 0.14f),
@@ -812,7 +814,7 @@ private fun NebulaConsoleBottomStage(
                             bloomStrokePx = 10.dp.toPx(),
                             coreStrokePx = 3.8.dp.toPx(),
                             leftRimLabel = "PHONE ${state.clockBattery.batteryPercent}%",
-                            rightRimLabel = rightLabel,
+                            rightRimLabel = reading.label,
                             labelColorArgb = if (state.isLightMode) 0xCC1E293B.toInt() else 0xD8DCE8F8.toInt()
                         )
                     } else {
@@ -952,6 +954,7 @@ private fun NebulaConsoleBottomStage(
 
             // Layer 4: Extra-Large 3D Frosted Crystal Smart Dome
             NebulaSmartCenterDome(
+                devicesPager = devicesPager,
                 state = state,
                 face = face,
                 domeDiameter = domeDiameter,
@@ -1029,6 +1032,7 @@ private fun NebulaConsoleBottomStage(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun NebulaSmartCenterDome(
+    devicesPager: DevicesPager,
     state: LauncherUiState,
     face: CenterHubFace,
     domeDiameter: Dp,
@@ -1102,7 +1106,9 @@ private fun NebulaSmartCenterDome(
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     when (face) {
                         CenterHubFace.PRIMARY -> callbacks.onOpenDrawer()
-                        CenterHubFace.MEDIA -> callbacks.onOpenMusicAppOrPicker()
+                        CenterHubFace.MEDIA -> if (needsMediaAccess(state.notificationServiceConnected, state.nowPlaying != null)) {
+                            callbacks.onOpenNotificationAccess()
+                        } else callbacks.onOpenMusicAppOrPicker()
                         CenterHubFace.TIMER -> callbacks.onExecuteQuickAction(QuickActionType.TIMER)
                         CenterHubFace.WEATHER -> callbacks.onOpenWeatherAppOrPicker()
                         CenterHubFace.DEVICES -> callbacks.onRequestEcosystemPermissions()
@@ -1188,7 +1194,7 @@ private fun NebulaSmartCenterDome(
                 CenterHubFace.DEVICES -> {
                     ModularDevicesDomeFace(
                         state = state,
-                        onCycleFace = callbacks.onCycleCenterHubFace,
+                        pager = devicesPager,
                         onRequestEcosystemPermissions = callbacks.onRequestEcosystemPermissions
                     )
                 }
@@ -1384,7 +1390,7 @@ private fun NebulaMediaDomeFace(
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
-                text = if (!state.notificationServiceConnected) "Enable Media Access"
+                text = if (!state.notificationServiceConnected) "Tap for access"
                 else if (state.preferredMusicApp != null) "Tap to launch"
                 else "Tap to choose",
                 color = palette.inkMuted,

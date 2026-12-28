@@ -174,6 +174,7 @@ internal fun DrawScope.drawDualArcLivingHaloRing(
     haloDiameterPx: Float,
     leftProgress: Float,
     rightProgress: Float,
+    stepsOnly: Boolean,
     leftColor: Color,
     rightColor: Color,
     trackColor: Color,
@@ -189,6 +190,16 @@ internal fun DrawScope.drawDualArcLivingHaloRing(
     if (baseRadius <= 4f) return
     val topLeft = Offset(center.x - baseRadius, center.y - baseRadius)
     val arcSize = Size(haloDiameterPx, haloDiameterPx)
+
+    // On the dedicated Steps page neither battery belongs in the progress ring.
+    if (stepsOnly) {
+        drawCircle(trackColor, baseRadius, center, style = Stroke(trackStrokePx))
+        if (rightProgress > 0f) {
+            drawArc(rightColor, -90f, 360f * rightProgress.coerceAtMost(1f), false,
+                topLeft, arcSize, style = Stroke(coreStrokePx, cap = StrokeCap.Round))
+        }
+        return
+    }
 
     // Left hemisphere track: 102° -> 258° (156° span, sweeping clockwise from bottom-left up to top-left)
     val leftStart = 102f
@@ -255,43 +266,45 @@ internal fun DrawScope.drawDualArcLivingHaloRing(
     )
 
     // Active Right Violet Arc (sweeping from top-right downward, multi-layer neon bloom matching Mockup #3)
-    val rightSweep = maxHalfSweep * rightProgress.coerceIn(0.05f, 1f)
-    drawArc(
-        color = rightColor.copy(alpha = (bloomAlpha * 0.42f).coerceIn(0.10f, 0.28f)),
-        startAngle = rightStart,
-        sweepAngle = rightSweep,
-        useCenter = false,
-        topLeft = topLeft,
-        size = arcSize,
-        style = Stroke(width = bloomStrokePx * 1.75f, cap = StrokeCap.Round)
-    )
-    drawArc(
-        color = rightColor.copy(alpha = (bloomAlpha * 0.85f).coerceIn(0.22f, 0.52f)),
-        startAngle = rightStart,
-        sweepAngle = rightSweep,
-        useCenter = false,
-        topLeft = topLeft,
-        size = arcSize,
-        style = Stroke(width = bloomStrokePx, cap = StrokeCap.Round)
-    )
-    drawArc(
-        color = rightColor,
-        startAngle = rightStart,
-        sweepAngle = rightSweep,
-        useCenter = false,
-        topLeft = topLeft,
-        size = arcSize,
-        style = Stroke(width = coreStrokePx, cap = StrokeCap.Round)
-    )
-    drawArc(
-        color = Color.White.copy(alpha = 0.44f),
-        startAngle = rightStart,
-        sweepAngle = rightSweep,
-        useCenter = false,
-        topLeft = topLeft,
-        size = arcSize,
-        style = Stroke(width = coreStrokePx * 0.36f, cap = StrokeCap.Round)
-    )
+    val rightSweep = maxHalfSweep * rightProgress.coerceIn(0f, 1f)
+    if (rightSweep > 0f) {
+        drawArc(
+            color = rightColor.copy(alpha = (bloomAlpha * 0.42f).coerceIn(0.10f, 0.28f)),
+            startAngle = rightStart,
+            sweepAngle = rightSweep,
+            useCenter = false,
+            topLeft = topLeft,
+            size = arcSize,
+            style = Stroke(width = bloomStrokePx * 1.75f, cap = StrokeCap.Round)
+        )
+        drawArc(
+            color = rightColor.copy(alpha = (bloomAlpha * 0.85f).coerceIn(0.22f, 0.52f)),
+            startAngle = rightStart,
+            sweepAngle = rightSweep,
+            useCenter = false,
+            topLeft = topLeft,
+            size = arcSize,
+            style = Stroke(width = bloomStrokePx, cap = StrokeCap.Round)
+        )
+        drawArc(
+            color = rightColor,
+            startAngle = rightStart,
+            sweepAngle = rightSweep,
+            useCenter = false,
+            topLeft = topLeft,
+            size = arcSize,
+            style = Stroke(width = coreStrokePx, cap = StrokeCap.Round)
+        )
+        drawArc(
+            color = Color.White.copy(alpha = 0.44f),
+            startAngle = rightStart,
+            sweepAngle = rightSweep,
+            useCenter = false,
+            topLeft = topLeft,
+            size = arcSize,
+            style = Stroke(width = coreStrokePx * 0.36f, cap = StrokeCap.Round)
+        )
+    }
 
     // Crisp curved micro-labels centered cleanly inside the recessed outer bezel channel ("PHONE 84%" / "BUDS 92%")
     val labelRadius = baseRadius + coreStrokePx * 2.55f

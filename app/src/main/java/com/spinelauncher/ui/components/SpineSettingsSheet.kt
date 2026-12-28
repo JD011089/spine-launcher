@@ -2211,8 +2211,8 @@ fun SpineSettingsSheet(
                                                         title = if (state.notificationServiceConnected)
                                                             "Alert Digest, Badges & Media: Active ✓"
                                                         else
-                                                            "Enable Alert Digest, Badges & Media",
-                                                        subtitle = "Reads active notifications locally for counts, dots, inline replies & Now Playing.",
+                                                            "Notification access for media & badges",
+                                                        subtitle = "Reads notifications locally for badges, replies and music controls. If Android blocks access on a sideloaded build, check App info for restricted settings. Only allow apps you trust.",
                                                         onClick = onOpenNotificationAccess
                                                     )
                                                     PermissionActionCard(
@@ -3230,8 +3230,9 @@ private fun NotificationBadgesSettingsCard(
 ) {
     val palette = LocalSpinePalette.current
     val ctx = LocalContext.current
-    val hasNotifAccess = remember(state.notificationServiceConnected, state.unreadCountsByPackage.size) {
-        SpineNotificationService.isAccessGranted(ctx)
+    var hasNotifAccess by remember(ctx) { mutableStateOf(SpineNotificationService.isAccessGranted(ctx)) }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+        hasNotifAccess = SpineNotificationService.isAccessGranted(ctx)
     }
     val totalBadges = remember(state.unreadCountsByPackage) {
         state.unreadCountsByPackage.values.sum()

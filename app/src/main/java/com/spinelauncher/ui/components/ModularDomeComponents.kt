@@ -54,6 +54,9 @@ import androidx.compose.ui.unit.sp
 import com.spinelauncher.LauncherUiState
 import com.spinelauncher.data.ConnectedBtDevice
 import com.spinelauncher.ui.theme.LocalSpinePalette
+import androidx.compose.runtime.mutableStateOf
+import com.spinelauncher.data.DeviceEcosystemState
+import com.spinelauncher.data.stepReading
 import java.text.NumberFormat
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -61,11 +64,17 @@ import kotlin.math.roundToInt
 internal val DUAL_HALO_PHONE_CYAN = Color(0xFF38BDF8)
 internal val DUAL_HALO_ACCESSORY_VIOLET = Color(0xFFC084FC)
 
-private sealed interface DevicesSubPage {
+internal sealed interface DevicesSubPage {
     data object Overview : DevicesSubPage
     data class BluetoothAccessory(val device: ConnectedBtDevice?) : DevicesSubPage
     data object StepsGoal : DevicesSubPage
     data object PhonePower : DevicesSubPage
+}
+
+// Shared with the outer halo so changing pages updates both readings together.
+internal class DevicesPager {
+    var page by mutableStateOf<DevicesSubPage>(DevicesSubPage.Overview)
+    val stepsSelected get() = page == DevicesSubPage.StepsGoal
 }
 
 /**
@@ -77,7 +86,7 @@ private sealed interface DevicesSubPage {
 @Composable
 internal fun ModularDevicesDomeFace(
     state: LauncherUiState,
-    @Suppress("UNUSED_PARAMETER") onCycleFace: (Int) -> Unit,
+    pager: DevicesPager,
     onRequestEcosystemPermissions: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -101,15 +110,19 @@ internal fun ModularDevicesDomeFace(
         }
     }
 
-    var pageIndex by remember { mutableIntStateOf(0) }
     var slideDir by remember { mutableIntStateOf(1) }
-    val safeIndex = pageIndex.coerceIn(0, subPages.lastIndex)
+    val safeIndex = subPages.indexOfFirst { candidate ->
+        val selected = pager.page
+        if (candidate is DevicesSubPage.BluetoothAccessory && selected is DevicesSubPage.BluetoothAccessory)
+            candidate.device?.fullName == selected.device?.fullName
+        else candidate == selected
+    }.coerceAtLeast(0)
     val activePage = subPages[safeIndex]
 
     fun stepSubPage(delta: Int) {
         slideDir = if (delta >= 0) 1 else -1
         val count = subPages.size
-        pageIndex = ((safeIndex + delta) % count + count) % count
+        pager.page = subPages[(safeIndex + delta + count) % count]
     }
 
     Box(
@@ -194,10 +207,17 @@ internal fun ModularDevicesDomeFace(
                 }
                 is DevicesSubPage.StepsGoal -> {
                     StepsGoalSubPage(
-                        steps = eco.dailySteps,
-                        goal = eco.stepGoal,
-                        hasPermission = eco.hasActivityPermission,
-                        onTap = onRequestEcosystemPermissions
+                        eco = eco,
+                        onTap = {
+                            if (!eco.hasActivityPermission) {
+                                onRequestEcosystemPermissions()
+                            } else {
+                                val hint = if (eco.stepSensorReady)
+                                    "Counts from the first sensor reading each day. Walk a few steps to update."
+                                else "Android did not provide a step counter on this device."
+                                android.widget.Toast.makeText(context, hint, android.widget.Toast.LENGTH_LONG).show()
+                            }
+                        }
                     )
                 }
                 is DevicesSubPage.PhonePower -> {
@@ -319,7 +339,11 @@ private fun DevicesOverviewSubPage(
             )
             Spacer(modifier = Modifier.width(4.dp))
             Text(
-                text = if (eco.hasActivityPermission) "$stepsFormatted Steps" else "Enable Steps",
+                text = when {
+                    !eco.hasActivityPermission -> "Enable Steps"
+                    !eco.stepSensorReady -> "No step sensor"
+                    else -> "$stepsFormatted Steps"
+                },
                 color = if (eco.hasActivityPermission) palette.inkMuted else palette.accent,
                 fontSize = 10.5.sp,
                 fontWeight = FontWeight.Medium,
@@ -402,17 +426,15 @@ private fun BluetoothAccessorySubPage(
 
 @Composable
 private fun StepsGoalSubPage(
-    steps: Int,
-    goal: Int,
-    hasPermission: Boolean,
+    eco: DeviceEcosystemState,
     onTap: () -> Unit
 ) {
     val palette = LocalSpinePalette.current
     val haptic = LocalHapticFeedback.current
-    val formatted = NumberFormat.getIntegerInstance(Locale.US).format(steps)
-    val safeGoal = goal.coerceAtLeast(1)
-    val pct = ((steps.toFloat() / safeGoal.toFloat()) * 100f).roundToInt().coerceIn(0, 999)
-    val progressFrac = (steps.toFloat() / safeGoal.toFloat()).coerceIn(0.04f, 1f)
+    val formatted = NumberFormat.getIntegerInstance(Locale.US).format(eco.dailySteps)
+    val safeGoal = eco.stepGoal.coerceAtLeast(1)
+    val progressFrac = eco.stepReading().fraction
+    val pct = (progressFrac * 100).roundToInt()
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -433,7 +455,7 @@ private fun StepsGoalSubPage(
             modifier = Modifier.size(17.dp)
         )
         Spacer(modifier = Modifier.height(2.dp))
-        if (hasPermission) {
+        if (eco.hasActivityPermission && eco.stepSensorReady) {
             Text(
                 text = formatted,
                 color = palette.ink,
@@ -465,14 +487,14 @@ private fun StepsGoalSubPage(
             }
         } else {
             Text(
-                text = "Steps Off",
+                text = if (eco.hasActivityPermission) "No sensor" else "Steps Off",
                 color = palette.ink,
                 fontSize = 13.5.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1
             )
             Text(
-                text = "Tap to allow",
+                text = if (eco.hasActivityPermission) "Unavailable" else "Tap to allow",
                 color = palette.accent,
                 fontSize = 9.5.sp,
                 maxLines = 1
