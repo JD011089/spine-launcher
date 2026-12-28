@@ -80,6 +80,7 @@ private val T9_MINT_DEEP = Color(0xFF14B881)
 @Composable
 internal fun T9CascadingResultDeck(
     bottomUpMatches: List<AppEntry>,
+    alertCounts: Map<String, Int>,
     state: LauncherUiState,
     iconCache: MonochromeIconCache,
     activeDeckAppIds: Set<String>,
@@ -170,7 +171,7 @@ internal fun T9CascadingResultDeck(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
                     )
-                    val unread = state.unreadCountsByPackage[app.packageName] ?: 0
+                    val unread = alertCounts[app.id] ?: 0
                     if (unread > 0) {
                         Box(
                             modifier = Modifier
@@ -203,10 +204,7 @@ internal fun T9CascadingResultDeck(
         } else {
             Brush.verticalGradient(listOf(Color(0x8C3E5260), Color(0xA61D2933)))
         }
-        val heroUnread = maxOf(
-            state.unreadCountsByPackage[heroApp.packageName] ?: 0,
-            if (state.notificationsByPackage.containsKey(heroApp.packageName)) 1 else 0
-        )
+        val heroUnread = alertCounts[heroApp.id] ?: 0
         val heroInDeck = heroApp.id in activeDeckAppIds
         val heroShowActions = actionMenuAppId == heroApp.id
 
@@ -550,6 +548,8 @@ internal fun T9FrostedContactCard(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun T9GlassKeycapMatrix(
+    showQuery: Boolean,
+    keyCounts: Map<Char, Int>,
     t9Digits: String,
     topMatchLabel: String?,
     onDigitsChange: (String) -> Unit,
@@ -568,7 +568,7 @@ internal fun T9GlassKeycapMatrix(
     Column(modifier = Modifier.fillMaxWidth()) {
         // 1. Floating Translucent Frosted Live Query Bar (`63 • ME|` + circular Clear button)
         val barShape = RoundedCornerShape(16.dp)
-        Row(
+        if (showQuery) Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxWidth()
@@ -684,6 +684,7 @@ internal fun T9GlassKeycapMatrix(
                         val isLit = isDigitKey && primary[0] in activeDigitSet
                         GlassT9Keycap(
                             primary = primary,
+                            alerts = keyCounts[primary.first()] ?: 0,
                             sub = sub,
                             isLit = isLit,
                             isLight = isLight,
@@ -797,6 +798,7 @@ internal fun T9GlassKeycapMatrix(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun GlassT9Keycap(
+    alerts: Int,
     primary: String,
     sub: String,
     isLit: Boolean,
@@ -835,6 +837,7 @@ private fun GlassT9Keycap(
     val keyShape = RoundedCornerShape(16.dp)
     val keyFill = when {
         litGlow -> Brush.verticalGradient(listOf(T9_MINT_BRIGHT.copy(alpha = 0.92f), T9_MINT_DEEP.copy(alpha = 0.96f)))
+        alerts > 0 && !isLight -> Brush.verticalGradient(listOf(Color(0xD2377561), Color(0xDE13382F)))
         isLight -> Brush.verticalGradient(listOf(Color(0x94FFFFFF), Color(0x64CFE0E8)))
         else -> Brush.verticalGradient(listOf(Color(0x6C384858), Color(0x881A2430)))
     }
@@ -856,8 +859,9 @@ private fun GlassT9Keycap(
             .clip(keyShape)
             .background(keyFill)
             .border(
-                width = if (litGlow) 1.35.dp else 1.dp,
-                brush = Brush.verticalGradient(listOf(topRimColor, botRimColor)),
+                width = if (alerts > 0) 1.8.dp else if (litGlow) 1.35.dp else 1.dp,
+                brush = if (alerts > 0) androidx.compose.ui.graphics.SolidColor(settingsAccent)
+                    else Brush.verticalGradient(listOf(topRimColor, botRimColor)),
                 shape = keyShape
             )
             .combinedClickable(
@@ -867,6 +871,7 @@ private fun GlassT9Keycap(
                 onLongClick = onLongClick
             )
     ) {
+        if (alerts > 0) T9AlertCount(alerts, Modifier.align(Alignment.TopEnd).padding(4.dp))
         when (primary) {
             "BACK" -> {
                 Icon(

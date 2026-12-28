@@ -143,6 +143,7 @@ class SpineSettingsCallbacks(
     val onSetNotificationBadgeStyle: (NotificationBadgeStyle) -> Unit,
     val onSetThemeMode: (ThemeMode) -> Unit,
     val onSetRailSide: (RailSide) -> Unit,
+    val onSetT9Option: (com.spinelauncher.data.T9Option, Boolean) -> Unit,
     val onSetDrawerMode: (com.spinelauncher.data.DrawerMode) -> Unit,
     val onSetUseSystemWallpaper: (Boolean) -> Unit,
     val onSetStudioWallpaper: (StudioWallpaper) -> Unit,
@@ -1491,6 +1492,25 @@ fun SpineSettingsSheet(
                                             }
                                         }
 
+                                        item {
+                                            SettingsGroupCard("T9 notifications", Icons.Outlined.Notifications,
+                                                when {
+                                                    prefs.t9Options.isEmpty() -> "Off"
+                                                    !state.notificationServiceConnected -> "Notification access needed"
+                                                    else -> prefs.t9Options.joinToString(" · ") { it.label }
+                                                }) {
+                                                if (!state.notificationServiceConnected) {
+                                                    Text("Allow Spine to read notifications to show app alerts. T9 displays counts without message text.",
+                                                        color = palette.inkMuted, fontSize = 13.sp)
+                                                    ActionPill("Notification access", onOpenNotificationAccess, Modifier.fillMaxWidth())
+                                                }
+                                                com.spinelauncher.data.T9Option.entries.forEach { option ->
+                                                    ToggleRow(option.label, option.detail, option in prefs.t9Options) {
+                                                        onSetT9Option(option, it)
+                                                    }
+                                                }
+                                            }
+                                        }
                                         // 2. Hidden Apps & Mindful Pause
                                         item {
                                             SettingsGroupCard(

@@ -39,6 +39,7 @@ object SpineBackupCodec {
         addBool("chargingAnimationEnabled", prefs.chargingAnimationEnabled)
         addStr("notificationBadgeStyle", prefs.notificationBadgeStyle.name)
         addStr("railSide", prefs.railSide.name)
+        T9Option.entries.forEach { addBool("t9_" + it.name, it in prefs.t9Options) }
         addStr("drawerMode", prefs.drawerMode.name)
         addBool("useSystemWallpaper", prefs.useSystemWallpaper)
         addStr("studioWallpaper", prefs.studioWallpaper.name)
@@ -158,6 +159,7 @@ object SpineBackupCodec {
             chargingAnimationEnabled = bool("chargingAnimationEnabled", fallback.chargingAnimationEnabled),
             notificationBadgeStyle = badgeStyle,
             railSide = rail,
+            t9Options = T9Option.entries.filter { bool("t9_" + it.name, it in fallback.t9Options) }.toSet(),
             drawerMode = drawer,
             useSystemWallpaper = bool("useSystemWallpaper", fallback.useSystemWallpaper),
             studioWallpaper = studioWall,

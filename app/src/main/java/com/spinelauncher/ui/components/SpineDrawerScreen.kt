@@ -94,6 +94,10 @@ import com.spinelauncher.data.DeviceProfileInfo
 import com.spinelauncher.data.DrawerMode
 import com.spinelauncher.data.MonochromeIconCache
 import com.spinelauncher.data.RailSide
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import com.spinelauncher.data.T9Alerts
+import com.spinelauncher.data.T9Option
 import com.spinelauncher.data.SearchEngine
 import com.spinelauncher.data.ShortcutSearchResult
 import com.spinelauncher.ui.theme.LocalSpinePalette
@@ -284,17 +288,27 @@ private fun T9QuickDialDrawerContent(
     val isActiveProfileQuiet = state.activeProfileInfo?.isQuietMode == true &&
         state.activeDrawerProfile != AppProfileType.PERSONAL
 
+    val alerts = remember(state.drawerScopeApps, prefs.hiddenAppIds, state.profileCounts, state.deviceProfiles,
+        state.notificationServiceConnected, prefs.hiddenProfileTypes(), isActiveProfileQuiet) {
+        val excluded = state.deviceProfiles.filter { it.isQuietMode }.map { it.type }.toSet() + prefs.hiddenProfileTypes()
+        T9Alerts.resolve(state.drawerScopeApps, prefs.hiddenAppIds, excluded,
+            if (state.notificationServiceConnected && !isActiveProfileQuiet) state.profileCounts else emptyMap())
+    }
     val matches = remember(state.drawerScopeApps, t9Digits, prefs.launchCounts, prefs.hiddenAppIds, state.t9ContactResults.size) {
         SearchEngine.filterAppsByT9(
             apps = state.drawerScopeApps,
             digits = t9Digits,
             launchCounts = prefs.launchCounts,
             hiddenAppIds = prefs.hiddenAppIds
-        ).take(if (state.t9ContactResults.isNotEmpty()) 4 else 5)
+        )
     }
 
     // Inverted bottom-up stack so the #1 best match sits right above the user's thumb!
-    val bottomUpMatches = remember(matches) { matches.reversed() }
+    val bottomUpMatches = remember(matches, alerts, t9Digits, prefs.t9Options) {
+        alerts.prioritize(matches, t9Digits, T9Option.PRIORITY in prefs.t9Options).take(4).reversed()
+    }
+    val resultsScroll = rememberScrollState()
+    LaunchedEffect(t9Digits, state.activeDrawerProfile) { resultsScroll.scrollTo(0) }
 
     Column(
         modifier = Modifier
@@ -354,7 +368,8 @@ private fun T9QuickDialDrawerContent(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .padding(top = 6.dp, bottom = 12.dp),
+                .padding(top = 6.dp, bottom = 12.dp)
+                .verticalScroll(resultsScroll, reverseScrolling = true),
             verticalArrangement = Arrangement.Bottom
         ) {
             // Secret Hidden Profile Reveal Banners (when dialing 9675=WORK, 7748=PRIV, etc.)
@@ -427,6 +442,7 @@ private fun T9QuickDialDrawerContent(
                     if (bottomUpMatches.isNotEmpty()) {
                         T9CascadingResultDeck(
                             bottomUpMatches = bottomUpMatches,
+                            alertCounts = alerts.counts,
                             state = state,
                             iconCache = iconCache,
                             activeDeckAppIds = activeDeckAppIds,
@@ -458,8 +474,16 @@ private fun T9QuickDialDrawerContent(
             }
         }
 
-        // Floating Translucent Sculpted Glass Keycap Matrix (T9 Mockup #1)
+        val showAlertStrip = t9Digits.isEmpty() && alerts.apps.isNotEmpty() &&
+            (T9Option.PILL in prefs.t9Options || T9Option.ROW in prefs.t9Options)
+        if (showAlertStrip) {
+            androidx.compose.runtime.key(state.activeDrawerProfile) {
+                T9NotificationRow(alerts, prefs, iconCache, onLaunchApp)
+            }
+        }
         T9GlassKeycapMatrix(
+            showQuery = !showAlertStrip,
+            keyCounts = if (T9Option.KEYS in prefs.t9Options) alerts.keys(t9Digits) else emptyMap(),
             t9Digits = t9Digits,
             topMatchLabel = bottomUpMatches.lastOrNull()?.label,
             onDigitsChange = onDigitsChange,

@@ -64,7 +64,7 @@ internal fun SettingsGroupCard(
 }
 
 @Composable
-private fun AppThumbnail(app: AppEntry, cache: MonochromeIconCache, pack: String?, modifier: Modifier) {
+internal fun AppThumbnail(app: AppEntry, cache: MonochromeIconCache, pack: String?, modifier: Modifier) {
     val asset by produceState(cache.getCached(app.id, pack), app.id, pack) {
         value = cache.loadAsset(app, pack)
     }

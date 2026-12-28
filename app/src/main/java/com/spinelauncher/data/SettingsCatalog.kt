@@ -243,6 +243,13 @@ object SettingsSearchIndex {
 
         // App Drawer & Privacy
         SettingsSearchEntry(
+            id = "t9_notifications",
+            title = "T9 notifications",
+            subtitle = "Notification pill, app row, illuminated keys and alert priority",
+            category = SettingsCategory.DRAWER_PRIVACY,
+            keywords = listOf("t9", "alerts", "notifications", "pill", "row", "keys", "priority")
+        ),
+        SettingsSearchEntry(
             id = "drawer_mode",
             title = "App Drawer Style (T9 Quick-Dial / A–Z)",
             subtitle = "Choose default drawer mode when swiping up or tapping hub",

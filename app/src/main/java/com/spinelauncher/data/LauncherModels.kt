@@ -215,6 +215,7 @@ data class LauncherPrefs(
     val chargingAnimationEnabled: Boolean = true,
     val notificationBadgeStyle: NotificationBadgeStyle = NotificationBadgeStyle.COUNT,
     val railSide: RailSide = RailSide.RIGHT,
+    val t9Options: Set<T9Option> = T9Option.entries.filter { it.default }.toSet(),
     val drawerMode: DrawerMode = DrawerMode.T9_DIAL,
     val useSystemWallpaper: Boolean = true,
     val studioWallpaper: StudioWallpaper = StudioWallpaper.SUNLIT_ATRIUM,

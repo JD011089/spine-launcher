@@ -26,6 +26,9 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.min
 
 object NotificationStateHub {
+    private val _profileCounts = MutableStateFlow<com.spinelauncher.data.ProfileCounts>(emptyMap())
+    val profileCounts = _profileCounts.asStateFlow()
+
     private val _isConnected = MutableStateFlow(false)
     val isConnected: StateFlow<Boolean> = _isConnected.asStateFlow()
 
@@ -71,6 +74,7 @@ object NotificationStateHub {
             _notificationsByPackage.value = emptyMap()
             _activeAlerts.value = emptyList()
             _unreadCountsByPackage.value = emptyMap()
+            _profileCounts.value = emptyMap()
             _nowPlaying.value = null
         }
     }
@@ -78,8 +82,10 @@ object NotificationStateHub {
     fun updateNotifications(
         byPackage: Map<String, NotificationPeekItem>,
         allItems: List<NotificationPeekItem>,
-        countsByPackage: Map<String, Int>
+        countsByPackage: Map<String, Int>,
+        scoped: com.spinelauncher.data.ProfileCounts = emptyMap()
     ) {
+        _profileCounts.value = scoped
         _notificationsByPackage.value = byPackage
         _activeAlerts.value = allItems
         _unreadCountsByPackage.value = countsByPackage
@@ -411,7 +417,15 @@ class SpineNotificationService : NotificationListenerService() {
             tempSbnByKey[key]?.let { activeSbnByKey[key] = it }
         }
 
+        // Use the same filtered notifications as launcher badges, scoped to the posting user.
+        val scoped = mutableMapOf<Pair<android.os.UserHandle, String>, Int>()
+        for (key in resolved.keptKeys) {
+            val sbn = tempSbnByKey[key] ?: continue
+            val id = sbn.user to sbn.packageName
+            scoped[id] = scoped.getOrDefault(id, 0) + sbn.notification.number.coerceAtLeast(1)
+        }
         NotificationStateHub.updateNotifications(
+            scoped = scoped,
             byPackage = resolved.latestByPackage,
             allItems = resolved.activeAlerts,
             countsByPackage = resolved.unreadCountsByPackage

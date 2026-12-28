@@ -25,6 +25,7 @@ class PreferencesRepository(private val context: Context) {
         val CHARGING_ANIMATION_ENABLED = booleanPreferencesKey("charging_animation_enabled")
         val NOTIFICATION_BADGE_STYLE = stringPreferencesKey("notification_badge_style")
         val RAIL_SIDE = stringPreferencesKey("rail_side")
+        val t9 = T9Option.entries.associateWith { booleanPreferencesKey("t9_" + it.name) }
         val DRAWER_MODE = stringPreferencesKey("drawer_mode")
         val USE_SYSTEM_WALLPAPER = booleanPreferencesKey("use_system_wallpaper")
         val STUDIO_WALLPAPER = stringPreferencesKey("studio_wallpaper")
@@ -152,6 +153,7 @@ class PreferencesRepository(private val context: Context) {
             chargingAnimationEnabled = p[Keys.CHARGING_ANIMATION_ENABLED] ?: true,
             notificationBadgeStyle = badgeStyle,
             railSide = rail,
+            t9Options = T9Option.entries.filter { p[Keys.t9.getValue(it)] ?: it.default }.toSet(),
             drawerMode = drawerMode,
             useSystemWallpaper = p[Keys.USE_SYSTEM_WALLPAPER] ?: true,
             studioWallpaper = studioWallpaper,
@@ -274,6 +276,10 @@ class PreferencesRepository(private val context: Context) {
 
     suspend fun setRailSide(side: RailSide) {
         context.spineDataStore.edit { it[Keys.RAIL_SIDE] = side.name }
+    }
+
+    suspend fun setT9Option(option: T9Option, enabled: Boolean) {
+        context.spineDataStore.edit { it[Keys.t9.getValue(option)] = enabled }
     }
 
     suspend fun setDrawerMode(mode: DrawerMode) {
@@ -484,6 +490,7 @@ class PreferencesRepository(private val context: Context) {
             p[Keys.CHARGING_ANIMATION_ENABLED] = restored.chargingAnimationEnabled
             p[Keys.NOTIFICATION_BADGE_STYLE] = restored.notificationBadgeStyle.name
             p[Keys.RAIL_SIDE] = restored.railSide.name
+            Keys.t9.forEach { (option, key) -> p[key] = option in restored.t9Options }
             p[Keys.DRAWER_MODE] = restored.drawerMode.name
             p[Keys.USE_SYSTEM_WALLPAPER] = restored.useSystemWallpaper
             p[Keys.STUDIO_WALLPAPER] = restored.studioWallpaper.name

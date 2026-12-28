@@ -111,6 +111,7 @@ data class LauncherUiState(
     val nextEvent: CalendarEventGlance? = null,
     val upcomingEvents: List<CalendarEventGlance> = emptyList(),
     val notificationsByPackage: Map<String, NotificationPeekItem> = emptyMap(),
+    val profileCounts: com.spinelauncher.data.ProfileCounts = emptyMap(),
     val unreadCountsByPackage: Map<String, Int> = emptyMap(),
     val otherDeckAlerts: List<com.spinelauncher.data.OffScreenDeckAlert> = emptyList(),
     val unreadCountByDeckIndex: Map<Int, Int> = emptyMap(),
@@ -422,12 +423,14 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         notificationsBundleFlow,
         NotificationStateHub.nowPlaying,
         NotificationStateHub.isConnected,
-        weatherRepo.weather
-    ) { notifBundle, media, connected, weather ->
+        weatherRepo.weather,
+        NotificationStateHub.profileCounts
+    ) { notifBundle, media, connected, weather, scoped ->
         LiveSignals(
             notifications = notifBundle.first,
             activeAlerts = notifBundle.second,
             unreadCounts = notifBundle.third,
+            profileCounts = scoped,
             nowPlaying = media,
             connected = connected,
             weather = weather
@@ -597,6 +600,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             nextEvent = core.upcomingEvents.firstOrNull(),
             upcomingEvents = core.upcomingEvents,
             notificationsByPackage = live.notifications,
+            profileCounts = live.profileCounts,
             unreadCountsByPackage = live.unreadCounts,
             otherDeckAlerts = otherDeckAlerts,
             unreadCountByDeckIndex = unreadCountByDeckIndex,
@@ -1912,6 +1916,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
     }
     fun setRailSide(side: RailSide) = viewModelScope.launch { prefsRepo.setRailSide(side) }
+    fun setT9Option(option: com.spinelauncher.data.T9Option, enabled: Boolean) =
+        viewModelScope.launch { prefsRepo.setT9Option(option, enabled) }
     fun setDrawerMode(mode: com.spinelauncher.data.DrawerMode) = viewModelScope.launch { prefsRepo.setDrawerMode(mode) }
     fun setUseSystemWallpaper(useSystem: Boolean) {
         viewModelScope.launch { prefsRepo.setUseSystemWallpaper(useSystem) }
@@ -2134,6 +2140,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         val notifications: Map<String, NotificationPeekItem>,
         val activeAlerts: List<NotificationPeekItem>,
         val unreadCounts: Map<String, Int>,
+        val profileCounts: com.spinelauncher.data.ProfileCounts,
         val nowPlaying: NowPlayingInfo?,
         val connected: Boolean,
         val weather: WeatherReport
