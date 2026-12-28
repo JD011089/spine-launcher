@@ -6,7 +6,7 @@ package com.spinelauncher.data
  * Replace these items with each new release to keep the changelog clean and focused.
  */
 object LatestReleaseNotes {
-    const val VERSION_LABEL = "v2.5.9"
+    const val VERSION_LABEL = "v2.5.10"
 
     data class Highlight(
         val title: String,
@@ -15,16 +15,16 @@ object LatestReleaseNotes {
 
     val highlights: List<Highlight> = listOf(
         Highlight(
-            title = "Preview your layout",
-            summary = "Open Home & Decks and swipe through five layout choices. Tap a layout to apply it or tap the preview to open the live editor."
+            title = "Notifications in T9",
+            summary = "Tap the alert total above the keypad to see apps with notifications. Tap an icon to open the app, even if it isn’t on your home screen."
         ),
         Highlight(
-            title = "Edit decks at a glance",
-            summary = "See the apps in each deck and tap a row to change the lineup."
+            title = "Illuminated keys",
+            summary = "Counts on the keys guide you to the next matching digit. Apps with alerts move up in matching searches while your four frequent apps stay in place before you type."
         ),
         Highlight(
-            title = "Expandable settings",
-            summary = "Tap a section to expand or collapse it. See current choices in the summaries and keep frequently used controls in view."
+            title = "Choose what appears",
+            summary = "Open Settings → Apps & Privacy → T9 notifications to adjust the pill, app row, key highlights and search priority. Notification access is required. Hidden apps and paused profiles are excluded from alerts."
         )
     )
 }
