@@ -56,6 +56,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.Alarm
+import androidx.compose.material.icons.outlined.Bedtime
+import androidx.compose.material.icons.outlined.Crop
+import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.Bluetooth
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.FlashlightOn
@@ -399,20 +402,11 @@ private fun NebulaUtilityBar(state: LauncherUiState, callbacks: ThumbArcCallback
                     Text("${state.activeAlerts.size}", color = palette.ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(30.dp)
-                    .clip(CircleShape)
-                    .background(palette.glassCard.copy(alpha = if (state.isLightMode) 0.78f else 0.54f))
-                    .border(0.85.dp, palette.glassBorder, CircleShape)
-                    .clickable {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        callbacks.onOpenSettings()
-                    }
-            ) {
-                Icon(Icons.Outlined.Tune, contentDescription = "Settings", tint = palette.ink, modifier = Modifier.size(14.dp))
-            }
+            SettingsIconButton(
+                hasUpdate = state.updateCheckResult is com.spinelauncher.data.UpdateCheckResult.UpdateAvailable,
+                isLightMode = state.isLightMode,
+                onClick = callbacks.onOpenSettings
+            )
         }
     }
 }
@@ -1426,7 +1420,9 @@ private fun NebulaShoulderShortcutOrb(
     }
 
     val action = (target as? DockSlotTarget.Action)?.action ?: QuickActionType.TIMER
-    val isActive = (action == QuickActionType.TORCH && state.isTorchOn) || (action == QuickActionType.TIMER && state.isTimerRunning)
+    val isActive = (action == QuickActionType.TORCH && state.isTorchOn) ||
+        (action == QuickActionType.TIMER && state.isTimerRunning) ||
+        (action == QuickActionType.DND && state.deviceEcosystem.isDndActive)
     val icon = when (action) {
         QuickActionType.NOTE -> Icons.Outlined.EditNote
         QuickActionType.TIMER -> Icons.Outlined.Timer
@@ -1436,6 +1432,9 @@ private fun NebulaShoulderShortcutOrb(
         QuickActionType.BLUETOOTH -> Icons.Outlined.Bluetooth
         QuickActionType.ALARMS -> Icons.Outlined.Alarm
         QuickActionType.CAMERA -> Icons.Outlined.PhotoCamera
+        QuickActionType.DND -> Icons.Outlined.Bedtime
+        QuickActionType.VOICE_NOTE -> Icons.Outlined.GraphicEq
+        QuickActionType.SCREENSHOT -> Icons.Outlined.Crop
     }
 
     val orbFill = when {

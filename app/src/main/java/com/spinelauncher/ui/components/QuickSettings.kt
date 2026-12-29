@@ -239,7 +239,21 @@ internal fun QuickSettings(
                                 Icon(icon, null, Modifier.size(23.dp), palette.ink)
                                 Text(label, Modifier.weight(1f).padding(start = 16.dp), fontSize = 16.sp,
                                     fontWeight = FontWeight.Medium, color = palette.ink)
-                                if (update && target == SettingsCategory.SYSTEM_UPDATES) Text("Update", color = mint)
+                                if (update && target == SettingsCategory.SYSTEM_UPDATES) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        modifier = Modifier.padding(end = 4.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(8.dp)
+                                                .clip(CircleShape)
+                                                .background(Color(0xFF22C55E))
+                                        )
+                                        Text("Update", color = mint, fontWeight = FontWeight.SemiBold)
+                                    }
+                                }
                                 Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = palette.ink)
                             }
                         }

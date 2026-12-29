@@ -54,6 +54,7 @@ object StudioWallpaperManager {
         StudioWallpaper.OBSIDIAN_PEAKS -> if (isLight) com.spinelauncher.R.drawable.wp_obsidian_peaks_light else com.spinelauncher.R.drawable.wp_obsidian_peaks_dark
         StudioWallpaper.KINTSUGI_PORCELAIN -> if (isLight) com.spinelauncher.R.drawable.wp_kintsugi_porcelain_light else com.spinelauncher.R.drawable.wp_kintsugi_porcelain_dark
         StudioWallpaper.GLASS_AURA -> if (isLight) com.spinelauncher.R.drawable.wp_glass_aura_light else com.spinelauncher.R.drawable.wp_glass_aura_dark
+        StudioWallpaper.BRICKCRAFT_CITY -> if (isLight) com.spinelauncher.R.drawable.wp_brickcraft_city_light else com.spinelauncher.R.drawable.wp_brickcraft_city_dark
         StudioWallpaper.NEBULA_AURORA -> if (isLight) com.spinelauncher.R.drawable.wp_nebula_aurora_light else com.spinelauncher.R.drawable.wp_nebula_aurora_dark
         StudioWallpaper.EMERALD_GLASS -> if (isLight) com.spinelauncher.R.drawable.wp_emerald_glass_light else com.spinelauncher.R.drawable.wp_emerald_glass_dark
         else -> null
@@ -204,9 +205,14 @@ object StudioWallpaperManager {
 
         val effectiveLight = if (wallpaper.alwaysLight) true else isLight
         when (wallpaper) {
+            StudioWallpaper.LIVE_LIQUID_SILK -> drawObsidianPeaks(canvas, w, h, effectiveLight)
+            StudioWallpaper.LIVE_VOLUMETRIC_AURORA -> drawDeepAurora(canvas, w, h, effectiveLight)
+            StudioWallpaper.LIVE_LIQUID_GLASS -> drawNebulaAurora(canvas, w, h, effectiveLight)
+            StudioWallpaper.LIVE_SOLAR_ECLIPSE -> drawAmberHorizon(canvas, w, h, effectiveLight)
             StudioWallpaper.OBSIDIAN_PEAKS -> drawObsidianPeaks(canvas, w, h, effectiveLight)
             StudioWallpaper.KINTSUGI_PORCELAIN -> drawObsidianPeaks(canvas, w, h, effectiveLight)
             StudioWallpaper.GLASS_AURA -> drawNebulaAurora(canvas, w, h, effectiveLight)
+            StudioWallpaper.BRICKCRAFT_CITY -> drawSkyCeramic(canvas, w, h)
             StudioWallpaper.NEBULA_AURORA -> drawNebulaAurora(canvas, w, h, effectiveLight)
             StudioWallpaper.EMERALD_GLASS -> drawEmeraldGlass(canvas, w, h, effectiveLight)
             StudioWallpaper.SUNLIT_ATRIUM -> drawSunlitAtrium(canvas, w, h, effectiveLight)

@@ -300,20 +300,11 @@ fun CrescentBarHomeScreen(
                                 Text("${state.activeAlerts.size}", color = palette.ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .size(30.dp)
-                                .clip(CircleShape)
-                                .background(palette.glassCard.copy(alpha = if (state.isLightMode) 0.72f else 0.48f))
-                                .border(0.85.dp, palette.glassBorder, CircleShape)
-                                .clickable {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    callbacks.onOpenSettings()
-                                }
-                        ) {
-                            Icon(Icons.Outlined.Tune, contentDescription = "Settings", tint = palette.ink, modifier = Modifier.size(14.dp))
-                        }
+                        SettingsIconButton(
+                            hasUpdate = state.updateCheckResult is com.spinelauncher.data.UpdateCheckResult.UpdateAvailable,
+                            isLightMode = state.isLightMode,
+                            onClick = callbacks.onOpenSettings
+                        )
                     }
                 }
 

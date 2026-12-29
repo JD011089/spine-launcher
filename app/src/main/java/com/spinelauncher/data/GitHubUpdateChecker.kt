@@ -37,7 +37,7 @@ object GitHubUpdateChecker {
     const val REPO_NAME = "spine-launcher"
     const val LATEST_RELEASE_API = "https://api.github.com/repos/$REPO_OWNER/$REPO_NAME/releases/latest"
     const val RELEASES_PAGE_URL = "https://github.com/$REPO_OWNER/$REPO_NAME/releases"
-    const val DAILY_CHECK_INTERVAL_MS: Long = 24L * 60L * 60L * 1000L
+    const val DAILY_CHECK_INTERVAL_MS: Long = 6L * 60L * 60L * 1000L
 
     fun shouldRunDailyCheck(
         autoCheckEnabled: Boolean,

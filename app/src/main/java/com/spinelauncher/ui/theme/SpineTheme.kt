@@ -297,6 +297,43 @@ private fun applyBundleCenterpieceStyle(
                 onAccentContainer = Color(0xFFCCFBF1)
             )
         }
+        StudioWallpaper.BRICKCRAFT_CITY -> if (isLight) {
+            val brickCard = Color(0xFFFFF8EC)
+            val brickSurface = Color(0xFFF3F8FD)
+            val skyBlue = Color(0xFF0284C7)
+            val ink = Color(0xFF162436)
+            base.copy(
+                ink = ink,
+                inkMuted = ink.copy(alpha = 0.74f),
+                inkFaint = ink.copy(alpha = 0.45f),
+                glassSurface = brickSurface.copy(alpha = (0.72f + 0.20f * g).coerceIn(0.72f, 0.92f)),
+                glassCard = brickCard.copy(alpha = (0.86f + 0.10f * g).coerceIn(0.86f, 0.96f)),
+                glassBorder = Color(0xFFF59E0B).copy(alpha = 0.62f),
+                glassActiveBorder = skyBlue.copy(alpha = 0.92f),
+                accent = skyBlue,
+                onAccent = Color.White,
+                accentContainer = Color(0xFFFEF3C7),
+                onAccentContainer = Color(0xFF78350F)
+            )
+        } else {
+            val nightBrickCard = Color(0xFF101829)
+            val nightBrickSurface = Color(0xFF162036)
+            val neonAmber = Color(0xFFFBBF24)
+            val ink = Color(0xFFF4F8FF)
+            base.copy(
+                ink = ink,
+                inkMuted = ink.copy(alpha = 0.78f),
+                inkFaint = ink.copy(alpha = 0.46f),
+                glassSurface = nightBrickSurface.copy(alpha = (0.64f + 0.26f * g).coerceIn(0.64f, 0.90f)),
+                glassCard = nightBrickCard.copy(alpha = (0.84f + 0.12f * g).coerceIn(0.84f, 0.96f)),
+                glassBorder = Color(0xFF38BDF8).copy(alpha = 0.54f),
+                glassActiveBorder = neonAmber.copy(alpha = 0.92f),
+                accent = neonAmber,
+                onAccent = Color(0xFF1A1405),
+                accentContainer = Color(0xFF1E3A5F),
+                onAccentContainer = Color(0xFFBAE6FD)
+            )
+        }
         else -> base
     }
 }
@@ -420,9 +457,14 @@ fun SpineArchitecturalBackdrop(
 ) {
     val effectiveLight = if (wallpaper.alwaysLight) true else isLight
     when (wallpaper) {
+        StudioWallpaper.LIVE_LIQUID_SILK,
+        StudioWallpaper.LIVE_VOLUMETRIC_AURORA,
+        StudioWallpaper.LIVE_LIQUID_GLASS,
+        StudioWallpaper.LIVE_SOLAR_ECLIPSE -> LiveShaderWallpaperBackdrop(wallpaper, effectiveLight, modifier)
         StudioWallpaper.OBSIDIAN_PEAKS -> ObsidianPeaksBackdrop(effectiveLight, modifier)
         StudioWallpaper.KINTSUGI_PORCELAIN -> KintsugiPorcelainBackdrop(effectiveLight, modifier)
         StudioWallpaper.GLASS_AURA -> GlassAuraBackdrop(effectiveLight, modifier)
+        StudioWallpaper.BRICKCRAFT_CITY -> BrickcraftCityBackdrop(effectiveLight, modifier)
         StudioWallpaper.NEBULA_AURORA -> NebulaAuroraBackdrop(effectiveLight, modifier)
         StudioWallpaper.EMERALD_GLASS -> EmeraldGlassBackdrop(effectiveLight, modifier)
         StudioWallpaper.SUNLIT_ATRIUM -> SunlitAtriumBackdrop(effectiveLight, modifier)
@@ -818,6 +860,18 @@ private fun GlassAuraBackdrop(isLight: Boolean, modifier: Modifier) {
     Image(
         painter = painterResource(
             id = if (isLight) R.drawable.wp_glass_aura_light else R.drawable.wp_glass_aura_dark
+        ),
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = modifier.fillMaxSize()
+    )
+}
+
+@Composable
+private fun BrickcraftCityBackdrop(isLight: Boolean, modifier: Modifier) {
+    Image(
+        painter = painterResource(
+            id = if (isLight) R.drawable.wp_brickcraft_city_light else R.drawable.wp_brickcraft_city_dark
         ),
         contentDescription = null,
         contentScale = ContentScale.Crop,

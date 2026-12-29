@@ -113,7 +113,58 @@ fun AccessibilityDisclosureOverlay(
                 lineHeight = 17.sp
             )
 
-            Spacer(modifier = Modifier.height(4.dp))
+            val context = androidx.compose.ui.platform.LocalContext.current
+            val tipShape = RoundedCornerShape(14.dp)
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(tipShape)
+                    .background(palette.accentContainer.copy(alpha = 0.24f))
+                    .border(0.75.dp, palette.accent.copy(alpha = 0.42f), tipShape)
+                    .padding(12.dp)
+            ) {
+                Text(
+                    text = "Greyed out on Android 13+?",
+                    color = palette.ink,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = "Android locks Accessibility for sideloaded APKs by default. Tap Open App Info below → tap the ⋮ menu (top-right) → Allow restricted settings, then return here.",
+                    color = palette.inkMuted,
+                    fontSize = 11.5.sp,
+                    lineHeight = 16.sp
+                )
+                val infoBtnShape = RoundedCornerShape(12.dp)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(infoBtnShape)
+                        .background(palette.glassSurface)
+                        .border(1.dp, palette.accent.copy(alpha = 0.55f), infoBtnShape)
+                        .clickable {
+                            runCatching {
+                                val intent = android.content.Intent(
+                                    android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    android.net.Uri.fromParts("package", context.packageName, null)
+                                ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                                context.startActivity(intent)
+                            }
+                        }
+                        .padding(vertical = 9.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Open App Info (Allow Restricted Settings)",
+                        color = palette.accent,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(2.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),

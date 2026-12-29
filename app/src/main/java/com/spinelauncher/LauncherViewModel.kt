@@ -1256,6 +1256,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 }
                 if (cam != null) launchApp(cam)
             }
+            QuickActionType.DND -> toggleDoNotDisturb()
+            QuickActionType.VOICE_NOTE -> setEditingQuickNote(true)
+            QuickActionType.SCREENSHOT -> takeScreenshot()
         }
     }
 

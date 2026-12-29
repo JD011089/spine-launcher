@@ -2,25 +2,25 @@
 
 A spatial, one-handed, **Material 3 Expressive** Android home screen launcher built in **Kotlin & Jetpack Compose** — crafted for tall phones (Android 12+ / API 31+).
 
-Spine replaces cluttered icon grids with **5 distinct one-handed layouts** (**Thumb Arc**, **Nebula Console**, **Crescent Bar**, **Orbit Dial**, and **Spine Rail**) anchored around customizable **Daily**, **Work**, and **Chill** decks, a **Modular Smart Dome & Living Halo**, a **Living Ambient Pill**, a **Radial Thumb Edge Wheel**, and a fast **Glass Keycap T9 Quick-Dial Drawer**.
+Spine replaces cluttered icon grids with **5 distinct one-handed layouts** (**Thumb Arc**, **Nebula Console**, **Crescent Bar**, **Orbit Dial**, and **Spine Rail**) anchored around customizable **Daily**, **Work**, and **Chill** decks, a **Modular Smart Dome & Living Halo**, a **Living Ambient Pill**, **4 Flagship GPU-Shader Live Wallpapers**, and a fast **Glass Keycap T9 Quick-Dial Drawer**.
 
 ---
 
 ## Highlights
 
 - **5 One-Handed Home Layouts (Switch Anytime in 1 Tap):**
-  - **Thumb Arc (Default):** A floating, frosted-glass **Futuristic Crescent Island Dock** hovering above the gesture bar with 6 arched app orbs, 4 customizable quick-action or app shortcut buttons, and a recessed interactive **Smart Dome**.
+  - **Thumb Arc (Default):** A floating, frosted-glass **Futuristic Crescent Island Dock** hovering above the gesture bar with 6 arched app orbs, 4 customizable quick-action or app shortcut buttons (including **Do Not Disturb**, **Voice Note**, and **Screenshot**), and a recessed interactive **Smart Dome**.
   - **Nebula Console:** An edge-to-edge sculpted frosted wave console with recessed diagonal shoulder bays (4 customizable shortcuts), 6 translucent glass app orbs arching above a 3D crystal **Smart Dome**, and an interactive bottom face legend.
   - **Crescent Bar:** A wide-open wallpaper & widget canvas anchored by a sleek single-arc floating frosted glass crescent (6 circular app orbs + an elevated concentric glowing **Spine Emblem** hub orb).
   - **Orbit Dial:** A central glowing spatial glass hub surrounded by 6 orbiting app satellites.
   - **Spine Rail:** The signature floating left- or right-edge vertical rail paired with a clean side canvas (`Timeline`, `Media`, `Focus`, `Weather`, `Widget`, or `Clean`).
+- **4 Flagship GPU-Shader Live Animated Wallpapers (Android 13+ AGSL):** Seamless 60–120fps procedural GPU wallpapers — **Liquid Obsidian Silk**, **Volumetric Aurora**, **Iridescent Liquid Glass**, and **Solar Corona Eclipse** — with automatic **Day/Night** color adaptation, zero video decoding overhead, and automatic pause whenever an app opens or the screen locks.
 - **Modular Smart Dome & Split Dual-Arc Living Halo:** Swipe up or down on the center dome/hub to switch between **T9 Quick-Dial / Clock**, **Music** (full-bleed circular album art or YouTube thumbnail, scrolling title, prominent **Previous · Play/Pause · Next** controls, wavy Material 3 Expressive live playback progress halo, and preferred player picker), **Focus Timer** (tap to start/pause, prominent **↺ Reset** pill or long-press to reset), **Live Weather** (temperature- and condition-tinted halo + tap to launch **Google Weather**, **Samsung Weather**, or any weather app), and **Devices & Steps** (Split Dual-Arc cyan/violet halo for Phone % + Bluetooth Buds/Watch % or daily steps, with `<` / `>` arrows inside the dome to flip between Overview, each connected Bluetooth device, Daily Steps & Goal, and Phone Power). Your active face stays remembered instead of resetting.
 - **Top Living Ambient Pill:** A subtle frosted glass pill that appears automatically below the clock when music/video is playing (animated equalizer + live elapsed time), a Focus Timer is running, or a Calendar event is starting soon — and stays invisible when idle so your wallpaper breathes.
-- **Radial Thumb Edge Wheel:** Swipe inward from a discreet glowing handle on the left or right bezel to fan out 5 quick tools right under your thumb: **Flashlight**, **Screenshot**, **Voice Note**, **Do Not Disturb**, and **QR / Setup Card**.
 - **Share Your Spine Setup (QR Card & Setup Codes):** Generate a frosted visual Setup Card showing your live theme preview, palette hex swatches, layout badge, and a scannable on-device QR code (`SPINE1:...`) so you can copy, share, or import setups in seconds.
 - **Glass Keycap T9 Quick-Dial Drawer & Universal Search:** Swipe up anywhere (or tap the T9 dome) to launch apps and contacts in 2 thumb taps using translucent sculpted glass keycaps that glow emerald as you type, a **3D cascading perspective result deck** with inline action pills, glowing emerald Call/Text contact cards, and a clean bottom **T9 · A–Z · Search** switcher (with instant math, offline unit conversions, Contacts, App Shortcuts, and web search).
-- **15 Curated Studio Wallpapers + Auto Day/Night Themes & Material You:** Follow your phone's automatic Light/Dark schedule (or force Dark/Light), pull dynamic Material You accents, choose from 15 built-in **Spine Studio Wallpapers** — including high-resolution Dark & Light editions of **Kintsugi Porcelain**, **Glassmorphic Prism**, **Obsidian Peaks**, **Nebula Aurora**, and **Emerald Glass** with automatic Android system wallpaper sync — or pair separate **Day & Night** Studio wallpapers or custom photos.
-- **Built-In Spine Icon Store & 1-Tap Day/Night Bundles:** Open **Settings → Icons → Open Spine Icon Store** to browse official Spine icon packs (**Spine Kintsugi** with 85 Day Porcelain & Night Obsidian icons, **Spine Glassmorphic** with 85 glowing 3D glass icons, and more added automatically), download or update packs right inside Spine with SHA-256 & package verification, and tap **Apply Bundle** to match icons, Day/Night wallpapers, and optionally the bottom centerpiece & Crescent Island dock in one tap.
+- **20 Studio & Live Wallpapers + Auto Day/Night Themes & Material You:** Follow your phone's automatic Light/Dark schedule (or force Dark/Light), pull dynamic Material You accents, choose from 4 Live GPU Shaders + 16 built-in **Spine Studio Wallpapers** — including high-resolution Dark & Light editions of **Brickcraft City**, **Kintsugi Porcelain**, **Glassmorphic Prism**, **Obsidian Peaks**, **Nebula Aurora**, and **Emerald Glass** with automatic Android system wallpaper sync — or pair separate **Day & Night** Studio wallpapers or custom photos.
+- **Built-In Spine Icon Store & 1-Tap Day/Night Bundles:** Open **Settings → Icons → Open Spine Icon Store** to browse official Spine icon packs (**Spine Brickcraft** with 85 3D glossy toy-brick icons, **Spine Kintsugi** with 85 Day Porcelain & Night Obsidian icons, **Spine Glassmorphic** with 85 glowing 3D glass icons, and more added automatically), download or update packs right inside Spine with SHA-256 & package verification, and tap **Apply Bundle** to match icons, Day/Night wallpapers, and optionally the bottom centerpiece & Crescent Island dock in one tap.
 - **Material 3 Expressive Widgets & Android App Widgets:** Place built-in Material 3 Expressive home cards (**Weather Bloom**, **Music Wave**, **Agenda & Battery**, or **Focus & Note**) or any native Android widget right on your home screen.
 - **Customizable Daily / Work / Chill Decks + Hide Deck Pills:** Pick, reorder, or rename apps per deck, enable **Smart Auto-Decks** by schedule or Bluetooth audio, or **Hide Deck Pills** across all 5 views for an ultra-minimal look—with an optional **Other-Deck Notification Indicator** when a hidden deck has unread alerts.
 - **Layout-Matched Charging Animation & Screen Saver:** Plugging in plays a smooth charging animation matched to your active layout—plus an optional **Spine Charging** Android Screen Saver with OLED burn-in protection for your lock screen.
@@ -28,7 +28,7 @@ Spine replaces cluttered icon grids with **5 distinct one-handed layouts** (**Th
 - **Separate & Hideable Android Profiles:** Keep **Work Profile** and **Private Space** apps cleanly separated in the app drawer—or hide specific profiles completely until you dial their code or unhide them.
 - **Bespoke Icon Geometry, Color Contrast, Day/Night Packs & Full-Bleed Fill:** Customize **Circle / Squircle** orbs or **4 shapes** (`Sculpted Leaf`, `Chamfered Octagon`, `Soft Hex`, `Squircle`) × **5 finishes** (`Stained Glass`, `Jewel Rim`, `Vivid Duotone`, `Monochrome`, `Original` with edge-to-edge full-bleed pack fill), plus 45+ crisp built-in vector glyphs, third-party Icon Packs (`appfilter.xml`), and automatic Day/Night icon switching.
 - **Long-Press Sub-Trays & Mindful "Breathe Pause":** Long-press any home app icon to reveal up to 3 custom sub-apps, native Android **App Shortcuts**, and a live notification peek—or tag distraction apps to show a 3-second breathing ring with today's open count and screen time before launching.
-- **Searchable 6-Category Settings Hub, Live Transparent Sliders & Backup:** Find any setting instantly (in English or Spanish), preview glass & size sliders live over your wallpaper, apply 1-tap Studio Mood presets, check for GitHub updates & read plain-English "What's New" notes right inside Settings, export/restore `spine_backup.json`, and send feedback directly to GitHub Issues.
+- **Searchable 6-Category Settings Hub, Update Badge & Backup:** Find any setting instantly (in English or Spanish), preview glass & size sliders live over your wallpaper, apply 1-tap Studio Mood presets, get a glowing green **Settings Update Badge** whenever a new GitHub release arrives (auto-checks every 6 hours), read plain-English "What's New" notes right inside Settings, export/restore `spine_backup.json`, and send feedback directly to GitHub Issues.
 - **Full English & Spanish (`Español`) Localization:** Switch between **System Default (`Auto`)**, **English**, and **Español** live inside **Settings → System & Updates → Language** — translating all 5 layouts, T9/A–Z Drawer, Settings Hub, Icon Store, Widgets, Smart Dome rim labels, dates, toasts, and the lock-screen charging screensaver with zero restart.
 
 ---
@@ -42,21 +42,20 @@ Spine replaces cluttered icon grids with **5 distinct one-handed layouts** (**Th
 | **Tap `<` / `>` inside Devices Dome** | Flip through Overview, each connected Bluetooth device, Daily Steps & Goal, and Phone Power |
 | **Tap / Long-press Focus Timer Dome** | Start or pause the timer; tap **↺ Reset** or long-press to reset to `15:00` |
 | **Tap / Long-press Music or Weather Dome** | Control playback or launch your preferred Music/Weather app (long-press to switch apps) |
-| **Swipe inward from the glowing bezel handle** | Open the 5-tool **Radial Thumb Edge Wheel** *(optional)* |
 | **Swipe left / right on Deck area / Orbit Hub** | Switch between **Daily**, **Work**, and **Chill** decks |
 | **Long-press any deck pill** (or open Settings → Home & Decks) | Customize exact apps, order, and names for Daily, Work, or Chill |
 | **Long-press any app icon** | Open up to 3 custom Sub-Apps + native App Shortcuts + Notification Peek |
-| **Long-press any Thumb Arc / Nebula Console shortcut** | Reassign that corner slot to any Quick Action or App |
+| **Long-press any Thumb Arc / Nebula Console shortcut** | Reassign that corner slot to any Quick Action (Torch, Timer, DND, Voice Note, Screenshot, etc.) or App |
 | **Swipe right on empty canvas** (or tap `G`) | Pull out & launch Google Discover *(optional)* |
 | **Swipe down on empty canvas** | Expand Android notification shade *(optional)* |
-| **Double-tap empty canvas** | Lock screen *(optional Accessibility service)* |
+| **Double-tap empty canvas** | Lock screen *(optional Accessibility service — includes 1-tap Restricted Settings helper)* |
 | **Long-press empty canvas** (or tap Settings icon) | Open Searchable Spine Settings Hub |
 
 ---
 
 ## Install
 
-1. Download the latest `Spine-v2.5.12.apk` from **[GitHub Releases](https://github.com/JD011089/spine-launcher/releases/latest)**.
+1. Download the latest `Spine-v2.5.13.apk` from **[GitHub Releases](https://github.com/JD011089/spine-launcher/releases/latest)**.
 2. Open the APK on your Android 12+ device and allow installs from your browser or files app if prompted.
 3. Follow the quick interactive Welcome Tour and optionally set **Spine** as your Default Home Launcher.
 
@@ -111,7 +110,7 @@ keyAlias=spine
 keyPassword=your-key-password
 ```
 
-Or configure the matching GitHub Actions repository secrets (`SPINE_KEYSTORE_BASE64`, `SPINE_KEYSTORE_PASSWORD`, `SPINE_KEY_ALIAS`, `SPINE_KEY_PASSWORD`) so pushing a version tag (`git tag v2.5.12 && git push origin v2.5.12`) automatically builds and publishes a signed Release APK on GitHub Releases.
+Or configure the matching GitHub Actions repository secrets (`SPINE_KEYSTORE_BASE64`, `SPINE_KEYSTORE_PASSWORD`, `SPINE_KEY_ALIAS`, `SPINE_KEY_PASSWORD`) so pushing a version tag (`git tag v2.5.13 && git push origin v2.5.13`) automatically builds and publishes a signed Release APK on GitHub Releases.
 
 ---
 

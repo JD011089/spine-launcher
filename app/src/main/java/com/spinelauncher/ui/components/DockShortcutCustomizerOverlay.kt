@@ -27,6 +27,9 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.Alarm
+import androidx.compose.material.icons.outlined.Bedtime
+import androidx.compose.material.icons.outlined.Crop
+import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.Bluetooth
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
@@ -343,4 +346,7 @@ private fun quickActionVector(action: QuickActionType): ImageVector = when (acti
     QuickActionType.BLUETOOTH -> Icons.Outlined.Bluetooth
     QuickActionType.ALARMS -> Icons.Outlined.Alarm
     QuickActionType.CAMERA -> Icons.Outlined.PhotoCamera
+    QuickActionType.DND -> Icons.Outlined.Bedtime
+    QuickActionType.VOICE_NOTE -> Icons.Outlined.GraphicEq
+    QuickActionType.SCREENSHOT -> Icons.Outlined.Crop
 }

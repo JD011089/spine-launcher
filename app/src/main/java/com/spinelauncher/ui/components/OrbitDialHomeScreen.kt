@@ -57,6 +57,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.Alarm
+import androidx.compose.material.icons.outlined.Bedtime
+import androidx.compose.material.icons.outlined.Crop
+import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.Bluetooth
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Check
@@ -427,25 +430,11 @@ fun OrbitDialHomeScreen(
                                 }
                             }
 
-                            Box(
-                                modifier = Modifier
-                                    .size(30.dp)
-                                    .clip(CircleShape)
-                                    .background(palette.glassCard.copy(alpha = if (state.isLightMode) 0.78f else 0.56f))
-                                    .border(0.85.dp, palette.glassBorder, CircleShape)
-                                    .clickable {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        onOpenSettings()
-                                    },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Tune,
-                                    contentDescription = "Settings",
-                                    tint = palette.ink,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                            }
+                            SettingsIconButton(
+                                hasUpdate = state.updateCheckResult is com.spinelauncher.data.UpdateCheckResult.UpdateAvailable,
+                                isLightMode = state.isLightMode,
+                                onClick = onOpenSettings
+                            )
                         }
                     }
 
@@ -1531,6 +1520,7 @@ private fun OrbitQuickActionsRow(
                         QuickActionType.TORCH -> state.isTorchOn
                         QuickActionType.TIMER -> state.isTimerRunning
                         QuickActionType.NOTE -> prefs.quickNote.isNotBlank()
+                        QuickActionType.DND -> state.deviceEcosystem.isDndActive
                         else -> false
                     }
                     val labelText = when (action) {
@@ -1552,9 +1542,13 @@ private fun OrbitQuickActionsRow(
                         QuickActionType.BLUETOOTH -> Icons.Outlined.Bluetooth
                         QuickActionType.ALARMS -> Icons.Outlined.Alarm
                         QuickActionType.CAMERA -> Icons.Outlined.PhotoCamera
+                        QuickActionType.DND -> Icons.Outlined.Bedtime
+                        QuickActionType.VOICE_NOTE -> Icons.Outlined.GraphicEq
+                        QuickActionType.SCREENSHOT -> Icons.Outlined.Crop
                     }
                     val highlighted = (action == QuickActionType.TORCH && state.isTorchOn) ||
-                        (action == QuickActionType.TIMER && state.isTimerRunning)
+                        (action == QuickActionType.TIMER && state.isTimerRunning) ||
+                        (action == QuickActionType.DND && state.deviceEcosystem.isDndActive)
                     val bg = when {
                         highlighted -> palette.accentContainer
                         isActive -> palette.glassCard

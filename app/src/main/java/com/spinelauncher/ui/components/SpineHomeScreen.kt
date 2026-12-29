@@ -436,25 +436,11 @@ fun SpineHomeScreen(
                     }
                 }
 
-                Box(
-                    modifier = Modifier
-                        .size(30.dp)
-                        .clip(CircleShape)
-                        .background(palette.glassCard.copy(alpha = if (state.isLightMode) 0.78f else 0.56f))
-                        .border(0.85.dp, palette.glassBorder, CircleShape)
-                        .clickable {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onOpenSettings()
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Tune,
-                        contentDescription = "Settings",
-                        tint = palette.ink,
-                        modifier = Modifier.size(14.dp)
-                    )
-                }
+                SettingsIconButton(
+                    hasUpdate = state.updateCheckResult is com.spinelauncher.data.UpdateCheckResult.UpdateAvailable,
+                    isLightMode = state.isLightMode,
+                    onClick = onOpenSettings
+                )
             }
 
             // 2. Dual Independently-Scrollable Bottom Canvas (Strict clearance from Top Header & Spine rail!)

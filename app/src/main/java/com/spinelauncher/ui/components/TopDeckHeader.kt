@@ -3,7 +3,10 @@ package com.spinelauncher.ui.components
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -241,6 +244,64 @@ fun OtherDeckAlertWhisperPill(
             fontWeight = FontWeight.SemiBold,
             maxLines = 1
         )
+    }
+}
+
+/**
+ * Unified top-right Settings icon button used across all 5 home layouts.
+ * Shows a crisp glowing notification badge dot on the top-right rim whenever a newer
+ * GitHub release has been detected.
+ */
+@Composable
+fun SettingsIconButton(
+    hasUpdate: Boolean,
+    isLightMode: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalSpinePalette.current
+    val haptic = LocalHapticFeedback.current
+    Box(
+        modifier = modifier.size(30.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .size(30.dp)
+                .clip(androidx.compose.foundation.shape.CircleShape)
+                .background(palette.glassCard.copy(alpha = if (isLightMode) 0.78f else 0.56f))
+                .border(
+                    width = if (hasUpdate) 1.1.dp else 0.85.dp,
+                    color = if (hasUpdate) Color(0xFF4ADE80).copy(alpha = 0.85f) else palette.glassBorder,
+                    shape = androidx.compose.foundation.shape.CircleShape
+                )
+                .clickable {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onClick()
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            androidx.compose.material3.Icon(
+                imageVector = androidx.compose.material.icons.Icons.Outlined.Tune,
+                contentDescription = "Settings",
+                tint = palette.ink,
+                modifier = Modifier.size(14.dp)
+            )
+        }
+        if (hasUpdate) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .size(9.dp)
+                    .clip(androidx.compose.foundation.shape.CircleShape)
+                    .background(Color(0xFF22C55E))
+                    .border(
+                        width = 1.5.dp,
+                        color = if (isLightMode) Color.White else Color(0xFF0B1220),
+                        shape = androidx.compose.foundation.shape.CircleShape
+                    )
+            )
+        }
     }
 }
 

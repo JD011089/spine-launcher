@@ -73,13 +73,6 @@ object SettingsSearchIndex {
             keywords = listOf("ambient", "pill", "island", "waveform", "music", "live", "top", "clock")
         ),
         SettingsSearchEntry(
-            id = "radial_edge_wheel",
-            title = "Radial Thumb Edge Wheel",
-            subtitle = "Swipe inward from the left or right edge for Flashlight, Screenshot, Voice Note, DND & QR",
-            category = SettingsCategory.HOME_DECKS,
-            keywords = listOf("radial", "edge", "wheel", "bezel", "quick", "flashlight", "screenshot", "voice", "dnd", "qr", "swipe")
-        ),
-        SettingsSearchEntry(
             id = "depth_clock",
             title = "3D Depth-Effect Clock (Obsidian Peaks)",
             subtitle = "Obsidian Peaks mountain ridge softly overlaps the bottom edge of the hero clock",
@@ -155,9 +148,9 @@ object SettingsSearchIndex {
         SettingsSearchEntry(
             id = "quick_actions",
             title = "Quick Actions",
-            subtitle = "Toggle Note, Timer, Torch, Wi-Fi, Bluetooth, Camera",
+            subtitle = "Toggle Note, Timer, Torch, Wi-Fi, Bluetooth, Camera, DND, Voice Note & Screenshot",
             category = SettingsCategory.HOME_DECKS,
-            keywords = listOf("quick", "actions", "torch", "flashlight", "timer", "note", "wifi", "bluetooth", "camera", "alarms", "volume", "dock")
+            keywords = listOf("quick", "actions", "torch", "flashlight", "timer", "note", "wifi", "bluetooth", "camera", "alarms", "volume", "dock", "dnd", "voice", "screenshot")
         ),
         SettingsSearchEntry(
             id = "home_widget",

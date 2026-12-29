@@ -395,6 +395,19 @@ internal fun SpineLauncherRoot(
     var pendingUpdate by remember { mutableStateOf<com.spinelauncher.data.GitHubReleaseInfo?>(null) }
     var showMediaAccess by remember { mutableStateOf(false) }
     var showAccessibilityDisclosure by remember { mutableStateOf(false) }
+    val handleQuickAction: (com.spinelauncher.data.QuickActionType) -> Unit = { action ->
+        when (action) {
+            com.spinelauncher.data.QuickActionType.VOICE_NOTE -> startVoiceNote()
+            com.spinelauncher.data.QuickActionType.SCREENSHOT -> {
+                if (state.accessibilityConnected) {
+                    viewModel.takeScreenshot()
+                } else {
+                    showAccessibilityDisclosure = true
+                }
+            }
+            else -> viewModel.executeQuickAction(action)
+        }
+    }
 
     BackHandler(enabled = true) {
         when {
@@ -580,7 +593,7 @@ internal fun SpineLauncherRoot(
                                 onSelectCenterHubFace = viewModel::setCenterHubFace,
                                 onCycleCenterHubFace = viewModel::cycleCenterHubFace,
                                 onOpenNotificationAccess = { showMediaAccess = true },
-                                onExecuteQuickAction = viewModel::executeQuickAction,
+                                onExecuteQuickAction = handleQuickAction,
                                 onExecuteDockSlot = viewModel::executeDockSlot,
                                 onCustomizeDockSlot = viewModel::openDockSlotCustomizer,
                                 onResetTimer = viewModel::resetTimer,
@@ -648,7 +661,7 @@ internal fun SpineLauncherRoot(
                                 onOpenWeatherAppPicker = { viewModel.openWeatherAppPicker(launchOnSelect = false) },
                                 onCycleCenterHubFace = viewModel::cycleCenterHubFace,
                                 onOpenNotificationAccess = { showMediaAccess = true },
-                                onExecuteQuickAction = viewModel::executeQuickAction,
+                                onExecuteQuickAction = handleQuickAction,
                                 onExecuteDockSlot = viewModel::executeDockSlot,
                                 onCustomizeDockSlot = viewModel::openDockSlotCustomizer,
                                 onResetTimer = viewModel::resetTimer,
@@ -693,7 +706,7 @@ internal fun SpineLauncherRoot(
                                 onPickWidget = ::launchWidgetPicker,
                                 onClearWidget = viewModel::clearCanvasWidget,
                                 onOpenQuickNoteEditor = { viewModel.setEditingQuickNote(true) },
-                                onExecuteQuickAction = viewModel::executeQuickAction,
+                                onExecuteQuickAction = handleQuickAction,
                                 onExecuteDockSlot = viewModel::executeDockSlot,
                                 onCustomizeDockSlot = viewModel::openDockSlotCustomizer,
                                 onResetTimer = viewModel::resetTimer,
@@ -982,27 +995,7 @@ internal fun SpineLauncherRoot(
                 )
             }
 
-            // Ergonomic Radial Thumb Edge Wheel (Mockup #4 — works across all 3 home layouts)
-            if (!state.isDrawerOpen && !hasModalOverlay && state.expandedSubTrayAppId == null) {
-                com.spinelauncher.ui.components.RadialEdgeWheelOverlay(
-                    state = state,
-                    callbacks = com.spinelauncher.ui.components.RadialEdgeWheelCallbacks(
-                        onToggleFlashlight = { viewModel.executeQuickAction(com.spinelauncher.data.QuickActionType.TORCH) },
-                        onTakeScreenshot = {
-                            if (state.accessibilityConnected) {
-                                viewModel.takeScreenshot()
-                            } else {
-                                showAccessibilityDisclosure = true
-                            }
-                        },
-                        onStartVoiceNote = startVoiceNote,
-                        onToggleDnd = viewModel::toggleDoNotDisturb,
-                        onOpenShareOrQr = { viewModel.setShareSetupOpen(true) }
-                    )
-                )
-            }
-
-            // Share Your Spine Setup Card Overlay (Mockup #4 — QR code, color swatches & setup code)
+            // Share Your Spine Setup Card Overlay (QR code, color swatches & setup code)
             AnimatedVisibility(
                 visible = state.isShareSetupOpen,
                 enter = fadeIn(tween(180)),

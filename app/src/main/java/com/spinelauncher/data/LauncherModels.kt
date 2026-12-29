@@ -99,7 +99,10 @@ enum class QuickActionType(val label: String) {
     WIFI("Wi-Fi"),
     BLUETOOTH("Bluetooth"),
     ALARMS("Alarms"),
-    CAMERA("Camera")
+    CAMERA("Camera"),
+    DND("DND"),
+    VOICE_NOTE("Voice"),
+    SCREENSHOT("Shot")
 }
 
 enum class StudioWallpaper(
@@ -108,9 +111,14 @@ enum class StudioWallpaper(
     val alwaysLight: Boolean = false,
     val supportsDepthClock: Boolean = false
 ) {
+    LIVE_LIQUID_SILK("Liquid Obsidian Silk", "Live GPU • Fluid metallic silk"),
+    LIVE_VOLUMETRIC_AURORA("Volumetric Aurora", "Live GPU • 3D aurora & peaks"),
+    LIVE_LIQUID_GLASS("Iridescent Liquid Glass", "Live GPU • Chromatic prism waves"),
+    LIVE_SOLAR_ECLIPSE("Solar Corona Eclipse", "Live GPU • Swirling plasma corona"),
     OBSIDIAN_PEAKS("Obsidian Peaks", "Depth 3D • Glowing obsidian ridges", supportsDepthClock = true),
     KINTSUGI_PORCELAIN("Kintsugi Porcelain", "Day/Night • Porcelain & gold veins"),
     GLASS_AURA("Glassmorphic Prism", "Day/Night • Frosted crystal ribbons"),
+    BRICKCRAFT_CITY("Brickcraft City", "Day/Night • 3D toy-brick skyline"),
     NEBULA_AURORA("Nebula Aurora", "Mockup #3 • Cyan-violet aurora ribbons"),
     EMERALD_GLASS("Emerald Glass", "Mockup #4 • Luminous sage glass orbs"),
     SUNLIT_ATRIUM("Sunlit Atrium", "Day/Night • Window light"),

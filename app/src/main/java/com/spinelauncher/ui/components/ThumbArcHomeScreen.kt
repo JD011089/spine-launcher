@@ -65,6 +65,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.Alarm
+import androidx.compose.material.icons.outlined.Bedtime
+import androidx.compose.material.icons.outlined.Crop
+import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.BatteryStd
 import androidx.compose.material.icons.outlined.Bluetooth
 import androidx.compose.material.icons.outlined.Bolt
@@ -581,25 +584,11 @@ fun ThumbArcHomeScreen(
                             }
                         }
 
-                        Box(
-                            modifier = Modifier
-                                .size(30.dp)
-                                .clip(CircleShape)
-                                .background(palette.glassCard.copy(alpha = if (state.isLightMode) 0.78f else 0.56f))
-                                .border(0.85.dp, palette.glassBorder, CircleShape)
-                                .clickable {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onOpenSettings()
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Tune,
-                                contentDescription = "Settings",
-                                tint = palette.ink,
-                                modifier = Modifier.size(14.dp)
-                            )
-                        }
+                        SettingsIconButton(
+                            hasUpdate = state.updateCheckResult is com.spinelauncher.data.UpdateCheckResult.UpdateAvailable,
+                            isLightMode = state.isLightMode,
+                            onClick = onOpenSettings
+                        )
                     }
                 }
 
@@ -1423,6 +1412,41 @@ private fun ThumbArcBottomDockStage(
                                         end = Offset(wingRightX, wingBotY)
                                     )
                                 )
+                            }
+                            com.spinelauncher.data.StudioWallpaper.BRICKCRAFT_CITY -> {
+                                // Playful 3D toy-brick stud texture & sunny-amber / neon-cyan sheen on the crescent wings
+                                drawRect(
+                                    brush = Brush.linearGradient(
+                                        colors = listOf(
+                                            Color(0xFF38BDF8).copy(alpha = if (state.isLightMode) 0.12f else 0.16f),
+                                            Color(0xFFFBBF24).copy(alpha = if (state.isLightMode) 0.10f else 0.14f),
+                                            Color(0xFFFB7185).copy(alpha = if (state.isLightMode) 0.08f else 0.12f)
+                                        ),
+                                        start = Offset(wingLeftX, wingTopY),
+                                        end = Offset(wingRightX, wingBotY)
+                                    )
+                                )
+                                val studR = 3.2.dp.toPx()
+                                val studStep = 14.dp.toPx()
+                                val studHighlight = (if (state.isLightMode) Color(0xFF0284C7) else Color(0xFFFBBF24))
+                                    .copy(alpha = if (state.isLightMode) 0.18f else 0.22f)
+                                for (row in 0..2) {
+                                    val sy = wingTopY + 14.dp.toPx() + row * studStep
+                                    if (sy < wingBotY - 6.dp.toPx()) {
+                                        for (col in 0..2) {
+                                            drawCircle(
+                                                color = studHighlight,
+                                                radius = studR,
+                                                center = Offset(wingLeftX + 18.dp.toPx() + col * studStep, sy)
+                                            )
+                                            drawCircle(
+                                                color = studHighlight,
+                                                radius = studR,
+                                                center = Offset(wingRightX - 18.dp.toPx() - col * studStep, sy)
+                                            )
+                                        }
+                                    }
+                                }
                             }
                             else -> Unit
                         }
@@ -2612,6 +2636,9 @@ private fun ThumbQuickToolCircle(
         QuickActionType.BLUETOOTH -> Icons.Outlined.Bluetooth
         QuickActionType.ALARMS -> Icons.Outlined.Alarm
         QuickActionType.CAMERA -> Icons.Outlined.PhotoCamera
+        QuickActionType.DND -> Icons.Outlined.Bedtime
+        QuickActionType.VOICE_NOTE -> Icons.Outlined.GraphicEq
+        QuickActionType.SCREENSHOT -> Icons.Outlined.Crop
     }
 
     val labelText = when (action) {

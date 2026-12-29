@@ -110,6 +110,23 @@ object PackStore {
             accentHex = "#5EEAD4",
             tags = listOf("85 Icons", "3D Glass", "Day/Night Bundle"),
             bundledWallpaper = "GLASS_AURA"
+        ),
+        StorePackEntry(
+            id = "spine-brickcraft",
+            name = "Spine Brickcraft",
+            packageName = "com.spinelauncher.pack.brickcraft",
+            versionCode = 1L,
+            versionName = "1.0",
+            author = "Spine Studio",
+            description = "85 playful 3D glossy toy-brick app icons on colorful studded baseplates with matching Day Coastal Town & Night Neon City wallpapers.",
+            iconCount = 85,
+            sizeBytes = 1662159L,
+            sha256 = "f4db4ed49c493ade80b2aea1246b47fce816441fbeef25519148441b0c814022",
+            downloadUrl = "https://raw.githubusercontent.com/JD011089/spine-launcher/pack-store-apks/Spine_Brickcraft_v1.apk",
+            previewUrl = "https://raw.githubusercontent.com/JD011089/spine-launcher/main/pack-store/previews/spine-brickcraft.webp",
+            accentHex = "#FBBF24",
+            tags = listOf("85 Icons", "3D Toy Bricks", "Day/Night Bundle"),
+            bundledWallpaper = "BRICKCRAFT_CITY"
         )
     )
 

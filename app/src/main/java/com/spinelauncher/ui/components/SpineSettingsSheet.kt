@@ -587,8 +587,6 @@ fun SpineSettingsSheet(
                                                 state = state,
                                                 chromeAlpha = chromeAlpha,
                                                 onSetLivingAmbientPillEnabled = onSetLivingAmbientPillEnabled,
-                                                onSetRadialEdgeWheelEnabled = onSetRadialEdgeWheelEnabled,
-                                                onSetRadialEdgeWheelSide = onSetRadialEdgeWheelSide,
                                                 onSetDepthClockEnabled = onSetDepthClockEnabled
                                             )
                                         }
@@ -3105,13 +3103,11 @@ private fun EnhancementsSettingsCard(
     state: LauncherUiState,
     chromeAlpha: Float,
     onSetLivingAmbientPillEnabled: (Boolean) -> Unit,
-    onSetRadialEdgeWheelEnabled: (Boolean) -> Unit,
-    onSetRadialEdgeWheelSide: (RailSide) -> Unit,
     onSetDepthClockEnabled: (Boolean) -> Unit
 ) {
     val prefs = state.prefs
     SettingsGroupCard(
-        "Enhancements", Icons.Outlined.AutoAwesome, "Ambient pill, edge wheel and depth clock",
+        "Enhancements", Icons.Outlined.AutoAwesome, "Ambient pill and depth clock",
         tint = Color(0xFF95D4FF), initialOpen = false,
         modifier = Modifier.alpha(chromeAlpha)
     ) {
@@ -3121,24 +3117,6 @@ private fun EnhancementsSettingsCard(
             checked = prefs.livingAmbientPillEnabled,
             onCheckedChange = onSetLivingAmbientPillEnabled
         )
-        ToggleRow(
-            title = "Radial Thumb Edge Wheel",
-            subtitle = "Swipe inward from the screen edge for Flashlight, Screenshot, Voice Note, DND & QR",
-            checked = prefs.radialEdgeWheelEnabled,
-            onCheckedChange = onSetRadialEdgeWheelEnabled
-        )
-        if (prefs.radialEdgeWheelEnabled) {
-            Spacer(modifier = Modifier.height(4.dp))
-            SegmentedRow(
-                options = listOf(
-                    RailSide.RIGHT to "Right Edge",
-                    RailSide.LEFT to "Left Edge"
-                ),
-                selected = prefs.radialEdgeWheelSide,
-                onSelect = onSetRadialEdgeWheelSide
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-        }
         ToggleRow(
             title = "3D Depth-Effect Clock (Obsidian Peaks)",
             subtitle = "Layers the glowing mountain peak subtly over the clock's bottom edge",
