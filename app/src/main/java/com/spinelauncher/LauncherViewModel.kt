@@ -22,6 +22,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.spinelauncher.data.AppEntry
 import com.spinelauncher.data.AppProfileType
+import com.spinelauncher.data.AppLanguage
 import com.spinelauncher.data.AppRepository
 import com.spinelauncher.data.CalendarEventGlance
 import com.spinelauncher.data.CanvasMode
@@ -52,6 +53,7 @@ import com.spinelauncher.data.SearchEngine
 import com.spinelauncher.data.ShortcutSearchResult
 import com.spinelauncher.data.SmartDeckController
 import com.spinelauncher.data.SpineBackupCodec
+import com.spinelauncher.data.SpineI18n
 import com.spinelauncher.data.SpineWidgetHostManager
 import com.spinelauncher.data.StorePackEntry
 import com.spinelauncher.data.StudioMoodPreset
@@ -357,6 +359,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     init {
         val ctx = getApplication<Application>()
+        SpineI18n.init(ctx)
         interaction.value = interaction.value.copy(
             hasCustomDayPhoto = StudioWallpaperManager.hasCustomPhotoWallpaper(ctx, isDay = true),
             hasCustomNightPhoto = StudioWallpaperManager.hasCustomPhotoWallpaper(ctx, isDay = false)
@@ -395,6 +398,11 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
         viewModelScope.launch {
             prefsRepo.prefs.collect { prefs ->
+                val prevEs = SpineI18n.currentIsSpanish
+                val nowEs = SpineI18n.setActiveLanguage(prefs.appLanguage)
+                if (prevEs != nowEs) {
+                    glanceRepo.refreshNow()
+                }
                 smartDeckController.setUseBluetoothForChill(prefs.smartAutoDecksUseBluetooth)
                 maybeResyncStaleStudioWallpaper(prefs)
             }
@@ -1175,9 +1183,19 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         return true
     }
 
+    fun setAppLanguage(language: AppLanguage) {
+        val nowEs = SpineI18n.setActiveLanguage(language)
+        viewModelScope.launch {
+            prefsRepo.setAppLanguage(language)
+            glanceRepo.refreshNow()
+            showStatusToast(SpineI18n.t("Language updated ✓", nowEs))
+        }
+    }
+
     fun showStatusToast(message: String) {
+        val localized = SpineI18n.t(message)
         statusToastJob?.cancel()
-        interaction.value = interaction.value.copy(statusMessage = message)
+        interaction.value = interaction.value.copy(statusMessage = localized)
         statusToastJob = viewModelScope.launch {
             delay(2_200L)
             interaction.value = interaction.value.copy(statusMessage = null)

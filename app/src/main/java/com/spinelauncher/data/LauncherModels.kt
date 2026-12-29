@@ -11,6 +11,12 @@ enum class ThemeMode {
     LIGHT
 }
 
+enum class AppLanguage(val label: String, val nativeLabel: String) {
+    SYSTEM("System Default", "Auto"),
+    ENGLISH("English", "English"),
+    SPANISH("Spanish", "Español")
+}
+
 enum class RailSide {
     RIGHT,
     LEFT
@@ -285,6 +291,7 @@ data class LauncherPrefs(
     val radialEdgeWheelEnabled: Boolean = true,
     val radialEdgeWheelSide: RailSide = RailSide.RIGHT,
     val depthClockEnabled: Boolean = true,
+    val appLanguage: AppLanguage = AppLanguage.SYSTEM,
 ) {
     companion object {
         const val GOOGLE_WEATHER_APP_ID = "__spine_google_weather__"

@@ -298,70 +298,86 @@ object SettingsSearchIndex {
 
         // System & Updates
         SettingsSearchEntry(
+            id = "language",
+            title = "Language (English / Español)",
+            subtitle = "Switch the entire launcher between System Default, English & Spanish",
+            category = SettingsCategory.SYSTEM_UPDATES,
+            keywords = listOf("language", "idioma", "spanish", "español", "espanol", "english", "ingles", "inglés", "locale", "translate", "traducir")
+        ),
+        SettingsSearchEntry(
             id = "whats_new",
             title = "What's New (Latest Changelog)",
             subtitle = "See what changed in the newest Spine Launcher update",
             category = SettingsCategory.SYSTEM_UPDATES,
-            keywords = listOf("changelog", "whats new", "new", "changes", "features", "release", "notes", "latest")
+            keywords = listOf("changelog", "whats new", "new", "changes", "features", "release", "notes", "latest", "novedades", "cambios")
         ),
         SettingsSearchEntry(
             id = "updates",
             title = "App Updates (GitHub Releases)",
             subtitle = "Check for new versions & toggle daily auto-check",
             category = SettingsCategory.SYSTEM_UPDATES,
-            keywords = listOf("update", "updates", "version", "github", "release", "download", "check")
+            keywords = listOf("update", "updates", "version", "github", "release", "download", "check", "actualizacion", "actualizaciones")
         ),
         SettingsSearchEntry(
             id = "feedback",
             title = "Send Feedback (GitHub Issues)",
             subtitle = "Report a bug or suggest a feature on GitHub",
             category = SettingsCategory.SYSTEM_UPDATES,
-            keywords = listOf("feedback", "bug", "report", "issue", "issues", "feature", "suggest", "github", "help")
+            keywords = listOf("feedback", "bug", "report", "issue", "issues", "feature", "suggest", "github", "help", "comentarios", "error", "ayuda")
         ),
         SettingsSearchEntry(
             id = "share_setup",
             title = "Share Your Spine Setup (QR & Setup Code)",
             subtitle = "Generate a scannable QR card of your layout & colors, or import a friend's setup",
             category = SettingsCategory.SYSTEM_UPDATES,
-            keywords = listOf("share", "setup", "qr", "code", "theme", "card", "export", "import", "reddit", "palette")
+            keywords = listOf("share", "setup", "qr", "code", "theme", "card", "export", "import", "reddit", "palette", "compartir", "configuracion")
         ),
         SettingsSearchEntry(
             id = "backup_restore",
             title = "Backup & Restore (JSON) & Welcome Tour",
             subtitle = "Export or import all Spine settings, or replay onboarding",
             category = SettingsCategory.SYSTEM_UPDATES,
-            keywords = listOf("backup", "restore", "export", "import", "json", "save", "tour", "welcome", "onboarding")
+            keywords = listOf("backup", "restore", "export", "import", "json", "save", "tour", "welcome", "onboarding", "respaldo", "restaurar", "copia")
         ),
         SettingsSearchEntry(
             id = "permissions_default",
             title = "Permissions & Default Home Launcher",
             subtitle = "Notification access, Accessibility, Usage, Calendar, Contacts & Home role",
             category = SettingsCategory.SYSTEM_UPDATES,
-            keywords = listOf("permission", "permissions", "default", "home", "launcher", "accessibility", "notification", "calendar", "contacts", "usage", "privacy")
+            keywords = listOf("permission", "permissions", "default", "home", "launcher", "accessibility", "notification", "calendar", "contacts", "usage", "privacy", "permisos", "predeterminado")
         )
     )
 
+    private fun norm(text: String): String {
+        val decomposed = java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFD)
+        return decomposed.replace(Regex("\\p{Mn}+"), "").lowercase(Locale.US)
+    }
+
     fun search(query: String): List<SettingsSearchEntry> {
-        val tokens = query.trim().lowercase(Locale.US)
+        val tokens = norm(query).trim()
             .split(Regex("\\s+"))
             .filter { it.isNotEmpty() }
         if (tokens.isEmpty()) return emptyList()
 
         return entries.mapNotNull { entry ->
-            val titleLower = entry.title.lowercase(Locale.US)
-            val subLower = entry.subtitle.lowercase(Locale.US)
-            val catLower = entry.category.title.lowercase(Locale.US)
+            val titleEn = norm(entry.title)
+            val subEn = norm(entry.subtitle)
+            val catEn = norm(entry.category.title)
+            val titleEs = norm(SpineI18n.t(entry.title, isSpanish = true))
+            val subEs = norm(SpineI18n.t(entry.subtitle, isSpanish = true))
+            val catEs = norm(SpineI18n.t(entry.category.title, isSpanish = true))
+            val kws = entry.keywords.map(::norm)
 
             var totalScore = 0
             for (token in tokens) {
                 val tokenScore = when {
-                    titleLower.startsWith(token) -> 120
-                    titleLower.contains(token) -> 90
-                    entry.keywords.any { it == token } -> 85
-                    entry.keywords.any { it.startsWith(token) } -> 70
-                    subLower.contains(token) -> 50
-                    catLower.contains(token) -> 40
-                    entry.keywords.any { it.contains(token) } -> 35
+                    titleEn.startsWith(token) || titleEs.startsWith(token) -> 120
+                    titleEn.contains(token) || titleEs.contains(token) -> 90
+                    kws.any { it == token } -> 85
+                    kws.any { it.startsWith(token) } -> 70
+                    subEn.contains(token) || subEs.contains(token) -> 50
+                    catEn.contains(token) || catEs.contains(token) -> 40
+                    kws.any { it.contains(token) } -> 35
                     else -> 0
                 }
                 if (tokenScore == 0) return@mapNotNull null

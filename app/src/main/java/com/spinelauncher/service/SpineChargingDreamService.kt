@@ -64,6 +64,7 @@ class SpineChargingDreamService : DreamService(), LifecycleOwner, SavedStateRegi
 
     override fun onCreate() {
         super.onCreate()
+        com.spinelauncher.data.SpineI18n.init(applicationContext)
         savedStateController.performAttach()
         savedStateController.performRestore(null)
         lifecycleRegistry.currentState = Lifecycle.State.CREATED
@@ -104,16 +105,21 @@ class SpineChargingDreamService : DreamService(), LifecycleOwner, SavedStateRegi
                     ThemeMode.DARK -> false
                     ThemeMode.AUTO_WALLPAPER -> !systemDark
                 }
-                ChargingAnimation(
-                    layout = currentPrefs.homeLayout,
-                    level = level,
-                    isFull = full,
-                    isLight = isLight,
-                    railSide = currentPrefs.railSide,
-                    timeText = timeText,
-                    ambientMode = true,
-                    reduceMotion = !ValueAnimator.areAnimatorsEnabled()
-                )
+                val isSpanish = com.spinelauncher.data.SpineI18n.resolveIsSpanish(currentPrefs.appLanguage)
+                androidx.compose.runtime.CompositionLocalProvider(
+                    com.spinelauncher.ui.theme.LocalSpineIsSpanish provides isSpanish
+                ) {
+                    ChargingAnimation(
+                        layout = currentPrefs.homeLayout,
+                        level = level,
+                        isFull = full,
+                        isLight = isLight,
+                        railSide = currentPrefs.railSide,
+                        timeText = timeText,
+                        ambientMode = true,
+                        reduceMotion = !ValueAnimator.areAnimatorsEnabled()
+                    )
+                }
             }
         }
         setContentView(compose)

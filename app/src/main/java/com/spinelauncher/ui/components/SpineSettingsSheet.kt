@@ -66,7 +66,7 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.material3.Text
+import com.spinelauncher.ui.theme.SpineText as Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -158,6 +158,7 @@ class SpineSettingsCallbacks(
     val onOpenSystemWallpaperPicker: () -> Unit,
     val onSetHideStatusBar: (Boolean) -> Unit,
     val onSetHideDeckBar: (Boolean) -> Unit,
+    val onSetAppLanguage: (com.spinelauncher.data.AppLanguage) -> Unit = {},
     val onSetShowOtherDeckAlerts: (Boolean) -> Unit,
     val onSetCanvasMode: (CanvasMode) -> Unit,
     val onSetExpressiveWidget: (com.spinelauncher.data.ExpressiveHomeWidget) -> Unit,
@@ -549,7 +550,7 @@ fun SpineSettingsSheet(
                                                         } catch (_: android.content.ActivityNotFoundException) {
                                                             android.widget.Toast.makeText(
                                                                 chargingContext,
-                                                                "Screen saver settings unavailable on this device",
+                                                                com.spinelauncher.data.SpineI18n.t("Screen saver settings unavailable on this device"),
                                                                 android.widget.Toast.LENGTH_LONG
                                                             ).show()
                                                         }
@@ -1774,7 +1775,33 @@ fun SpineSettingsSheet(
                                     }
 
                                     SettingsCategory.SYSTEM_UPDATES -> {
-                                        // 0. Plain-English What's New Changelog (latest update only)
+                                        // 0a. Language / Idioma selector
+                                        item {
+                                            SettingsGroupCard(
+                                                "Language", Icons.Outlined.Language, prefs.appLanguage.nativeLabel,
+                                                tint = Color(0xFF7AD7F0), initialOpen = true,
+                                                modifier = Modifier.alpha(chromeAlpha)
+                                            ) {
+                                                Text(
+                                                    text = "Choose the language for the entire Spine Launcher experience. Auto follows your Android system language.",
+                                                    color = palette.inkMuted,
+                                                    fontSize = 11.5.sp,
+                                                    lineHeight = 16.sp
+                                                )
+                                                Spacer(modifier = Modifier.height(10.dp))
+                                                SegmentedRow(
+                                                    options = listOf(
+                                                        com.spinelauncher.data.AppLanguage.SYSTEM to "System Default",
+                                                        com.spinelauncher.data.AppLanguage.ENGLISH to "English",
+                                                        com.spinelauncher.data.AppLanguage.SPANISH to "Español"
+                                                    ),
+                                                    selected = prefs.appLanguage,
+                                                    onSelect = onSetAppLanguage
+                                                )
+                                            }
+                                        }
+
+                                        // 0b. Plain-English What's New Changelog (latest update only)
                                         item {
                                             SettingsGroupCard(
                                                 "What’s new", Icons.Outlined.AutoAwesome, "Spine ${state.appVersionName}",
@@ -1824,11 +1851,12 @@ fun SpineSettingsSheet(
                                             ) {
                                                 val updateCardShape = RoundedCornerShape(16.dp)
                                                 val updateState = state.updateCheckResult
-                                                val lastCheckedText = remember(prefs.lastUpdateCheckMillis) {
+                                                val isEsLang = com.spinelauncher.ui.theme.LocalSpineIsSpanish.current
+                                                val lastCheckedText = remember(prefs.lastUpdateCheckMillis, isEsLang) {
                                                     if (prefs.lastUpdateCheckMillis <= 0L) {
                                                         "Not checked yet"
                                                     } else {
-                                                        val fmt = SimpleDateFormat("MMM d, h:mm a", Locale.getDefault())
+                                                        val fmt = SimpleDateFormat("MMM d, h:mm a", com.spinelauncher.data.SpineI18n.activeLocale(isEsLang))
                                                         "Checked ${fmt.format(Date(prefs.lastUpdateCheckMillis))}"
                                                     }
                                                 }

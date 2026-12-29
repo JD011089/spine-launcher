@@ -94,6 +94,7 @@ object SpineBackupCodec {
         addBool("autoDayNightWallpaperPair", prefs.autoDayNightWallpaperPair)
         addStr("lightStudioWallpaper", prefs.lightStudioWallpaper.name)
         addStr("darkStudioWallpaper", prefs.darkStudioWallpaper.name)
+        addStr("appLanguage", prefs.appLanguage.name)
 
         sb.append(fields.joinToString(",\n"))
         sb.append("\n}")
@@ -218,7 +219,10 @@ object SpineBackupCodec {
                 ?: fallback.lightStudioWallpaper,
             darkStudioWallpaper = str("darkStudioWallpaper")
                 ?.let { runCatching { StudioWallpaper.valueOf(it) }.getOrNull() }
-                ?: fallback.darkStudioWallpaper
+                ?: fallback.darkStudioWallpaper,
+            appLanguage = str("appLanguage")
+                ?.let { runCatching { AppLanguage.valueOf(it) }.getOrNull() }
+                ?: fallback.appLanguage
         )
     }
 

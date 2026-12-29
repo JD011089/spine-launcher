@@ -327,13 +327,13 @@ internal fun DrawScope.drawDualArcLivingHaloRing(
         val leftTextPath = android.graphics.Path().apply {
             addArc(labelRect, 198f, 64f)
         }
-        nativeCanvas.drawTextOnPath(leftRimLabel, leftTextPath, 0f, 0f, textPaint)
+        nativeCanvas.drawTextOnPath(com.spinelauncher.data.SpineI18n.t(leftRimLabel), leftTextPath, 0f, 0f, textPaint)
     }
     if (rightRimLabel.isNotBlank()) {
         val rightTextPath = android.graphics.Path().apply {
             addArc(labelRect, -82f, 64f)
         }
-        nativeCanvas.drawTextOnPath(rightRimLabel, rightTextPath, 0f, 0f, textPaint)
+        nativeCanvas.drawTextOnPath(com.spinelauncher.data.SpineI18n.t(rightRimLabel), rightTextPath, 0f, 0f, textPaint)
     }
 }
 

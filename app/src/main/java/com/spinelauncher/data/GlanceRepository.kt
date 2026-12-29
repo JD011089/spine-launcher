@@ -114,11 +114,12 @@ class GlanceRepository(
 
     private suspend fun refreshClockAndCalendar() {
         val now = Date()
-        val timeFmt = SimpleDateFormat(currentTimePattern(), Locale.getDefault())
-        val dateFmt = SimpleDateFormat("EEE MMM d", Locale.getDefault())
+        val loc = SpineI18n.activeLocale()
+        val timeFmt = SimpleDateFormat(currentTimePattern(), loc)
+        val dateFmt = SimpleDateFormat("EEE MMM d", loc)
         _clockBattery.value = _clockBattery.value.copy(
             timeText = timeFmt.format(now),
-            dateText = dateFmt.format(now).uppercase(Locale.getDefault())
+            dateText = dateFmt.format(now).replace(".", "").uppercase(loc)
         )
         val events = queryUpcomingCalendarEvents()
         _upcomingEvents.value = events
@@ -172,11 +173,12 @@ class GlanceRepository(
 
     private fun readInitialClockBattery(): ClockBatteryState {
         val now = Date()
+        val loc = SpineI18n.activeLocale()
         val bm = context.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
         val pct = bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)?.takeIf { it in 0..100 } ?: 100
         return ClockBatteryState(
-            timeText = SimpleDateFormat(currentTimePattern(), Locale.getDefault()).format(now),
-            dateText = SimpleDateFormat("EEE MMM d", Locale.getDefault()).format(now).uppercase(Locale.getDefault()),
+            timeText = SimpleDateFormat(currentTimePattern(), loc).format(now),
+            dateText = SimpleDateFormat("EEE MMM d", loc).format(now).replace(".", "").uppercase(loc),
             batteryPercent = pct
         )
     }

@@ -33,7 +33,7 @@ import androidx.compose.material.icons.outlined.Bluetooth
 import androidx.compose.material.icons.outlined.Headphones
 import androidx.compose.material.icons.outlined.Smartphone
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import com.spinelauncher.ui.theme.SpineText as Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -215,7 +215,11 @@ internal fun ModularDevicesDomeFace(
                                 val hint = if (eco.stepSensorReady)
                                     "Counts from the first sensor reading each day. Walk a few steps to update."
                                 else "Android did not provide a step counter on this device."
-                                android.widget.Toast.makeText(context, hint, android.widget.Toast.LENGTH_LONG).show()
+                                android.widget.Toast.makeText(
+                                    context,
+                                    com.spinelauncher.data.SpineI18n.t(hint),
+                                    android.widget.Toast.LENGTH_LONG
+                                ).show()
                             }
                         }
                     )

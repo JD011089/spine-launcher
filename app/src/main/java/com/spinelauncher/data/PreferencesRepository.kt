@@ -93,6 +93,7 @@ class PreferencesRepository(private val context: Context) {
         val RADIAL_EDGE_WHEEL_SIDE = stringPreferencesKey("radial_edge_wheel_side")
         val DEPTH_CLOCK_ENABLED = booleanPreferencesKey("depth_clock_enabled")
         val MATCH_BUNDLE_CENTERPIECE = booleanPreferencesKey("match_bundle_centerpiece")
+        val APP_LANGUAGE = stringPreferencesKey("app_language")
     }
 
     val prefs: Flow<LauncherPrefs> = context.spineDataStore.data.map { p ->
@@ -225,7 +226,10 @@ class PreferencesRepository(private val context: Context) {
                 ?.let { runCatching { RailSide.valueOf(it) }.getOrNull() }
                 ?: RailSide.RIGHT,
             depthClockEnabled = p[Keys.DEPTH_CLOCK_ENABLED] ?: true,
-            matchBundleCenterpiece = p[Keys.MATCH_BUNDLE_CENTERPIECE] ?: true
+            matchBundleCenterpiece = p[Keys.MATCH_BUNDLE_CENTERPIECE] ?: true,
+            appLanguage = p[Keys.APP_LANGUAGE]
+                ?.let { runCatching { AppLanguage.valueOf(it) }.getOrNull() }
+                ?: AppLanguage.SYSTEM
         )
     }
 
@@ -552,7 +556,12 @@ class PreferencesRepository(private val context: Context) {
             p[Keys.RADIAL_EDGE_WHEEL_SIDE] = restored.radialEdgeWheelSide.name
             p[Keys.DEPTH_CLOCK_ENABLED] = restored.depthClockEnabled
             p[Keys.MATCH_BUNDLE_CENTERPIECE] = restored.matchBundleCenterpiece
+            p[Keys.APP_LANGUAGE] = restored.appLanguage.name
         }
+    }
+
+    suspend fun setAppLanguage(language: AppLanguage) {
+        context.spineDataStore.edit { it[Keys.APP_LANGUAGE] = language.name }
     }
 
     suspend fun setLivingAmbientPillEnabled(enabled: Boolean) {

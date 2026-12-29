@@ -307,6 +307,7 @@ fun SpineTheme(
     glassStrength: Float = 0.65f,
     materialYouEnabled: Boolean = true,
     bundleStyle: StudioWallpaper? = null,
+    isSpanish: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
@@ -362,7 +363,10 @@ fun SpineTheme(
         colorScheme = m3ColorScheme,
         shapes = SpineExpressiveShapes
     ) {
-        CompositionLocalProvider(LocalSpinePalette provides animatedPalette) {
+        CompositionLocalProvider(
+            LocalSpinePalette provides animatedPalette,
+            LocalSpineIsSpanish provides isSpanish
+        ) {
             content()
         }
     }

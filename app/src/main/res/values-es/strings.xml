@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">Spine Launcher</string>
+    <string name="notification_service_label">Insignias y alertas de Spine Launcher</string>
+    <string name="accessibility_service_label">Bloqueo por doble toque de Spine Launcher</string>
+    <string name="accessibility_service_description">Permite que Spine Launcher bloquee tu pantalla cuando toques dos veces un espacio vacío en la pantalla de inicio.</string>
+    <string name="charging_dream">Carga de Spine</string>
+</resources>

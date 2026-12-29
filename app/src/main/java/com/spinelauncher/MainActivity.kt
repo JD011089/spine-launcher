@@ -32,7 +32,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Text
+import com.spinelauncher.ui.theme.SpineText as Text
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.OutlinedTextField
@@ -84,6 +84,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         CrashGuard.install(this)
+        com.spinelauncher.data.SpineI18n.init(applicationContext)
         super.onCreate(savedInstanceState)
         if (resources.configuration.smallestScreenWidthDp < 600) {
             requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
@@ -448,6 +449,8 @@ internal fun SpineLauncherRoot(
         label = "homeBlur"
     )
 
+    val isSpanish = com.spinelauncher.data.SpineI18n.setActiveLanguage(state.prefs.appLanguage)
+
     SpineTheme(
         isLight = state.isLightMode,
         glassStrength = state.prefs.glassStrength,
@@ -456,7 +459,8 @@ internal fun SpineLauncherRoot(
             state.activeStudioWallpaper
         } else {
             null
-        }
+        },
+        isSpanish = isSpanish
     ) {
         val palette = LocalSpinePalette.current
 
@@ -843,6 +847,7 @@ internal fun SpineLauncherRoot(
                     onSetChargingAnimationEnabled = viewModel::setChargingAnimationEnabled,
                     onSetNotificationBadgeStyle = viewModel::setNotificationBadgeStyle,
                     onSetThemeMode = viewModel::setThemeMode,
+                    onSetAppLanguage = viewModel::setAppLanguage,
                     onSetRailSide = viewModel::setRailSide,
                     onSetT9Option = viewModel::setT9Option,
                     onSetDrawerMode = viewModel::setDrawerMode,

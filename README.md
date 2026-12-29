@@ -28,7 +28,8 @@ Spine replaces cluttered icon grids with **5 distinct one-handed layouts** (**Th
 - **Separate & Hideable Android Profiles:** Keep **Work Profile** and **Private Space** apps cleanly separated in the app drawer—or hide specific profiles completely until you dial their code or unhide them.
 - **Bespoke Icon Geometry, Color Contrast, Day/Night Packs & Full-Bleed Fill:** Customize **Circle / Squircle** orbs or **4 shapes** (`Sculpted Leaf`, `Chamfered Octagon`, `Soft Hex`, `Squircle`) × **5 finishes** (`Stained Glass`, `Jewel Rim`, `Vivid Duotone`, `Monochrome`, `Original` with edge-to-edge full-bleed pack fill), plus 45+ crisp built-in vector glyphs, third-party Icon Packs (`appfilter.xml`), and automatic Day/Night icon switching.
 - **Long-Press Sub-Trays & Mindful "Breathe Pause":** Long-press any home app icon to reveal up to 3 custom sub-apps, native Android **App Shortcuts**, and a live notification peek—or tag distraction apps to show a 3-second breathing ring with today's open count and screen time before launching.
-- **Searchable 6-Category Settings Hub, Live Transparent Sliders & Backup:** Find any setting instantly, preview glass & size sliders live over your wallpaper, apply 1-tap Studio Mood presets, check for GitHub updates & read plain-English "What's New" notes right inside Settings, export/restore `spine_backup.json`, and send feedback directly to GitHub Issues.
+- **Searchable 6-Category Settings Hub, Live Transparent Sliders & Backup:** Find any setting instantly (in English or Spanish), preview glass & size sliders live over your wallpaper, apply 1-tap Studio Mood presets, check for GitHub updates & read plain-English "What's New" notes right inside Settings, export/restore `spine_backup.json`, and send feedback directly to GitHub Issues.
+- **Full English & Spanish (`Español`) Localization:** Switch between **System Default (`Auto`)**, **English**, and **Español** live inside **Settings → System & Updates → Language** — translating all 5 layouts, T9/A–Z Drawer, Settings Hub, Icon Store, Widgets, Smart Dome rim labels, dates, toasts, and the lock-screen charging screensaver with zero restart.
 
 ---
 
@@ -55,7 +56,7 @@ Spine replaces cluttered icon grids with **5 distinct one-handed layouts** (**Th
 
 ## Install
 
-1. Download the latest `Spine-v2.5.11.apk` from **[GitHub Releases](https://github.com/JD011089/spine-launcher/releases/latest)**.
+1. Download the latest `Spine-v2.5.12.apk` from **[GitHub Releases](https://github.com/JD011089/spine-launcher/releases/latest)**.
 2. Open the APK on your Android 12+ device and allow installs from your browser or files app if prompted.
 3. Follow the quick interactive Welcome Tour and optionally set **Spine** as your Default Home Launcher.
 
@@ -110,7 +111,7 @@ keyAlias=spine
 keyPassword=your-key-password
 ```
 
-Or configure the matching GitHub Actions repository secrets (`SPINE_KEYSTORE_BASE64`, `SPINE_KEYSTORE_PASSWORD`, `SPINE_KEY_ALIAS`, `SPINE_KEY_PASSWORD`) so pushing a version tag (`git tag v2.5.11 && git push origin v2.5.11`) automatically builds and publishes a signed Release APK on GitHub Releases.
+Or configure the matching GitHub Actions repository secrets (`SPINE_KEYSTORE_BASE64`, `SPINE_KEYSTORE_PASSWORD`, `SPINE_KEY_ALIAS`, `SPINE_KEY_PASSWORD`) so pushing a version tag (`git tag v2.5.12 && git push origin v2.5.12`) automatically builds and publishes a signed Release APK on GitHub Releases.
 
 ---
 
