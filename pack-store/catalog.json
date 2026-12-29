@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "packs": [
+    {
+      "id": "spine-kintsugi",
+      "name": "Spine Kintsugi",
+      "packageName": "com.spinelauncher.pack.kintsugi",
+      "versionCode": 2,
+      "versionName": "2.0",
+      "author": "Spine Studio",
+      "description": "85 distinct Day Porcelain & Night Obsidian Kintsugi Gold icons (170 drawables) that switch automatically with your theme.",
+      "iconCount": 85,
+      "sizeBytes": 3213870,
+      "sha256": "532b3bb770ad3fbaedd7393edd9e5ded683488a26b8fdf070ae49dafe22659e1",
+      "downloadUrl": "https://raw.githubusercontent.com/JD011089/spine-launcher/pack-store-apks/Spine_Kintsugi_v2.apk",
+      "previewUrl": "https://raw.githubusercontent.com/JD011089/spine-launcher/main/pack-store/previews/spine-kintsugi.webp",
+      "accentHex": "#E6C17A",
+      "bundledWallpaper": "KINTSUGI_PORCELAIN",
+      "tags": [
+        "Day & Night Icons",
+        "Porcelain & Obsidian",
+        "Official"
+      ]
+    },
+    {
+      "id": "spine-glass",
+      "name": "Spine Glassmorphic",
+      "packageName": "com.spinelauncher.pack.glass",
+      "versionCode": 7,
+      "versionName": "7.0",
+      "author": "Spine Studio",
+      "description": "85 distinct luminous 3D frosted-glass icons with glowing accents and matching Day/Night Glassmorphic Prism bundle.",
+      "iconCount": 85,
+      "sizeBytes": 3816787,
+      "sha256": "c89c87e77b0d7e413212667f783aaa7668afd41949a7f762f8b0f3f02cf164ad",
+      "downloadUrl": "https://raw.githubusercontent.com/JD011089/spine-launcher/pack-store-apks/Spine_Glassmorphic_v7.apk",
+      "previewUrl": "https://raw.githubusercontent.com/JD011089/spine-launcher/main/pack-store/previews/spine-glass.webp",
+      "accentHex": "#5EEAD4",
+      "bundledWallpaper": "GLASS_AURA",
+      "tags": [
+        "85 Icons",
+        "3D Glass",
+        "Day/Night Bundle"
+      ]
+    }
+  ]
+}
