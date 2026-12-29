@@ -41,18 +41,24 @@ class MonochromeIconCache(private val context: Context) {
     private val launcherApps = context.getSystemService(Context.LAUNCHER_APPS_SERVICE) as LauncherApps
     private val iconPackManager = IconPackManager(context)
     private val cache = LruCache<String, IconAsset>(240)
+    private val packVersionStamps = java.util.concurrent.ConcurrentHashMap<String, String>()
 
     fun discoverIconPacks(): List<IconPackInfo> = iconPackManager.discoverInstalledIconPacks()
 
-    fun getCached(appId: String, iconPackPackage: String?): IconAsset? {
-        return cache.get(cacheKey(appId, iconPackPackage))
+    fun getCached(
+        appId: String,
+        iconPackPackage: String?,
+        isDarkMode: Boolean = false
+    ): IconAsset? {
+        return cache.get(cacheKey(appId, iconPackPackage, isDarkMode))
     }
 
     suspend fun loadAsset(
         app: AppEntry,
-        iconPackPackage: String? = null
+        iconPackPackage: String? = null,
+        isDarkMode: Boolean = false
     ): IconAsset? {
-        val key = cacheKey(app.id, iconPackPackage)
+        val key = cacheKey(app.id, iconPackPackage, isDarkMode)
         cache.get(key)?.let { return it }
 
         return withContext(Dispatchers.IO) {
@@ -65,7 +71,7 @@ class MonochromeIconCache(private val context: Context) {
 
             val systemDrawable = runCatching { info?.getBadgedIcon(0) }.getOrNull()
             val packDrawable = if (!iconPackPackage.isNullOrBlank()) {
-                iconPackManager.loadIconFromPack(iconPackPackage, app)
+                iconPackManager.loadIconFromPack(iconPackPackage, app, isDarkMode = isDarkMode)
             } else null
 
             val renderDrawable = packDrawable ?: systemDrawable ?: return@withContext null
@@ -94,13 +100,41 @@ class MonochromeIconCache(private val context: Context) {
         }
     }
 
-    fun clear() {
+    fun invalidateIconPackCache() {
         cache.evictAll()
+        packVersionStamps.clear()
         iconPackManager.clearLoadedPack()
     }
 
-    private fun cacheKey(appId: String, iconPackPackage: String?): String =
-        "$appId|${iconPackPackage.orEmpty()}"
+    fun clear() {
+        invalidateIconPackCache()
+    }
+
+    private fun resolvePackVersionStamp(iconPackPackage: String): String {
+        return packVersionStamps.getOrPut(iconPackPackage) {
+            runCatching {
+                val pi = context.packageManager.getPackageInfo(iconPackPackage, 0)
+                val code = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    pi.longVersionCode
+                } else {
+                    @Suppress("DEPRECATION")
+                    pi.versionCode.toLong()
+                }
+                "$code:${pi.lastUpdateTime}"
+            }.getOrDefault("none")
+        }
+    }
+
+    private fun cacheKey(
+        appId: String,
+        iconPackPackage: String?,
+        isDarkMode: Boolean
+    ): String {
+        val pkg = iconPackPackage.orEmpty()
+        val stamp = if (pkg.isBlank()) "" else resolvePackVersionStamp(pkg)
+        val themeTag = if (pkg.isBlank()) "" else if (isDarkMode) "d" else "l"
+        return "$appId|$pkg|$stamp|$themeTag"
+    }
 
     private fun targetSizePx(): Int =
         (56 * context.resources.displayMetrics.density).toInt().coerceIn(96, 192)
@@ -120,6 +154,58 @@ class MonochromeIconCache(private val context: Context) {
                 fg.setBounds(inset, inset, sizePx - inset, sizePx - inset)
                 fg.draw(c)
             }
+        } else if (isPack) {
+            // Render pack drawable into a scratch canvas, trim empty transparent padding, and
+            // detect whether the pack uses solid tiles (e.g., Kintsugi squircles) vs floating artwork.
+            val scratch = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+            val sc = Canvas(scratch)
+            val copy = drawable.mutate()
+            copy.setBounds(0, 0, sizePx, sizePx)
+            copy.draw(sc)
+
+            val pixels = IntArray(sizePx * sizePx)
+            scratch.getPixels(pixels, 0, sizePx, 0, 0, sizePx, sizePx)
+            var minX = sizePx
+            var minY = sizePx
+            var maxX = -1
+            var maxY = -1
+            var opaqueCount = 0
+            for (y in 0 until sizePx) {
+                val row = y * sizePx
+                for (x in 0 until sizePx) {
+                    val a = (pixels[row + x] ushr 24) and 0xFF
+                    if (a > 24) {
+                        opaqueCount++
+                        if (x < minX) minX = x
+                        if (x > maxX) maxX = x
+                        if (y < minY) minY = y
+                        if (y > maxY) maxY = y
+                    }
+                }
+            }
+
+            if (maxX > minX && maxY > minY) {
+                val contentW = (maxX - minX + 1).toFloat()
+                val contentH = (maxY - minY + 1).toFloat()
+                val fillDensity = opaqueCount / (contentW * contentH)
+                val aspect = minOf(contentW, contentH) / maxOf(contentW, contentH)
+                // Tiled/boxed pack icons (like rounded porcelain/squircle tiles) have high fill density
+                // and nearly square bounds: zoom slightly full-bleed so circular/custom Spine orbs have zero gap.
+                val isTiledPackIcon = fillDensity >= 0.72f && aspect >= 0.85f
+                val targetFill = if (isTiledPackIcon) 1.12f else 0.88f
+                val scale = (sizePx * targetFill) / maxOf(contentW, contentH)
+                val dstW = contentW * scale
+                val dstH = contentH * scale
+                val dstLeft = (sizePx - dstW) * 0.5f
+                val dstTop = (sizePx - dstH) * 0.5f
+                val srcRect = android.graphics.Rect(minX, minY, maxX + 1, maxY + 1)
+                val dstRect = android.graphics.RectF(dstLeft, dstTop, dstLeft + dstW, dstTop + dstH)
+                val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+                c.drawBitmap(scratch, srcRect, dstRect, paint)
+            } else {
+                c.drawBitmap(scratch, 0f, 0f, null)
+            }
+            scratch.recycle()
         } else {
             val copy = drawable.mutate()
             copy.setBounds(0, 0, sizePx, sizePx)

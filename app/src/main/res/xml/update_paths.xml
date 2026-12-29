@@ -1,3 +1,4 @@
 <paths>
     <cache-path name="updates" path="verified-updates/" />
+    <cache-path name="packs" path="verified-packs/" />
 </paths>

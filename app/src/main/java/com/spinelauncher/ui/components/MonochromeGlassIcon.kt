@@ -86,13 +86,14 @@ fun MonochromeGlassIcon(
 ) {
     val palette = LocalSpinePalette.current
     val haptic = LocalHapticFeedback.current
-    var asset by remember(app.id, iconPackPackage) {
-        mutableStateOf<IconAsset?>(iconCache.getCached(app.id, iconPackPackage))
+    val isDarkMode = !palette.isLight
+    var asset by remember(app.id, iconPackPackage, isDarkMode) {
+        mutableStateOf<IconAsset?>(iconCache.getCached(app.id, iconPackPackage, isDarkMode))
     }
 
-    LaunchedEffect(app.id, iconPackPackage) {
+    LaunchedEffect(app.id, iconPackPackage, isDarkMode) {
         if (asset == null) {
-            asset = iconCache.loadAsset(app = app, iconPackPackage = iconPackPackage)
+            asset = iconCache.loadAsset(app = app, iconPackPackage = iconPackPackage, isDarkMode = isDarkMode)
         }
     }
 

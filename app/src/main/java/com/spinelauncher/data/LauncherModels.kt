@@ -103,6 +103,8 @@ enum class StudioWallpaper(
     val supportsDepthClock: Boolean = false
 ) {
     OBSIDIAN_PEAKS("Obsidian Peaks", "Depth 3D • Glowing obsidian ridges", supportsDepthClock = true),
+    KINTSUGI_PORCELAIN("Kintsugi Porcelain", "Day/Night • Porcelain & gold veins"),
+    GLASS_AURA("Glassmorphic Prism", "Day/Night • Frosted crystal ribbons"),
     NEBULA_AURORA("Nebula Aurora", "Mockup #3 • Cyan-violet aurora ribbons"),
     EMERALD_GLASS("Emerald Glass", "Mockup #4 • Luminous sage glass orbs"),
     SUNLIT_ATRIUM("Sunlit Atrium", "Day/Night • Window light"),
@@ -275,6 +277,7 @@ data class LauncherPrefs(
     val centerHubFace: CenterHubFace = CenterHubFace.PRIMARY,
     val showOtherDeckAlerts: Boolean = true,
     val autoDayNightWallpaperPair: Boolean = false,
+    val matchBundleCenterpiece: Boolean = true,
     val lightStudioWallpaper: StudioWallpaper = StudioWallpaper.PORCELAIN_DAWN,
     val darkStudioWallpaper: StudioWallpaper = StudioWallpaper.OBSIDIAN_PEAKS,
     // v2.5 Modular Smart Dome, Living Ambient Pill, Radial Edge Wheel & Depth Clock

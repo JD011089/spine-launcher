@@ -1367,7 +1367,7 @@ private fun ThumbArcBottomDockStage(
                     )
                 )
 
-                // 3. Clipped upper specular glass sheen + recessed concentric cradle bay behind dome
+                // 3. Clipped upper specular glass sheen + optional Bundle centerpiece artistry + recessed cradle bay
                 clipPath(crescentPath) {
                     drawRect(
                         brush = Brush.verticalGradient(
@@ -1379,6 +1379,54 @@ private fun ThumbArcBottomDockStage(
                             endY = wingTopY + 34.dp.toPx()
                         )
                     )
+
+                    if (prefs.matchBundleCenterpiece && !prefs.useSystemWallpaper) {
+                        val wingLeftX = leftCapCx - wingCapR
+                        val wingRightX = rightCapCx + wingCapR
+                        when (state.activeStudioWallpaper) {
+                            com.spinelauncher.data.StudioWallpaper.KINTSUGI_PORCELAIN -> {
+                                // Delicate hand-inlaid brushed-gold kintsugi veins across left & right crescent wings
+                                val goldVein = Color(if (state.isLightMode) 0xFFC29638 else 0xFFE6C17A)
+                                val leftVein = Path().apply {
+                                    moveTo(wingLeftX + 6.dp.toPx(), wingTopY + 14.dp.toPx())
+                                    lineTo(wingLeftX + 34.dp.toPx(), wingTopY + 32.dp.toPx())
+                                    lineTo(wingLeftX + 54.dp.toPx(), wingBotY - 26.dp.toPx())
+                                    lineTo(wingLeftX + 26.dp.toPx(), wingBotY - 4.dp.toPx())
+                                }
+                                val rightVein = Path().apply {
+                                    moveTo(wingRightX - 8.dp.toPx(), wingTopY + 22.dp.toPx())
+                                    lineTo(wingRightX - 38.dp.toPx(), wingTopY + 46.dp.toPx())
+                                    lineTo(wingRightX - 24.dp.toPx(), wingBotY - 18.dp.toPx())
+                                    lineTo(wingRightX - 52.dp.toPx(), wingBotY - 2.dp.toPx())
+                                }
+                                drawPath(
+                                    path = leftVein,
+                                    color = goldVein.copy(alpha = if (state.isLightMode) 0.52f else 0.48f),
+                                    style = Stroke(width = 1.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                                )
+                                drawPath(
+                                    path = rightVein,
+                                    color = goldVein.copy(alpha = if (state.isLightMode) 0.52f else 0.48f),
+                                    style = Stroke(width = 1.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                                )
+                            }
+                            com.spinelauncher.data.StudioWallpaper.GLASS_AURA -> {
+                                // Subtle iridescent cyan-violet prismatic glass sheen across the crescent island
+                                drawRect(
+                                    brush = Brush.linearGradient(
+                                        colors = listOf(
+                                            Color(0xFF38BDF8).copy(alpha = if (state.isLightMode) 0.14f else 0.16f),
+                                            Color(0xFF5EEAD4).copy(alpha = if (state.isLightMode) 0.08f else 0.10f),
+                                            Color(0xFFA855F7).copy(alpha = if (state.isLightMode) 0.10f else 0.14f)
+                                        ),
+                                        start = Offset(wingLeftX, wingTopY),
+                                        end = Offset(wingRightX, wingBotY)
+                                    )
+                                )
+                            }
+                            else -> Unit
+                        }
+                    }
 
                     val wellRadius = cradleR + 4.dp.toPx()
                     drawCircle(
@@ -2273,12 +2321,13 @@ internal fun ThumbArcOrbIcon(
     val haptic = LocalHapticFeedback.current
     val orbShape = if (shapeStyle == IconShapeStyle.SQUIRCLE) RoundedCornerShape(size * 0.30f) else CircleShape
 
-    var asset by remember(app.id, iconPackPackage) {
-        mutableStateOf<IconAsset?>(iconCache.getCached(app.id, iconPackPackage))
+    val isDarkMode = !palette.isLight
+    var asset by remember(app.id, iconPackPackage, isDarkMode) {
+        mutableStateOf<IconAsset?>(iconCache.getCached(app.id, iconPackPackage, isDarkMode))
     }
-    LaunchedEffect(app.id, iconPackPackage) {
+    LaunchedEffect(app.id, iconPackPackage, isDarkMode) {
         if (asset == null) {
-            asset = iconCache.loadAsset(app = app, iconPackPackage = iconPackPackage)
+            asset = iconCache.loadAsset(app = app, iconPackPackage = iconPackPackage, isDarkMode = isDarkMode)
         }
     }
 

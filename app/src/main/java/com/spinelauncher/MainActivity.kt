@@ -153,6 +153,8 @@ internal fun SpineLauncherRoot(
     val view = LocalView.current
     val context = LocalContext.current
     val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
+    val packStoreState by viewModel.packStoreState.collectAsStateWithLifecycle()
+    var isIconStoreOpen by remember { mutableStateOf(false) }
 
     LaunchedEffect(systemDark) {
         viewModel.setSystemDarkMode(systemDark)
@@ -449,7 +451,12 @@ internal fun SpineLauncherRoot(
     SpineTheme(
         isLight = state.isLightMode,
         glassStrength = state.prefs.glassStrength,
-        materialYouEnabled = state.prefs.materialYouEnabled
+        materialYouEnabled = state.prefs.materialYouEnabled,
+        bundleStyle = if (state.prefs.matchBundleCenterpiece && !state.prefs.useSystemWallpaper) {
+            state.activeStudioWallpaper
+        } else {
+            null
+        }
     ) {
         val palette = LocalSpinePalette.current
 
@@ -932,8 +939,41 @@ internal fun SpineLauncherRoot(
                     onSetRadialEdgeWheelSide = viewModel::setRadialEdgeWheelSide,
                     onSetDepthClockEnabled = viewModel::setDepthClockEnabled,
                     onOpenShareSetup = { viewModel.setShareSetupOpen(true) },
+                    packStoreState = packStoreState,
+                    onRefreshPackStore = viewModel::refreshPackStore,
+                    onDownloadStorePack = { pack ->
+                        viewModel.downloadAndInstallPack(pack) { intent ->
+                            runCatching { context.startActivity(intent) }
+                        }
+                    },
+                    onOpenIconStore = { isIconStoreOpen = true },
                     onClose = { viewModel.setSettingsOpen(false) }
                     )
+                )
+            }
+
+            // Dedicated Full-Screen Spine Icon Store Overlay
+            AnimatedVisibility(
+                visible = isIconStoreOpen,
+                enter = fadeIn(tween(200)) + slideInVertically(tween(260)) { it / 8 },
+                exit = fadeOut(tween(160)) + slideOutVertically(tween(200)) { it / 10 }
+            ) {
+                com.spinelauncher.ui.components.SpineIconStoreScreen(
+                    storeState = packStoreState,
+                    installedIconPacks = state.installedIconPacks,
+                    activeIconPackPackage = state.prefs.iconPackPackage,
+                    matchBundleCenterpiece = state.prefs.matchBundleCenterpiece,
+                    onSetMatchBundleCenterpiece = viewModel::setMatchBundleCenterpiece,
+                    onRefresh = viewModel::refreshPackStore,
+                    onDownloadPack = { pack ->
+                        viewModel.downloadAndInstallPack(pack) { intent ->
+                            runCatching { context.startActivity(intent) }
+                        }
+                    },
+                    onApplyPack = viewModel::setIconPackPackage,
+                    onApplyBundle = viewModel::applyPackBundle,
+                    onApplyWallpaperOnly = viewModel::applyBundleWallpaperOnly,
+                    onClose = { isIconStoreOpen = false }
                 )
             }
 

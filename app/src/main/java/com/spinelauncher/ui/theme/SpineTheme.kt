@@ -213,11 +213,100 @@ private fun buildPalette(
 
 val LocalSpinePalette = staticCompositionLocalOf { buildPalette(isLight = false, glassStrength = 0.65f) }
 
+private fun applyBundleCenterpieceStyle(
+    base: SpinePalette,
+    bundleStyle: StudioWallpaper?,
+    isLight: Boolean,
+    glassStrength: Float
+): SpinePalette {
+    val g = glassStrength.coerceIn(0f, 1f)
+    return when (bundleStyle) {
+        StudioWallpaper.KINTSUGI_PORCELAIN -> if (isLight) {
+            val ivoryCard = Color(0xFFF1EADF)
+            val ivorySurface = Color(0xFFF6F0E6)
+            val gold = Color(0xFFB88A2C)
+            val goldBorder = Color(0xFFC9A452)
+            val ink = Color(0xFF1E1A14)
+            base.copy(
+                ink = ink,
+                inkMuted = ink.copy(alpha = 0.72f),
+                inkFaint = ink.copy(alpha = 0.44f),
+                glassSurface = ivorySurface.copy(alpha = (0.72f + 0.22f * g).coerceIn(0.72f, 0.94f)),
+                glassCard = ivoryCard.copy(alpha = (0.86f + 0.10f * g).coerceIn(0.86f, 0.96f)),
+                glassBorder = goldBorder.copy(alpha = 0.72f),
+                glassActiveBorder = gold.copy(alpha = 0.92f),
+                accent = gold,
+                onAccent = Color(0xFFFFFCF5),
+                accentContainer = Color(0xFFEBD9B3),
+                onAccentContainer = Color(0xFF3A2A08)
+            )
+        } else {
+            val obsidianCard = Color(0xFF141519)
+            val obsidianSurface = Color(0xFF1A1B21)
+            val gold = Color(0xFFE6C17A)
+            val goldBorder = Color(0xFFD4AD5A)
+            val ink = Color(0xFFF5EFE3)
+            base.copy(
+                ink = ink,
+                inkMuted = ink.copy(alpha = 0.76f),
+                inkFaint = ink.copy(alpha = 0.44f),
+                glassSurface = obsidianSurface.copy(alpha = (0.64f + 0.26f * g).coerceIn(0.64f, 0.90f)),
+                glassCard = obsidianCard.copy(alpha = (0.84f + 0.12f * g).coerceIn(0.84f, 0.96f)),
+                glassBorder = goldBorder.copy(alpha = 0.56f),
+                glassActiveBorder = gold.copy(alpha = 0.92f),
+                accent = gold,
+                onAccent = Color(0xFF191408),
+                accentContainer = Color(0xFF3A2E14),
+                onAccentContainer = Color(0xFFF8E5B8)
+            )
+        }
+        StudioWallpaper.GLASS_AURA -> if (isLight) {
+            val frostCard = Color(0xFFEAF4FB)
+            val frostSurface = Color(0xFFF1F8FD)
+            val cyan = Color(0xFF0EA5E9)
+            val ink = Color(0xFF0F1B2B)
+            base.copy(
+                ink = ink,
+                inkMuted = ink.copy(alpha = 0.72f),
+                inkFaint = ink.copy(alpha = 0.44f),
+                glassSurface = frostSurface.copy(alpha = (0.66f + 0.24f * g).coerceIn(0.66f, 0.90f)),
+                glassCard = frostCard.copy(alpha = (0.82f + 0.12f * g).coerceIn(0.82f, 0.94f)),
+                glassBorder = Color(0xFF38BDF8).copy(alpha = 0.55f),
+                glassActiveBorder = cyan.copy(alpha = 0.90f),
+                accent = cyan,
+                onAccent = Color.White,
+                accentContainer = Color(0xFFCCF0FE),
+                onAccentContainer = Color(0xFF082F49)
+            )
+        } else {
+            val prismCard = Color(0xFF0D1526)
+            val prismSurface = Color(0xFF121E34)
+            val aqua = Color(0xFF5EEAD4)
+            val ink = Color(0xFFF0F7FF)
+            base.copy(
+                ink = ink,
+                inkMuted = ink.copy(alpha = 0.78f),
+                inkFaint = ink.copy(alpha = 0.46f),
+                glassSurface = prismSurface.copy(alpha = (0.58f + 0.28f * g).coerceIn(0.58f, 0.86f)),
+                glassCard = prismCard.copy(alpha = (0.80f + 0.14f * g).coerceIn(0.80f, 0.94f)),
+                glassBorder = aqua.copy(alpha = 0.48f),
+                glassActiveBorder = Color(0xFF67E8F9).copy(alpha = 0.90f),
+                accent = aqua,
+                onAccent = Color(0xFF06201C),
+                accentContainer = Color(0xFF113838),
+                onAccentContainer = Color(0xFFCCFBF1)
+            )
+        }
+        else -> base
+    }
+}
+
 @Composable
 fun SpineTheme(
     isLight: Boolean,
     glassStrength: Float = 0.65f,
     materialYouEnabled: Boolean = true,
+    bundleStyle: StudioWallpaper? = null,
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
@@ -229,7 +318,12 @@ fun SpineTheme(
         null
     }
     val m3ColorScheme = dynamicScheme ?: fallbackM3Scheme(isLight)
-    val target = buildPalette(isLight, glassStrength, dynamicScheme)
+    val target = applyBundleCenterpieceStyle(
+        base = buildPalette(isLight, glassStrength, dynamicScheme),
+        bundleStyle = bundleStyle,
+        isLight = isLight,
+        glassStrength = glassStrength
+    )
     val animSpec = tween<Color>(durationMillis = 320)
 
     val ink by animateColorAsState(target.ink, animSpec, label = "ink")
@@ -323,6 +417,8 @@ fun SpineArchitecturalBackdrop(
     val effectiveLight = if (wallpaper.alwaysLight) true else isLight
     when (wallpaper) {
         StudioWallpaper.OBSIDIAN_PEAKS -> ObsidianPeaksBackdrop(effectiveLight, modifier)
+        StudioWallpaper.KINTSUGI_PORCELAIN -> KintsugiPorcelainBackdrop(effectiveLight, modifier)
+        StudioWallpaper.GLASS_AURA -> GlassAuraBackdrop(effectiveLight, modifier)
         StudioWallpaper.NEBULA_AURORA -> NebulaAuroraBackdrop(effectiveLight, modifier)
         StudioWallpaper.EMERALD_GLASS -> EmeraldGlassBackdrop(effectiveLight, modifier)
         StudioWallpaper.SUNLIT_ATRIUM -> SunlitAtriumBackdrop(effectiveLight, modifier)
@@ -694,6 +790,30 @@ private fun EmeraldGlassBackdrop(isLight: Boolean, modifier: Modifier) {
     Image(
         painter = painterResource(
             id = if (isLight) R.drawable.wp_emerald_glass_light else R.drawable.wp_emerald_glass_dark
+        ),
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = modifier.fillMaxSize()
+    )
+}
+
+@Composable
+private fun KintsugiPorcelainBackdrop(isLight: Boolean, modifier: Modifier) {
+    Image(
+        painter = painterResource(
+            id = if (isLight) R.drawable.wp_kintsugi_porcelain_light else R.drawable.wp_kintsugi_porcelain_dark
+        ),
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = modifier.fillMaxSize()
+    )
+}
+
+@Composable
+private fun GlassAuraBackdrop(isLight: Boolean, modifier: Modifier) {
+    Image(
+        painter = painterResource(
+            id = if (isLight) R.drawable.wp_glass_aura_light else R.drawable.wp_glass_aura_dark
         ),
         contentDescription = null,
         contentScale = ContentScale.Crop,

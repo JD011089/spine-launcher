@@ -31,8 +31,8 @@ Every permission below is optional and only used to power the specific feature y
 The only external network requests Spine makes are:
 - [Open-Meteo](https://open-meteo.com/)'s public weather API (`api.open-meteo.com` / `geocoding-api.open-meteo.com`) when live weather is configured.
 - GitHub's public Releases API (`api.github.com/repos/JD011089/spine-launcher/releases/latest`) when you manually check for updates or leave automatic daily update checks enabled.
-
 - GitHub Releases and its asset servers when you tap Download update.
+- GitHub (`raw.githubusercontent.com/JD011089/spine-launcher/...`) when you open or refresh the optional **Spine Icon Store** or download an official Spine icon pack (verified locally by SHA-256 checksum and package ID before Android prompts to install).
 
 ## Contact
 

@@ -6,9 +6,11 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.role.RoleManager
+import android.content.BroadcastReceiver
 import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.VibrationEffect
@@ -41,6 +43,8 @@ import com.spinelauncher.data.MindfulPauseRequest
 import com.spinelauncher.data.MonochromeIconCache
 import com.spinelauncher.data.NotificationPeekItem
 import com.spinelauncher.data.NowPlayingInfo
+import com.spinelauncher.data.PackStore
+import com.spinelauncher.data.PackStoreState
 import com.spinelauncher.data.PreferencesRepository
 import com.spinelauncher.data.QuickActionType
 import com.spinelauncher.data.RailSide
@@ -49,6 +53,7 @@ import com.spinelauncher.data.ShortcutSearchResult
 import com.spinelauncher.data.SmartDeckController
 import com.spinelauncher.data.SpineBackupCodec
 import com.spinelauncher.data.SpineWidgetHostManager
+import com.spinelauncher.data.StorePackEntry
 import com.spinelauncher.data.StudioMoodPreset
 import com.spinelauncher.data.StudioWallpaper
 import com.spinelauncher.data.StudioWallpaperManager
@@ -73,6 +78,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -238,6 +245,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private val interaction = MutableStateFlow(InteractionState())
     private val searchExtras = MutableStateFlow(SearchExtras())
     private val installedPacks = MutableStateFlow<List<IconPackInfo>>(emptyList())
+    private val _packStoreState = MutableStateFlow(PackStoreState())
+    val packStoreState: StateFlow<PackStoreState> = _packStoreState.asStateFlow()
     private val timerState = MutableStateFlow(TimerState())
     private val permissionState = MutableStateFlow(readPermissionSnapshot())
     private val systemDarkMode = MutableStateFlow(readSystemDarkMode())
@@ -248,9 +257,31 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private var statusToastJob: Job? = null
     private var wallpaperSyncJob: Job? = null
     private var updateCheckJob: Job? = null
+    private var packDownloadJob: Job? = null
     private var lastAutoSuggestedDeck: Int? = null
     private var launchAfterMusicPick: Boolean = false
     private var launchAfterWeatherPick: Boolean = false
+
+    private val packageChangeReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            val action = intent?.action ?: return
+            if (action == Intent.ACTION_PACKAGE_ADDED ||
+                action == Intent.ACTION_PACKAGE_REPLACED ||
+                action == Intent.ACTION_PACKAGE_REMOVED ||
+                action == Intent.ACTION_PACKAGE_CHANGED
+            ) {
+                viewModelScope.launch {
+                    iconCache.invalidateIconPackCache()
+                    installedPacks.value = iconCache.discoverIconPacks()
+                    val currentPacks = _packStoreState.value.packs
+                    if (currentPacks.isNotEmpty()) {
+                        val versions = PackStore.queryInstalledPackVersions(getApplication(), currentPacks)
+                        _packStoreState.update { it.copy(installedVersions = versions) }
+                    }
+                }
+            }
+        }
+    }
 
     private var lastAutoAppliedLightMode: Boolean? = null
 
@@ -341,9 +372,26 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 .collectLatest { (city, unit) -> weatherRepo.refreshIfNeeded(city, unit) }
         }
 
+        val pkgFilter = IntentFilter().apply {
+            addAction(Intent.ACTION_PACKAGE_ADDED)
+            addAction(Intent.ACTION_PACKAGE_REPLACED)
+            addAction(Intent.ACTION_PACKAGE_REMOVED)
+            addAction(Intent.ACTION_PACKAGE_CHANGED)
+            addDataScheme("package")
+        }
+        runCatching {
+            ContextCompat.registerReceiver(
+                ctx,
+                packageChangeReceiver,
+                pkgFilter,
+                ContextCompat.RECEIVER_EXPORTED
+            )
+        }
+
         viewModelScope.launch {
             installedPacks.value = iconCache.discoverIconPacks()
         }
+        refreshPackStore()
 
         viewModelScope.launch {
             prefsRepo.prefs.collect { prefs ->
@@ -1939,7 +1987,110 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     fun setIconShapeStyle(shape: IconShapeStyle) = viewModelScope.launch { prefsRepo.setIconShapeStyle(shape) }
     fun setIconColorStyle(style: IconColorStyle) = viewModelScope.launch { prefsRepo.setIconColorStyle(style) }
     fun setIconRenderStyle(style: IconRenderStyle) = viewModelScope.launch { prefsRepo.setIconRenderStyle(style) }
-    fun setIconPackPackage(pkg: String?) = viewModelScope.launch { prefsRepo.setIconPackPackage(pkg) }
+    fun setIconPackPackage(pkg: String?) = viewModelScope.launch {
+        iconCache.invalidateIconPackCache()
+        prefsRepo.setIconPackPackage(pkg)
+    }
+
+    fun refreshPackStore() {
+        viewModelScope.launch {
+            _packStoreState.update { it.copy(isLoading = true, errorMessage = null) }
+            val (packs, fallback) = PackStore.fetchCatalog()
+            val versions = PackStore.queryInstalledPackVersions(getApplication(), packs)
+            installedPacks.value = iconCache.discoverIconPacks()
+            _packStoreState.update {
+                it.copy(
+                    isLoading = false,
+                    packs = packs,
+                    installedVersions = versions,
+                    usingFallbackCatalog = fallback,
+                    errorMessage = null
+                )
+            }
+        }
+    }
+
+    fun downloadAndInstallPack(
+        pack: StorePackEntry,
+        onInstallIntent: (Intent) -> Unit
+    ) {
+        if (packDownloadJob?.isActive == true) return
+        packDownloadJob = viewModelScope.launch {
+            _packStoreState.update {
+                it.copy(
+                    downloadingPackId = pack.id,
+                    downloadProgress = 0,
+                    errorMessage = null
+                )
+            }
+            val result = runCatching {
+                PackStore.downloadAndVerifyPack(getApplication(), pack) { pct ->
+                    _packStoreState.update { st ->
+                        if (st.downloadingPackId == pack.id) st.copy(downloadProgress = pct) else st
+                    }
+                }
+            }
+            result.onSuccess { verifiedApk ->
+                _packStoreState.update {
+                    it.copy(downloadingPackId = null, downloadProgress = 0, errorMessage = null)
+                }
+                onInstallIntent(PackStore.buildPackInstallIntent(getApplication(), verifiedApk))
+            }.onFailure { err ->
+                _packStoreState.update {
+                    it.copy(
+                        downloadingPackId = null,
+                        downloadProgress = 0,
+                        errorMessage = err.message ?: "Unable to download ${pack.name}"
+                    )
+                }
+            }
+        }
+    }
+
+    fun applyPackBundle(pack: StorePackEntry) = viewModelScope.launch {
+        iconCache.invalidateIconPackCache()
+        prefsRepo.setIconPackPackage(pack.packageName)
+        prefsRepo.setIconColorStyle(IconColorStyle.ORIGINAL_COLOR)
+        val wallpaper = pack.resolveBundledWallpaper()
+        if (wallpaper != null) {
+            prefsRepo.setUseSystemWallpaper(false)
+            prefsRepo.setThemeMode(ThemeMode.AUTO_WALLPAPER)
+            prefsRepo.setAutoDayNightWallpaperPair(true)
+            prefsRepo.setStudioWallpaper(wallpaper)
+            prefsRepo.setLightStudioWallpaper(wallpaper)
+            prefsRepo.setDarkStudioWallpaper(wallpaper)
+            val isLight = !systemDarkMode.value
+            syncStudioWallpaperToAndroid(
+                wallpaper = wallpaper,
+                isLight = isLight,
+                target = StudioWallpaperTarget.HOME_ONLY,
+                showToast = false
+            )
+            showStatusToast("Applied ${pack.name} Bundle (Icons + Auto Day/Night Wallpaper)")
+        } else {
+            showStatusToast("Applied ${pack.name} icons")
+        }
+    }
+
+    fun applyBundleWallpaperOnly(wallpaper: StudioWallpaper) = viewModelScope.launch {
+        prefsRepo.setUseSystemWallpaper(false)
+        prefsRepo.setThemeMode(ThemeMode.AUTO_WALLPAPER)
+        prefsRepo.setAutoDayNightWallpaperPair(true)
+        prefsRepo.setStudioWallpaper(wallpaper)
+        prefsRepo.setLightStudioWallpaper(wallpaper)
+        prefsRepo.setDarkStudioWallpaper(wallpaper)
+        val isLight = !systemDarkMode.value
+        syncStudioWallpaperToAndroid(
+            wallpaper = wallpaper,
+            isLight = isLight,
+            target = StudioWallpaperTarget.HOME_ONLY,
+            showToast = false
+        )
+        showStatusToast("Applied ${wallpaper.title} (Auto Day/Night)")
+    }
+    fun setMatchBundleCenterpiece(enabled: Boolean) = viewModelScope.launch {
+        prefsRepo.setMatchBundleCenterpiece(enabled)
+    }
     fun setIconSizeDp(sizeDp: Float) = viewModelScope.launch { prefsRepo.setIconSizeDp(sizeDp) }
     fun setRailBottomOffsetDp(offsetDp: Float) = viewModelScope.launch { prefsRepo.setRailBottomOffsetDp(offsetDp) }
     fun setClockSizeSp(sizeSp: Float) = viewModelScope.launch { prefsRepo.setClockSizeSp(sizeSp) }
@@ -2119,6 +2270,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         statusToastJob?.cancel()
         wallpaperSyncJob?.cancel()
         updateCheckJob?.cancel()
+        packDownloadJob?.cancel()
+        runCatching { getApplication<Application>().unregisterReceiver(packageChangeReceiver) }
         appRepo.dispose()
         glanceRepo.dispose()
         smartDeckController.dispose()

@@ -62,6 +62,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.input.pointer.pointerInput
@@ -223,6 +224,10 @@ class SpineSettingsCallbacks(
     val onSetRadialEdgeWheelSide: (RailSide) -> Unit = {},
     val onSetDepthClockEnabled: (Boolean) -> Unit = {},
     val onOpenShareSetup: () -> Unit = {},
+    val packStoreState: com.spinelauncher.data.PackStoreState = com.spinelauncher.data.PackStoreState(),
+    val onRefreshPackStore: () -> Unit = {},
+    val onDownloadStorePack: (com.spinelauncher.data.StorePackEntry) -> Unit = {},
+    val onOpenIconStore: () -> Unit = {},
     val onClose: () -> Unit
 )
 
@@ -1424,8 +1429,8 @@ fun SpineSettingsSheet(
                                         // 4. Glyph Engine & Icon Packs
                                         item {
                                             SettingsGroupCard(
-                                                "Icon packs & style", Icons.Outlined.Brush, prefs.iconPackPackage ?: "Built-in icons",
-                                                tint = Color(0xFF95D4FF), initialOpen = false,
+                                                "Icon packs & Spine Store", Icons.Outlined.Brush, prefs.iconPackPackage ?: "Built-in icons",
+                                                tint = Color(0xFF95D4FF), initialOpen = true,
                                                 modifier = Modifier.alpha(chromeAlpha)
                                             ) {
                                                 SegmentedRow(
@@ -1462,6 +1467,61 @@ fun SpineSettingsSheet(
                                                             )
                                                         }
                                                     }
+                                                }
+                                                Spacer(modifier = Modifier.height(14.dp))
+                                                Row(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .clip(RoundedCornerShape(16.dp))
+                                                        .background(
+                                                            androidx.compose.ui.graphics.Brush.horizontalGradient(
+                                                                listOf(
+                                                                    Color(0xFF95D4FF).copy(alpha = 0.22f),
+                                                                    Color(0xFFE6C17A).copy(alpha = 0.18f)
+                                                                )
+                                                            )
+                                                        )
+                                                        .border(
+                                                            1.dp,
+                                                            Color(0xFF95D4FF).copy(alpha = 0.45f),
+                                                            RoundedCornerShape(16.dp)
+                                                        )
+                                                        .clickable { onOpenIconStore() }
+                                                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.SpaceBetween
+                                                ) {
+                                                    Row(
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                                        modifier = Modifier.weight(1f)
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = Icons.Outlined.Storefront,
+                                                            contentDescription = null,
+                                                            tint = Color(0xFF95D4FF),
+                                                            modifier = Modifier.size(22.dp)
+                                                        )
+                                                        Column {
+                                                            Text(
+                                                                text = "Open Spine Icon Store",
+                                                                color = palette.ink,
+                                                                fontSize = 13.sp,
+                                                                fontWeight = FontWeight.SemiBold
+                                                            )
+                                                            Text(
+                                                                text = "${packStoreState.packs.size.coerceAtLeast(2)} official packs + Day/Night wallpaper bundles",
+                                                                color = palette.inkMuted,
+                                                                fontSize = 11.sp
+                                                            )
+                                                        }
+                                                    }
+                                                    Icon(
+                                                        imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
+                                                        contentDescription = "Open Icon Store",
+                                                        tint = palette.ink,
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
                                                 }
                                             }
                                         }

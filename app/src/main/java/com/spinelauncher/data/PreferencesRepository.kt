@@ -92,6 +92,7 @@ class PreferencesRepository(private val context: Context) {
         val RADIAL_EDGE_WHEEL_ENABLED = booleanPreferencesKey("radial_edge_wheel_enabled")
         val RADIAL_EDGE_WHEEL_SIDE = stringPreferencesKey("radial_edge_wheel_side")
         val DEPTH_CLOCK_ENABLED = booleanPreferencesKey("depth_clock_enabled")
+        val MATCH_BUNDLE_CENTERPIECE = booleanPreferencesKey("match_bundle_centerpiece")
     }
 
     val prefs: Flow<LauncherPrefs> = context.spineDataStore.data.map { p ->
@@ -223,7 +224,8 @@ class PreferencesRepository(private val context: Context) {
             radialEdgeWheelSide = p[Keys.RADIAL_EDGE_WHEEL_SIDE]
                 ?.let { runCatching { RailSide.valueOf(it) }.getOrNull() }
                 ?: RailSide.RIGHT,
-            depthClockEnabled = p[Keys.DEPTH_CLOCK_ENABLED] ?: true
+            depthClockEnabled = p[Keys.DEPTH_CLOCK_ENABLED] ?: true,
+            matchBundleCenterpiece = p[Keys.MATCH_BUNDLE_CENTERPIECE] ?: true
         )
     }
 
@@ -549,6 +551,7 @@ class PreferencesRepository(private val context: Context) {
             p[Keys.RADIAL_EDGE_WHEEL_ENABLED] = restored.radialEdgeWheelEnabled
             p[Keys.RADIAL_EDGE_WHEEL_SIDE] = restored.radialEdgeWheelSide.name
             p[Keys.DEPTH_CLOCK_ENABLED] = restored.depthClockEnabled
+            p[Keys.MATCH_BUNDLE_CENTERPIECE] = restored.matchBundleCenterpiece
         }
     }
 
@@ -566,6 +569,10 @@ class PreferencesRepository(private val context: Context) {
 
     suspend fun setDepthClockEnabled(enabled: Boolean) {
         context.spineDataStore.edit { it[Keys.DEPTH_CLOCK_ENABLED] = enabled }
+    }
+
+    suspend fun setMatchBundleCenterpiece(enabled: Boolean) {
+        context.spineDataStore.edit { it[Keys.MATCH_BUNDLE_CENTERPIECE] = enabled }
     }
 
     suspend fun setPreferredMusicAppId(appId: String?) {

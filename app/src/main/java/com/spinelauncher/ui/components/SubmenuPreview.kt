@@ -65,8 +65,9 @@ internal fun SettingsGroupCard(
 
 @Composable
 internal fun AppThumbnail(app: AppEntry, cache: MonochromeIconCache, pack: String?, modifier: Modifier) {
-    val asset by produceState(cache.getCached(app.id, pack), app.id, pack) {
-        value = cache.loadAsset(app, pack)
+    val isDarkMode = !LocalSpinePalette.current.isLight
+    val asset by produceState(cache.getCached(app.id, pack, isDarkMode), app.id, pack, isDarkMode) {
+        value = cache.loadAsset(app, pack, isDarkMode)
     }
     val image = asset?.originalColor
     if (image != null) Image(image, app.label, modifier)

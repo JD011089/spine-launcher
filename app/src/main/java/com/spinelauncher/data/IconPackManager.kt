@@ -42,7 +42,11 @@ class IconPackManager(private val context: Context) {
     }
 
     @Synchronized
-    fun loadIconFromPack(packPackage: String, app: AppEntry): Drawable? {
+    fun loadIconFromPack(
+        packPackage: String,
+        app: AppEntry,
+        isDarkMode: Boolean = false
+    ): Drawable? {
         if (loadedPackPackage != packPackage) {
             loadAppFilter(packPackage)
         }
@@ -52,7 +56,13 @@ class IconPackManager(private val context: Context) {
             ?: packageFallbackMap[app.packageName]
             ?: return null
 
-        val resId = res.getIdentifier(drawableName, "drawable", packPackage)
+        val resId = if (isDarkMode) {
+            res.getIdentifier("${drawableName}_dark", "drawable", packPackage)
+                .takeIf { it != 0 }
+                ?: res.getIdentifier(drawableName, "drawable", packPackage)
+        } else {
+            res.getIdentifier(drawableName, "drawable", packPackage)
+        }
         if (resId == 0) return null
         return runCatching { ResourcesCompat.getDrawable(res, resId, null) }.getOrNull()
     }
