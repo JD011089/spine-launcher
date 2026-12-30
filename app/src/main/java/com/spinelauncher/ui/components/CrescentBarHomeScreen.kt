@@ -308,11 +308,34 @@ fun CrescentBarHomeScreen(
                     }
                 }
 
-                // Compact Living Ambient Pill & Optional Deck Pills
+                // Compact Living Ambient Pill & Optional Bespoke Hero Clock + Deck Pills
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier.fillMaxWidth().padding(top = 10.dp)
                 ) {
+                    val resolvedClock = com.spinelauncher.data.ClockStyle.resolve(
+                        prefs.clockStyle,
+                        state.activeStudioWallpaper,
+                        prefs.useSystemWallpaper
+                    )
+                    if (resolvedClock != com.spinelauncher.data.ClockStyle.CLASSIC) {
+                        val w = state.weather
+                        SpineBespokeClock(
+                            style = resolvedClock,
+                            timeText = state.clockBattery.timeText,
+                            dateText = state.clockBattery.dateText,
+                            weatherSummary = w?.let { "${it.tempDisplay}° ${it.condition}" },
+                            batteryPercent = state.clockBattery.batteryPercent,
+                            isLight = state.isLightMode,
+                            clockSizeSp = prefs.clockSizeSp,
+                            modifier = Modifier
+                                .padding(top = 6.dp, bottom = 10.dp)
+                                .clickable {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    callbacks.onExecuteQuickAction(QuickActionType.ALARMS)
+                                }
+                        )
+                    }
                     LivingAmbientPill(
                         state = state,
                         onJumpToDomeFace = callbacks.onSelectCenterHubFace,

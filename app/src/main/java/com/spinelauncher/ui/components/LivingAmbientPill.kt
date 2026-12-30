@@ -80,12 +80,12 @@ internal fun LivingAmbientPill(
     val isMusicActive = nowPlaying != null && nowPlaying.isPlaying
     val isTimerActive = state.isTimerRunning
 
-    // Tick every second while music is actively playing so elapsed time stays live
+    // Tick smoothly while music is actively playing so elapsed time never drifts or stutters
     var nowElapsedMs by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
-    LaunchedEffect(isMusicActive, nowPlaying?.positionUpdateElapsedMs) {
+    LaunchedEffect(isMusicActive) {
         nowElapsedMs = SystemClock.elapsedRealtime()
         while (isMusicActive) {
-            delay(1000L)
+            delay(500L)
             nowElapsedMs = SystemClock.elapsedRealtime()
         }
     }

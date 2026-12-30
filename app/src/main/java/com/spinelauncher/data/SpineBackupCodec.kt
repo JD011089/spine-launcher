@@ -95,6 +95,8 @@ object SpineBackupCodec {
         addStr("lightStudioWallpaper", prefs.lightStudioWallpaper.name)
         addStr("darkStudioWallpaper", prefs.darkStudioWallpaper.name)
         addStr("appLanguage", prefs.appLanguage.name)
+        addStr("clockStyle", prefs.clockStyle.name)
+        addStr("t9ThemeStyle", prefs.t9ThemeStyle.name)
 
         sb.append(fields.joinToString(",\n"))
         sb.append("\n}")
@@ -222,7 +224,13 @@ object SpineBackupCodec {
                 ?: fallback.darkStudioWallpaper,
             appLanguage = str("appLanguage")
                 ?.let { runCatching { AppLanguage.valueOf(it) }.getOrNull() }
-                ?: fallback.appLanguage
+                ?: fallback.appLanguage,
+            clockStyle = str("clockStyle")
+                ?.let { runCatching { ClockStyle.valueOf(it) }.getOrNull() }
+                ?: fallback.clockStyle,
+            t9ThemeStyle = str("t9ThemeStyle")
+                ?.let { runCatching { T9ThemeStyle.valueOf(it) }.getOrNull() }
+                ?: fallback.t9ThemeStyle
         )
     }
 

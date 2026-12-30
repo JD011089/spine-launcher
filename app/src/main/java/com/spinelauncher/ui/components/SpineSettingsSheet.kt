@@ -159,6 +159,8 @@ class SpineSettingsCallbacks(
     val onSetHideStatusBar: (Boolean) -> Unit,
     val onSetHideDeckBar: (Boolean) -> Unit,
     val onSetAppLanguage: (com.spinelauncher.data.AppLanguage) -> Unit = {},
+    val onSetClockStyle: (com.spinelauncher.data.ClockStyle) -> Unit = {},
+    val onSetT9ThemeStyle: (com.spinelauncher.data.T9ThemeStyle) -> Unit = {},
     val onSetShowOtherDeckAlerts: (Boolean) -> Unit,
     val onSetCanvasMode: (CanvasMode) -> Unit,
     val onSetExpressiveWidget: (com.spinelauncher.data.ExpressiveHomeWidget) -> Unit,
@@ -755,6 +757,140 @@ fun SpineSettingsSheet(
                                     }
 
                                     SettingsCategory.APPEARANCE -> {
+                                        // 0. Bespoke Clock Design Selector (Auto-Match + 6 Architectural Clocks)
+                                        item {
+                                            SettingsGroupCard(
+                                                "Clock design", Icons.Outlined.Schedule, prefs.clockStyle.label,
+                                                tint = Color(0xFFFDE047), initialOpen = true,
+                                                modifier = Modifier.alpha(chromeAlpha)
+                                            ) {
+                                                Text(
+                                                    text = "Auto-Match pairs a custom architectural clock to your active wallpaper, or pick any design across all 5 home views.",
+                                                    color = palette.inkMuted,
+                                                    fontSize = 11.5.sp,
+                                                    lineHeight = 16.sp
+                                                )
+                                                Spacer(modifier = Modifier.height(10.dp))
+                                                val clockRows = com.spinelauncher.data.ClockStyle.entries.chunked(2)
+                                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                    clockRows.forEach { rowItems ->
+                                                        Row(
+                                                            modifier = Modifier.fillMaxWidth(),
+                                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                                        ) {
+                                                            rowItems.forEach { style ->
+                                                                val selected = prefs.clockStyle == style
+                                                                val shape = RoundedCornerShape(14.dp)
+                                                                Column(
+                                                                    modifier = Modifier
+                                                                        .weight(1f)
+                                                                        .clip(shape)
+                                                                        .background(
+                                                                            if (selected) palette.accentContainer.copy(alpha = 0.85f)
+                                                                            else palette.glassSurface
+                                                                        )
+                                                                        .border(
+                                                                            width = if (selected) 1.3.dp else 0.8.dp,
+                                                                            color = if (selected) palette.accent else palette.glassBorder,
+                                                                            shape = shape
+                                                                        )
+                                                                        .clickable { onSetClockStyle(style) }
+                                                                        .padding(horizontal = 10.dp, vertical = 9.dp)
+                                                                ) {
+                                                                    Text(
+                                                                        text = style.label,
+                                                                        color = if (selected) palette.onAccentContainer else palette.ink,
+                                                                        fontSize = 12.5.sp,
+                                                                        fontWeight = FontWeight.SemiBold,
+                                                                        maxLines = 1,
+                                                                        overflow = TextOverflow.Ellipsis
+                                                                    )
+                                                                    Text(
+                                                                        text = style.subtitle,
+                                                                        color = if (selected) palette.onAccentContainer.copy(alpha = 0.8f) else palette.inkMuted,
+                                                                        fontSize = 10.sp,
+                                                                        lineHeight = 13.sp,
+                                                                        maxLines = 2,
+                                                                        overflow = TextOverflow.Ellipsis
+                                                                    )
+                                                                }
+                                                            }
+                                                            if (rowItems.size == 1) {
+                                                                Spacer(modifier = Modifier.weight(1f))
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+
+                                        // 0b. T9 Menu Design Selector (Auto-Match Wallpaper & Bundle + Default Glass + 6 Bespoke Themes)
+                                        item {
+                                            SettingsGroupCard(
+                                                "T9 menu design", Icons.Outlined.Dialpad, prefs.t9ThemeStyle.label,
+                                                tint = Color(0xFF3AE3A5), initialOpen = true,
+                                                modifier = Modifier.alpha(chromeAlpha)
+                                            ) {
+                                                Text(
+                                                    text = "Auto-Match pairs your T9 keypad & stage with your active wallpaper and bundle, or switch back to Default Glass anytime.",
+                                                    color = palette.inkMuted,
+                                                    fontSize = 11.5.sp,
+                                                    lineHeight = 16.sp
+                                                )
+                                                Spacer(modifier = Modifier.height(10.dp))
+                                                val t9Rows = com.spinelauncher.data.T9ThemeStyle.entries.chunked(2)
+                                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                    t9Rows.forEach { rowItems ->
+                                                        Row(
+                                                            modifier = Modifier.fillMaxWidth(),
+                                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                                        ) {
+                                                            rowItems.forEach { style ->
+                                                                val selected = prefs.t9ThemeStyle == style
+                                                                val shape = RoundedCornerShape(14.dp)
+                                                                Column(
+                                                                    modifier = Modifier
+                                                                        .weight(1f)
+                                                                        .clip(shape)
+                                                                        .background(
+                                                                            if (selected) palette.accentContainer.copy(alpha = 0.85f)
+                                                                            else palette.glassSurface
+                                                                        )
+                                                                        .border(
+                                                                            width = if (selected) 1.3.dp else 0.8.dp,
+                                                                            color = if (selected) palette.accent else palette.glassBorder,
+                                                                            shape = shape
+                                                                        )
+                                                                        .clickable { onSetT9ThemeStyle(style) }
+                                                                        .padding(horizontal = 10.dp, vertical = 9.dp)
+                                                                ) {
+                                                                    Text(
+                                                                        text = style.label,
+                                                                        color = if (selected) palette.onAccentContainer else palette.ink,
+                                                                        fontSize = 12.5.sp,
+                                                                        fontWeight = FontWeight.SemiBold,
+                                                                        maxLines = 1,
+                                                                        overflow = TextOverflow.Ellipsis
+                                                                    )
+                                                                    Text(
+                                                                        text = style.subtitle,
+                                                                        color = if (selected) palette.onAccentContainer.copy(alpha = 0.8f) else palette.inkMuted,
+                                                                        fontSize = 10.sp,
+                                                                        lineHeight = 13.sp,
+                                                                        maxLines = 2,
+                                                                        overflow = TextOverflow.Ellipsis
+                                                                    )
+                                                                }
+                                                            }
+                                                            if (rowItems.size == 1) {
+                                                                Spacer(modifier = Modifier.weight(1f))
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+
                                         // 1. Theme & Dynamic Color
                                         item {
                                             SettingsGroupCard(

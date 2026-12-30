@@ -861,6 +861,8 @@ internal fun SpineLauncherRoot(
                     onSetNotificationBadgeStyle = viewModel::setNotificationBadgeStyle,
                     onSetThemeMode = viewModel::setThemeMode,
                     onSetAppLanguage = viewModel::setAppLanguage,
+                    onSetClockStyle = viewModel::setClockStyle,
+                    onSetT9ThemeStyle = viewModel::setT9ThemeStyle,
                     onSetRailSide = viewModel::setRailSide,
                     onSetT9Option = viewModel::setT9Option,
                     onSetDrawerMode = viewModel::setDrawerMode,

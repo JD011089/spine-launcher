@@ -394,7 +394,7 @@ private fun T9HeroPillChip(
 }
 
 @Composable
-private fun T9InlineManageRow(
+internal fun T9InlineManageRow(
     app: AppEntry,
     isInActiveDeck: Boolean,
     inkColor: Color,
@@ -436,17 +436,16 @@ private fun T9InlineManageRow(
 }
 
 /**
- * Frosted Translucent Contact Match Card matching T9 Mockup #1:
- * Glowing emerald monogram circle + Name & Phone + 2 glowing circular emerald Call & Message buttons.
+ * Frosted Translucent Contact Match Card matching the active T9 visual theme.
  */
 @Composable
 internal fun T9FrostedContactCard(
     contact: ContactSearchResult,
+    t9Theme: T9VisualTheme,
     onDialContact: (String) -> Unit,
     onMessageContact: (String) -> Unit
 ) {
     val palette = LocalSpinePalette.current
-    val isLight = palette.isLight
     val cShape = RoundedCornerShape(18.dp)
     val initials = contact.name.trim()
         .split(Regex("\\s+"))
@@ -455,26 +454,16 @@ internal fun T9FrostedContactCard(
         .joinToString("")
         .ifEmpty { "?" }
 
-    val cardFill = if (isLight) {
-        Brush.verticalGradient(listOf(Color(0xB8FFFFFF), Color(0x8CDCE7EC)))
-    } else {
-        Brush.verticalGradient(listOf(Color(0x7832424E), Color(0x9619232C)))
-    }
-
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
             .clip(cShape)
-            .background(cardFill)
+            .background(t9Theme.heroFill)
+            .t9SurfaceDecoration(t9Theme, seed = 2)
             .border(
                 width = 1.dp,
-                brush = Brush.verticalGradient(
-                    listOf(
-                        Color.White.copy(alpha = if (isLight) 0.90f else 0.34f),
-                        Color.White.copy(alpha = if (isLight) 0.28f else 0.09f)
-                    )
-                ),
+                brush = t9Theme.heroBorder,
                 shape = cShape
             )
             .padding(horizontal = 13.dp, vertical = 10.dp)
@@ -483,10 +472,10 @@ internal fun T9FrostedContactCard(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .size(38.dp)
-                .shadow(8.dp, CircleShape, ambientColor = T9_MINT_BRIGHT.copy(alpha = 0.55f))
+                .shadow(8.dp, CircleShape, ambientColor = t9Theme.accentBright.copy(alpha = 0.55f))
                 .clip(CircleShape)
-                .background(T9_MINT_DEEP.copy(alpha = 0.22f))
-                .border(1.5.dp, T9_MINT_BRIGHT.copy(alpha = 0.90f), CircleShape)
+                .background(t9Theme.accentDeep.copy(alpha = 0.22f))
+                .border(1.5.dp, t9Theme.accentBright.copy(alpha = 0.90f), CircleShape)
         ) {
             Text(
                 text = initials,
@@ -516,9 +505,9 @@ internal fun T9FrostedContactCard(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .size(34.dp)
-                .shadow(10.dp, CircleShape, ambientColor = T9_MINT_BRIGHT.copy(alpha = 0.65f))
+                .shadow(10.dp, CircleShape, ambientColor = t9Theme.accentBright.copy(alpha = 0.65f))
                 .clip(CircleShape)
-                .background(Brush.verticalGradient(listOf(T9_MINT_BRIGHT, T9_MINT_DEEP)))
+                .background(Brush.verticalGradient(listOf(t9Theme.accentBright, t9Theme.accentDeep)))
                 .clickable { onDialContact(contact.phoneNumber) }
         ) {
             Icon(Icons.Outlined.Call, contentDescription = "Call", tint = Color.White, modifier = Modifier.size(16.dp))
@@ -528,9 +517,9 @@ internal fun T9FrostedContactCard(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .size(34.dp)
-                .shadow(10.dp, CircleShape, ambientColor = T9_MINT_BRIGHT.copy(alpha = 0.65f))
+                .shadow(10.dp, CircleShape, ambientColor = t9Theme.accentBright.copy(alpha = 0.65f))
                 .clip(CircleShape)
-                .background(Brush.verticalGradient(listOf(T9_MINT_BRIGHT, T9_MINT_DEEP)))
+                .background(Brush.verticalGradient(listOf(t9Theme.accentBright, t9Theme.accentDeep)))
                 .clickable { onMessageContact(contact.phoneNumber) }
         ) {
             Icon(Icons.AutoMirrored.Outlined.Message, contentDescription = "Message", tint = Color.White, modifier = Modifier.size(16.dp))
@@ -552,12 +541,13 @@ internal fun T9GlassKeycapMatrix(
     keyCounts: Map<Char, Int>,
     t9Digits: String,
     topMatchLabel: String?,
+    t9Theme: T9VisualTheme,
     onDigitsChange: (String) -> Unit,
     onSwitchToAZ: (Boolean) -> Unit
 ) {
     val palette = LocalSpinePalette.current
     val haptic = LocalHapticFeedback.current
-    val isLight = palette.isLight
+    val isLight = t9Theme.isLight
 
     val activeDigitSet = remember(t9Digits) { t9Digits.toSet() }
     val matchedPrefix = remember(t9Digits, topMatchLabel) {
@@ -572,26 +562,21 @@ internal fun T9GlassKeycapMatrix(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = 11.dp)
+                .padding(bottom = 10.dp)
                 .clip(barShape)
-                .background(
-                    if (isLight) {
-                        Brush.verticalGradient(listOf(Color(0x9CFFFFFF), Color(0x76D8E7EC)))
-                    } else {
-                        Brush.verticalGradient(listOf(Color(0x702B3946), Color(0x8817212B)))
-                    }
-                )
+                .background(t9Theme.queryFill)
+                .t9SurfaceDecoration(t9Theme, seed = 5)
                 .border(
                     width = 1.dp,
                     brush = Brush.verticalGradient(
                         listOf(
-                            if (t9Digits.isNotEmpty()) T9_MINT_BRIGHT.copy(alpha = 0.65f) else Color.White.copy(alpha = if (isLight) 0.90f else 0.30f),
-                            Color.White.copy(alpha = if (isLight) 0.30f else 0.10f)
+                            if (t9Digits.isNotEmpty()) t9Theme.accentBright.copy(alpha = 0.72f) else t9Theme.keyBorderTop,
+                            t9Theme.keyBorderBot
                         )
                     ),
                     shape = barShape
                 )
-                .padding(horizontal = 14.dp, vertical = 11.dp)
+                .padding(horizontal = 14.dp, vertical = 10.dp)
         ) {
             if (t9Digits.isNotEmpty()) {
                 Text(
@@ -606,7 +591,7 @@ internal fun T9GlassKeycapMatrix(
                     Text(text = "  •  ", color = palette.inkFaint, fontSize = 14.sp)
                     Text(
                         text = matchedPrefix,
-                        color = if (isLight) Color(0xFF047857) else T9_MINT_BRIGHT,
+                        color = t9Theme.accentText,
                         fontSize = 15.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         letterSpacing = 1.2.sp,
@@ -615,20 +600,19 @@ internal fun T9GlassKeycapMatrix(
                     )
                 }
                 Spacer(modifier = Modifier.width(3.dp))
-                // Signature glowing emerald pin cursor from Mockup #1
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(
                         modifier = Modifier
                             .width(2.dp)
                             .height(15.dp)
                             .clip(RoundedCornerShape(99.dp))
-                            .background(T9_MINT_BRIGHT)
+                            .background(t9Theme.accentBright)
                     )
                     Box(
                         modifier = Modifier
                             .size(4.5.dp)
                             .clip(CircleShape)
-                            .background(T9_MINT_BRIGHT)
+                            .background(t9Theme.accentBright)
                     )
                 }
             } else {
@@ -665,7 +649,7 @@ internal fun T9GlassKeycapMatrix(
             }
         }
 
-        // 2. 3×4 Floating Translucent Sculpted Frosted Glass Keycap Matrix (Active keys glow emerald!)
+        // 2. 3×4 Floating Sculpted Themed Keycap Matrix
         val keypadRows = listOf(
             listOf("1" to "", "2" to "ABC", "3" to "DEF"),
             listOf("4" to "GHI", "5" to "JKL", "6" to "MNO"),
@@ -673,13 +657,13 @@ internal fun T9GlassKeycapMatrix(
             listOf("*" to "", "0" to "+", "BACK" to "")
         )
 
-        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-            keypadRows.forEach { rowKeys ->
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            keypadRows.forEachIndexed { rowIdx, rowKeys ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(9.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    rowKeys.forEach { (primary, sub) ->
+                    rowKeys.forEachIndexed { colIdx, (primary, sub) ->
                         val isDigitKey = primary.length == 1 && primary[0].isDigit()
                         val isLit = isDigitKey && primary[0] in activeDigitSet
                         GlassT9Keycap(
@@ -687,7 +671,8 @@ internal fun T9GlassKeycapMatrix(
                             alerts = keyCounts[primary.first()] ?: 0,
                             sub = sub,
                             isLit = isLit,
-                            isLight = isLight,
+                            t9Theme = t9Theme,
+                            keySeed = rowIdx * 3 + colIdx,
                             onClick = {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 when (primary) {
@@ -709,9 +694,9 @@ internal fun T9GlassKeycapMatrix(
             }
         }
 
-        Spacer(modifier = Modifier.height(13.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
-        // 3. Compact Floating Frosted Bottom Switcher Pill (`T9` glowing emerald · `A–Z` · `Search`)
+        // 3. Compact Floating Bottom Switcher Pill (`T9` glowing · `A–Z` · `Search`)
         val switchShape = RoundedCornerShape(999.dp)
         Row(
             horizontalArrangement = Arrangement.Center,
@@ -722,18 +707,10 @@ internal fun T9GlassKeycapMatrix(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier
                     .clip(switchShape)
-                    .background(
-                        if (isLight) Brush.verticalGradient(listOf(Color(0xA8FFFFFF), Color(0x82D4E4E8)))
-                        else Brush.verticalGradient(listOf(Color(0x78283642), Color(0x98131D26)))
-                    )
+                    .background(t9Theme.switcherFill)
                     .border(
                         width = 1.dp,
-                        brush = Brush.verticalGradient(
-                            listOf(
-                                Color.White.copy(alpha = if (isLight) 0.90f else 0.30f),
-                                Color.White.copy(alpha = if (isLight) 0.25f else 0.08f)
-                            )
-                        ),
+                        brush = Brush.verticalGradient(listOf(t9Theme.keyBorderTop, t9Theme.keyBorderBot)),
                         shape = switchShape
                     )
                     .padding(horizontal = 5.dp, vertical = 4.dp)
@@ -741,9 +718,9 @@ internal fun T9GlassKeycapMatrix(
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .shadow(12.dp, switchShape, ambientColor = T9_MINT_BRIGHT.copy(alpha = 0.72f), spotColor = T9_MINT_BRIGHT.copy(alpha = 0.72f))
+                        .shadow(12.dp, switchShape, ambientColor = t9Theme.accentBright.copy(alpha = 0.72f), spotColor = t9Theme.accentBright.copy(alpha = 0.72f))
                         .clip(switchShape)
-                        .background(Brush.verticalGradient(listOf(T9_MINT_BRIGHT, T9_MINT_DEEP)))
+                        .background(Brush.verticalGradient(listOf(t9Theme.accentBright, t9Theme.accentDeep)))
                         .border(0.9.dp, Color.White.copy(alpha = 0.45f), switchShape)
                         .padding(horizontal = 20.dp, vertical = 6.dp)
                 ) {
@@ -802,12 +779,14 @@ private fun GlassT9Keycap(
     primary: String,
     sub: String,
     isLit: Boolean,
-    isLight: Boolean,
+    t9Theme: T9VisualTheme,
+    keySeed: Int,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalSpinePalette.current
+    val isLight = t9Theme.isLight
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
@@ -817,50 +796,42 @@ private fun GlassT9Keycap(
     )
     val litGlow = isLit || pressed
     val topRimColor by animateColorAsState(
-        targetValue = when {
-            litGlow -> Color(0xD8A7F3D0)
-            isLight -> Color.White.copy(alpha = 0.94f)
-            else -> Color.White.copy(alpha = 0.34f)
-        },
+        targetValue = if (litGlow) t9Theme.keyLitTop else t9Theme.keyBorderTop,
         animationSpec = tween(160),
         label = "keycapTopBorder"
     )
     val botRimColor by animateColorAsState(
-        targetValue = when {
-            litGlow -> T9_MINT_BRIGHT.copy(alpha = 0.92f)
-            isLight -> Color(0x4594A3B8)
-            else -> Color.White.copy(alpha = 0.08f)
-        },
+        targetValue = if (litGlow) t9Theme.keyLitBot else t9Theme.keyBorderBot,
         animationSpec = tween(160),
         label = "keycapBotBorder"
     )
     val keyShape = RoundedCornerShape(16.dp)
     val keyFill = when {
-        litGlow -> Brush.verticalGradient(listOf(T9_MINT_BRIGHT.copy(alpha = 0.92f), T9_MINT_DEEP.copy(alpha = 0.96f)))
-        alerts > 0 && !isLight -> Brush.verticalGradient(listOf(Color(0xD2377561), Color(0xDE13382F)))
-        isLight -> Brush.verticalGradient(listOf(Color(0x94FFFFFF), Color(0x64CFE0E8)))
-        else -> Brush.verticalGradient(listOf(Color(0x6C384858), Color(0x881A2430)))
+        litGlow -> t9Theme.keyLitFill
+        alerts > 0 -> t9Theme.keyAlertFill
+        else -> t9Theme.keyFill
     }
 
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
-            .height(58.dp)
+            .height(54.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
             }
             .shadow(
-                elevation = if (litGlow) 16.dp else 8.dp,
+                elevation = if (litGlow) 14.dp else 7.dp,
                 shape = keyShape,
-                ambientColor = if (litGlow) T9_MINT_BRIGHT.copy(alpha = 0.78f) else Color.Black.copy(alpha = if (isLight) 0.16f else 0.45f),
-                spotColor = if (litGlow) T9_MINT_BRIGHT.copy(alpha = 0.78f) else Color.Black.copy(alpha = if (isLight) 0.16f else 0.45f)
+                ambientColor = if (litGlow) t9Theme.accentBright.copy(alpha = 0.72f) else Color.Black.copy(alpha = if (isLight) 0.14f else 0.44f),
+                spotColor = if (litGlow) t9Theme.accentBright.copy(alpha = 0.72f) else Color.Black.copy(alpha = if (isLight) 0.14f else 0.44f)
             )
             .clip(keyShape)
             .background(keyFill)
+            .t9SurfaceDecoration(t9Theme, seed = keySeed)
             .border(
-                width = if (alerts > 0) 1.8.dp else if (litGlow) 1.35.dp else 1.dp,
-                brush = if (alerts > 0) androidx.compose.ui.graphics.SolidColor(settingsAccent)
+                width = if (alerts > 0) 1.7.dp else if (litGlow) 1.35.dp else 1.dp,
+                brush = if (alerts > 0) androidx.compose.ui.graphics.SolidColor(t9Theme.accentBright)
                     else Brush.verticalGradient(listOf(topRimColor, botRimColor)),
                 shape = keyShape
             )
@@ -894,15 +865,15 @@ private fun GlassT9Keycap(
                     Text(
                         text = primary,
                         color = if (litGlow) Color.White else palette.ink,
-                        fontSize = 20.5.sp,
+                        fontSize = 20.sp,
                         fontWeight = if (litGlow) FontWeight.SemiBold else FontWeight.Medium,
-                        lineHeight = 22.sp
+                        lineHeight = 21.sp
                     )
                     if (sub.isNotEmpty()) {
                         Text(
                             text = sub,
                             color = if (litGlow) Color.White.copy(alpha = 0.90f) else palette.inkMuted,
-                            fontSize = 9.sp,
+                            fontSize = 8.8.sp,
                             letterSpacing = 1.4.sp,
                             fontWeight = FontWeight.Medium
                         )

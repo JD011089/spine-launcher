@@ -493,7 +493,7 @@ class SpineNotificationService : NotificationListenerService() {
         val pb = preferred.playbackState
         val isPlaying = pb?.state == PlaybackState.STATE_PLAYING
         val durationMs = meta?.getLong(MediaMetadata.METADATA_KEY_DURATION)?.coerceAtLeast(0L) ?: 0L
-        val positionMs = pb?.position?.coerceAtLeast(0L) ?: 0L
+        val rawPositionMs = pb?.position ?: PlaybackState.PLAYBACK_POSITION_UNKNOWN
         val rawSpeed = pb?.playbackSpeed ?: 0f
         val playbackSpeed = when {
             isPlaying && rawSpeed <= 0.01f -> 1f
@@ -502,12 +502,18 @@ class SpineNotificationService : NotificationListenerService() {
         }
         val nowElapsed = android.os.SystemClock.elapsedRealtime()
         val rawUpdateTime = pb?.lastPositionUpdateTime ?: 0L
-        // Some players emit 0 or wall-clock epoch ms instead of elapsedRealtime(); sanitize to keep live ticking accurate
-        val positionUpdateElapsedMs = if (rawUpdateTime > 0L && rawUpdateTime <= nowElapsed + 5_000L && (nowElapsed - rawUpdateTime) < 86_400_000L) {
-            rawUpdateTime
-        } else {
-            nowElapsed
-        }
+        val resolvedPos = com.spinelauncher.data.NowPlayingPositionResolver.resolve(
+            previous = NotificationStateHub.nowPlaying.value,
+            packageName = preferred.packageName,
+            title = title,
+            artist = artist,
+            isPlaying = isPlaying,
+            rawPositionMs = rawPositionMs,
+            rawUpdateTimeMs = rawUpdateTime,
+            durationMs = durationMs,
+            playbackSpeed = playbackSpeed,
+            nowElapsedMs = nowElapsed
+        )
 
         NotificationStateHub.updateNowPlaying(
             NowPlayingInfo(
@@ -517,9 +523,9 @@ class SpineNotificationService : NotificationListenerService() {
                 isPlaying = isPlaying,
                 albumArt = artBmp,
                 durationMs = durationMs,
-                positionMs = positionMs,
+                positionMs = resolvedPos.positionMs,
                 playbackSpeed = playbackSpeed,
-                positionUpdateElapsedMs = positionUpdateElapsedMs
+                positionUpdateElapsedMs = resolvedPos.positionUpdateElapsedMs
             )
         )
     }

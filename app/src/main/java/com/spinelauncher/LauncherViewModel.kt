@@ -1192,6 +1192,18 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun setClockStyle(style: com.spinelauncher.data.ClockStyle) {
+        viewModelScope.launch {
+            prefsRepo.setClockStyle(style)
+        }
+    }
+
+    fun setT9ThemeStyle(style: com.spinelauncher.data.T9ThemeStyle) {
+        viewModelScope.launch {
+            prefsRepo.setT9ThemeStyle(style)
+        }
+    }
+
     fun showStatusToast(message: String) {
         val localized = SpineI18n.t(message)
         statusToastJob?.cancel()

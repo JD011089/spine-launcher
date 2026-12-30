@@ -1157,6 +1157,22 @@ private fun OrbitDialSpatialStage(
                 ) {
                     when (face) {
                         OrbitHubFace.CLOCK -> {
+                            val resolvedClock = com.spinelauncher.data.ClockStyle.resolve(
+                                prefs.clockStyle,
+                                state.activeStudioWallpaper,
+                                prefs.useSystemWallpaper
+                            )
+                            if (resolvedClock != com.spinelauncher.data.ClockStyle.CLASSIC) {
+                                SpineBespokeClock(
+                                    style = resolvedClock,
+                                    timeText = state.clockBattery.timeText,
+                                    dateText = state.clockBattery.dateText,
+                                    weatherSummary = state.weather?.let { "${it.tempDisplay}°" },
+                                    batteryPercent = state.clockBattery.batteryPercent,
+                                    isLight = state.isLightMode,
+                                    clockSizeSp = (prefs.clockSizeSp * 0.56f).coerceIn(28f, 36f)
+                                )
+                            } else {
                             val clockSp = minOf(prefs.clockSizeSp * 0.62f, metrics.hubDiameterDp * 0.29f)
                                 .coerceIn(26f, 42f)
                             Text(
@@ -1197,6 +1213,7 @@ private fun OrbitDialSpatialStage(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
+                            }
                         }
 
                         OrbitHubFace.MEDIA -> {

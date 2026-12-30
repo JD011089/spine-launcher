@@ -17,6 +17,90 @@ enum class AppLanguage(val label: String, val nativeLabel: String) {
     SPANISH("Spanish", "Español")
 }
 
+enum class ClockStyle(val label: String, val subtitle: String) {
+    AUTO_MATCH("Auto-Match", "Matches your active wallpaper"),
+    CLASSIC("Classic", "Clean Spine editorial clock"),
+    MOLTEN_SPLIT("Molten Split", "Asymmetrical Swiss + live seconds"),
+    AURORA_MASK("Aurora Mask", "Flowing aurora gradient + horizon bar"),
+    GLASS_CAPSULES("Glass Capsules", "4 sculpted 3D frosted prism tiles"),
+    SOLAR_CHRONO("Solar Eclipse", "60-tick orbital bezel + comet flare"),
+    KINTSUGI_SEAL("Kintsugi Seal", "Gold-vein cartouche + vertical date"),
+    BRICKCRAFT_3D("Brickcraft 3D", "3D studded toy-brick digit matrix");
+
+    companion object {
+        fun resolve(pref: ClockStyle, wallpaper: StudioWallpaper, useSystemWallpaper: Boolean): ClockStyle {
+            if (pref != AUTO_MATCH) return pref
+            if (useSystemWallpaper) return CLASSIC
+            return when (wallpaper) {
+                StudioWallpaper.LIVE_LIQUID_SILK,
+                StudioWallpaper.OBSIDIAN_PEAKS,
+                StudioWallpaper.OBSIDIAN_RIDGE,
+                StudioWallpaper.AMBER_HORIZON -> MOLTEN_SPLIT
+                StudioWallpaper.LIVE_VOLUMETRIC_AURORA,
+                StudioWallpaper.NEBULA_AURORA,
+                StudioWallpaper.DEEP_AURORA -> AURORA_MASK
+                StudioWallpaper.LIVE_LIQUID_GLASS,
+                StudioWallpaper.GLASS_AURA,
+                StudioWallpaper.EMERALD_GLASS -> GLASS_CAPSULES
+                StudioWallpaper.LIVE_SOLAR_ECLIPSE -> SOLAR_CHRONO
+                StudioWallpaper.KINTSUGI_PORCELAIN,
+                StudioWallpaper.PORCELAIN_DAWN,
+                StudioWallpaper.SANDSTONE_MIST -> KINTSUGI_SEAL
+                StudioWallpaper.BRICKCRAFT_CITY -> BRICKCRAFT_3D
+                else -> CLASSIC
+            }
+        }
+    }
+}
+
+enum class T9ThemeStyle(val label: String, val subtitle: String) {
+    AUTO_MATCH("Auto-Match", "Matches your wallpaper & bundle"),
+    DEFAULT_GLASS("Default Glass", "Classic Spine frosted emerald glass"),
+    LIQUID_PRISM("Liquid Prism", "Iridescent cyan & violet glass tiles"),
+    KINTSUGI_GOLD("Kintsugi Gold", "Porcelain tiles with 24k gold veins"),
+    BRICKCRAFT_3D("Brickcraft 3D", "Glossy 3D studded toy-brick keycaps"),
+    VOLUMETRIC_AURORA("Volumetric Aurora", "Cosmic obsidian with aurora shimmer"),
+    SOLAR_ECLIPSE("Solar Eclipse", "Dark eclipse keys with molten amber rim"),
+    OBSIDIAN_SILK("Obsidian Silk", "Brushed titanium with molten gold trim");
+
+    companion object {
+        fun resolve(
+            pref: T9ThemeStyle,
+            wallpaper: StudioWallpaper,
+            useSystemWallpaper: Boolean,
+            iconPackPackage: String?
+        ): T9ThemeStyle {
+            if (pref != AUTO_MATCH) return pref
+            // 1. Check active Spine setup bundle icon pack first if using system wallpaper or matching pack
+            when (iconPackPackage) {
+                "com.spinelauncher.pack.brickcraft" -> if (useSystemWallpaper || wallpaper == StudioWallpaper.BRICKCRAFT_CITY) return BRICKCRAFT_3D
+                "com.spinelauncher.pack.kintsugi" -> if (useSystemWallpaper || wallpaper == StudioWallpaper.KINTSUGI_PORCELAIN) return KINTSUGI_GOLD
+                "com.spinelauncher.pack.glassmorphic" -> if (useSystemWallpaper || wallpaper == StudioWallpaper.GLASS_AURA) return LIQUID_PRISM
+            }
+            if (useSystemWallpaper) return DEFAULT_GLASS
+            // 2. Match active Spine wallpaper (live shaders, bundles, and studio wallpapers)
+            return when (wallpaper) {
+                StudioWallpaper.BRICKCRAFT_CITY -> BRICKCRAFT_3D
+                StudioWallpaper.KINTSUGI_PORCELAIN,
+                StudioWallpaper.PORCELAIN_DAWN,
+                StudioWallpaper.SANDSTONE_MIST -> KINTSUGI_GOLD
+                StudioWallpaper.LIVE_LIQUID_GLASS,
+                StudioWallpaper.GLASS_AURA,
+                StudioWallpaper.EMERALD_GLASS -> LIQUID_PRISM
+                StudioWallpaper.LIVE_VOLUMETRIC_AURORA,
+                StudioWallpaper.NEBULA_AURORA,
+                StudioWallpaper.DEEP_AURORA -> VOLUMETRIC_AURORA
+                StudioWallpaper.LIVE_SOLAR_ECLIPSE -> SOLAR_ECLIPSE
+                StudioWallpaper.LIVE_LIQUID_SILK,
+                StudioWallpaper.OBSIDIAN_PEAKS,
+                StudioWallpaper.OBSIDIAN_RIDGE,
+                StudioWallpaper.AMBER_HORIZON -> OBSIDIAN_SILK
+                else -> DEFAULT_GLASS
+            }
+        }
+    }
+}
+
 enum class RailSide {
     RIGHT,
     LEFT
@@ -300,6 +384,8 @@ data class LauncherPrefs(
     val radialEdgeWheelSide: RailSide = RailSide.RIGHT,
     val depthClockEnabled: Boolean = true,
     val appLanguage: AppLanguage = AppLanguage.SYSTEM,
+    val clockStyle: ClockStyle = ClockStyle.AUTO_MATCH,
+    val t9ThemeStyle: T9ThemeStyle = T9ThemeStyle.AUTO_MATCH,
 ) {
     companion object {
         const val GOOGLE_WEATHER_APP_ID = "__spine_google_weather__"

@@ -58,7 +58,8 @@ fun TopDeckHeader(
     clockEndReserveDp: androidx.compose.ui.unit.Dp = 0.dp,
     showDeckPills: Boolean = true,
     unreadCountByDeckIndex: Map<Int, Int> = emptyMap(),
-    otherDeckAlerts: List<com.spinelauncher.data.OffScreenDeckAlert> = emptyList()
+    otherDeckAlerts: List<com.spinelauncher.data.OffScreenDeckAlert> = emptyList(),
+    clockStyle: com.spinelauncher.data.ClockStyle = com.spinelauncher.data.ClockStyle.CLASSIC
 ) {
     val palette = LocalSpinePalette.current
     val haptic = LocalHapticFeedback.current
@@ -81,6 +82,21 @@ fun TopDeckHeader(
         modifier = modifier,
         horizontalAlignment = horizontalAlign
     ) {
+        if (clockStyle != com.spinelauncher.data.ClockStyle.CLASSIC) {
+            SpineBespokeClock(
+                style = clockStyle,
+                timeText = clockBattery.timeText,
+                dateText = clockBattery.dateText,
+                weatherSummary = weather?.let { "${it.tempDisplay}° ${it.condition}" },
+                batteryPercent = clockBattery.batteryPercent,
+                isLight = palette.isLight,
+                clockSizeSp = (clockSizeSp * 0.86f).coerceIn(44f, 66f),
+                modifier = Modifier.padding(
+                    start = if (railSide == RailSide.LEFT) clockEndReserveDp else 0.dp,
+                    end = if (railSide == RailSide.RIGHT) clockEndReserveDp else 0.dp
+                )
+            )
+        } else {
         // Editorial Clock (reserves space for opposite-corner utility controls so they never collide)
         Text(
             text = clockBattery.timeText,
@@ -119,6 +135,7 @@ fun TopDeckHeader(
             overflow = TextOverflow.Ellipsis,
             style = TextStyle(shadow = metaShadow)
         )
+        }
 
         if (showDeckPills) {
             Spacer(modifier = Modifier.height(12.dp))

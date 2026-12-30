@@ -6,7 +6,7 @@ package com.spinelauncher.data
  * Replace these items with each new release to keep the changelog clean and focused.
  */
 object LatestReleaseNotes {
-    const val VERSION_LABEL = "v2.5.13"
+    const val VERSION_LABEL = "v2.5.14"
 
     data class Highlight(
         val title: String,
@@ -15,20 +15,20 @@ object LatestReleaseNotes {
 
     val highlights: List<Highlight> = listOf(
         Highlight(
-            title = "4 Flagship GPU-Shader Live Wallpapers",
-            summary = "Choose Liquid Obsidian Silk, Volumetric Aurora, Iridescent Liquid Glass, or Solar Corona Eclipse under Settings → Theme & Wallpaper. Powered by native Android GPU shaders for seamless 60–120fps loops with automatic Day/Night colors and instant pause when apps open."
+            title = "6 Bespoke Wallpaper-Matched Clocks",
+            summary = "Auto-Match pairs a custom architectural clock to your active wallpaper across all 5 home layouts — Molten Split, Aurora Mask, Glass Capsules, Solar Eclipse, Kintsugi Seal, and Brickcraft 3D — or pick any design manually under Settings → Appearance → Clock design."
         ),
         Highlight(
-            title = "Spine Brickcraft 3D Icon Pack & City Bundle",
-            summary = "Open the Spine Icon Store to download Spine Brickcraft (85 playful 3D glossy toy-brick app icons) and tap Apply Bundle for matching Day Coastal Town & Night Neon City wallpapers plus a studded Crescent Island centerpiece."
+            title = "Holographic Split-Stage T9 Menu + Alert Peek",
+            summary = "Your T9 drawer now features a floating Hero Match Card with accent matched-letter highlighting, a live inline notification preview with 1-tap Open/Reply whenever the top app has an unread alert, and a scrollable horizontal circular icon carousel for your next matches."
         ),
         Highlight(
-            title = "Update Notification Badge on Settings",
-            summary = "Spine now checks GitHub every 6 hours and shows a clean green notification dot on your home screen Settings button (across all 5 layouts) and on System & Updates whenever a new version is ready."
+            title = "Wallpaper & Bundle-Matched T9 Themes",
+            summary = "Your T9 keypad, hero card, and carousel automatically match your active wallpaper and setup bundle — including 3D studded Brickcraft keycaps, 24k gold-vein Kintsugi Porcelain, Liquid Prism, Volumetric Aurora, Solar Eclipse, and Obsidian Silk — with Default Glass always one tap away under Settings → Appearance → T9 menu design."
         ),
         Highlight(
-            title = "Cleaner Home Screen & New Quick Actions",
-            summary = "Removed the bezel edge wheel to eliminate Android Back-gesture conflicts and promoted Do Not Disturb, Voice Note, and Screenshot directly into customizable Quick Actions — plus added a 1-tap Restricted Settings helper for Android 13+ Accessibility."
+            title = "Music Pill Live Playback Timer Fix",
+            summary = "Fixed an issue where the Music Pill under the clock could tick 0:01–0:02 and reset back to 0:00 on certain devices and players. Live elapsed time now stays rock-solid across MediaSession updates while still respecting seeks, pauses, and track changes."
         )
     )
 }

@@ -161,19 +161,24 @@ fun SpineDrawerScreen(
         }
     }
 
-    val t9GlassScrim = remember(palette.isLight) {
-        if (palette.isLight) {
-            Brush.verticalGradient(listOf(Color(0x6CE8F1F5), Color(0x82D8E6EE), Color(0x9AC8DAE4)))
-        } else {
-            Brush.verticalGradient(listOf(Color(0xA40A1118), Color(0xBD080E15), Color(0xD2060B11)))
-        }
+    val activeWallpaper = if (prefs.autoDayNightWallpaperPair) {
+        if (palette.isLight) prefs.lightStudioWallpaper else prefs.darkStudioWallpaper
+    } else {
+        prefs.studioWallpaper
     }
+    val resolvedT9Style = com.spinelauncher.data.T9ThemeStyle.resolve(
+        pref = prefs.t9ThemeStyle,
+        wallpaper = activeWallpaper,
+        useSystemWallpaper = prefs.useSystemWallpaper,
+        iconPackPackage = prefs.iconPackPackage
+    )
+    val t9Theme = rememberT9VisualTheme(resolvedT9Style, palette.isLight)
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .then(
-                if (activeMode == DrawerMode.T9_DIAL) Modifier.background(t9GlassScrim)
+                if (activeMode == DrawerMode.T9_DIAL) Modifier.background(t9Theme.scrimBrush)
                 else Modifier.background(palette.drawerScrim)
             )
             .statusBarsPadding()
@@ -191,6 +196,7 @@ fun SpineDrawerScreen(
                         state = state,
                         iconCache = iconCache,
                         t9Digits = t9Digits,
+                        t9Theme = t9Theme,
                         onDigitsChange = { t9Digits = it },
                         onSwitchToAZ = { autoFocusSearch ->
                             requestQwertyFocus = autoFocusSearch
@@ -259,6 +265,7 @@ private fun T9QuickDialDrawerContent(
     state: LauncherUiState,
     iconCache: MonochromeIconCache,
     t9Digits: String,
+    t9Theme: T9VisualTheme,
     onDigitsChange: (String) -> Unit,
     onSwitchToAZ: (autoFocusSearch: Boolean) -> Unit,
     onLaunchApp: (AppEntry) -> Unit,
@@ -278,7 +285,6 @@ private fun T9QuickDialDrawerContent(
     val palette = LocalSpinePalette.current
     val haptic = LocalHapticFeedback.current
     val prefs = state.prefs
-    val railSide = prefs.railSide
     var actionMenuAppId by remember { mutableStateOf<String?>(null) }
 
     val activeDeckAppIds = remember(state.decks, state.activeDeckIndex) {
@@ -303,9 +309,9 @@ private fun T9QuickDialDrawerContent(
         )
     }
 
-    // Inverted bottom-up stack so the #1 best match sits right above the user's thumb!
-    val bottomUpMatches = remember(matches, alerts, t9Digits, prefs.t9Options) {
-        alerts.prioritize(matches, t9Digits, T9Option.PRIORITY in prefs.t9Options).take(4).reversed()
+    // Ranked matches: #1 sits on the Hero Stage with live Alert Peek, #2..#13 populate the circular carousel
+    val orderedMatches = remember(matches, alerts, t9Digits, prefs.t9Options) {
+        alerts.prioritize(matches, t9Digits, T9Option.PRIORITY in prefs.t9Options).take(13)
     }
     val resultsScroll = rememberScrollState()
     LaunchedEffect(t9Digits, state.activeDrawerProfile) { resultsScroll.scrollTo(0) }
@@ -315,11 +321,11 @@ private fun T9QuickDialDrawerContent(
             .fillMaxSize()
             .padding(horizontal = 20.dp, vertical = 14.dp)
     ) {
-        // Minimal floating top-right frosted Close circle (mode switching lives cleanly in the bottom pill!)
+        // Top header: profile tabs (if multi-profile) + active T9 theme badge + Close circle
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.End
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
             if (state.visibleProfileTabs.size > 1) {
                 Box(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
@@ -328,6 +334,31 @@ private fun T9QuickDialDrawerContent(
                         activeProfile = state.activeDrawerProfile,
                         hiddenProfiles = prefs.hiddenProfileTypes(),
                         onSelectProfile = onSelectProfile
+                    )
+                }
+            } else {
+                // Subtle theme indicator pill showing which wallpaper/bundle style is active
+                val pillShape = RoundedCornerShape(999.dp)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    modifier = Modifier
+                        .clip(pillShape)
+                        .background(t9Theme.switcherFill)
+                        .border(0.8.dp, t9Theme.medallionBorder.copy(alpha = 0.65f), pillShape)
+                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(t9Theme.accentBright)
+                    )
+                    Text(
+                        text = t9Theme.style.label,
+                        color = palette.inkMuted,
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Medium
                     )
                 }
             }
@@ -363,12 +394,12 @@ private fun T9QuickDialDrawerContent(
             )
         }
 
-        // Bottom-Up 3D Cascading Glass Result Deck + Frosted Contact Card (exact Mockup #1 stack!)
+        // Option #2: Holographic Split-Stage + Inline Alert Peek + Circular Carousel + Contact Card
         Column(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .padding(top = 6.dp, bottom = 12.dp)
+                .padding(top = 6.dp, bottom = 10.dp)
                 .verticalScroll(resultsScroll, reverseScrolling = true),
             verticalArrangement = Arrangement.Bottom
         ) {
@@ -394,15 +425,15 @@ private fun T9QuickDialDrawerContent(
                     onUnlockOrResume = { onToggleProfileQuietMode(quietProfile.type) }
                 )
             } else {
-                if (bottomUpMatches.isEmpty() && state.t9ContactResults.isEmpty() && state.t9SecretRevealedProfiles.isEmpty()) {
+                if (orderedMatches.isEmpty() && state.t9ContactResults.isEmpty() && state.t9SecretRevealedProfiles.isEmpty()) {
                     val emptyShape = RoundedCornerShape(18.dp)
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(emptyShape)
-                            .background(if (palette.isLight) Color(0x9CFFFFFF) else Color(0x70263440))
-                            .border(0.9.dp, Color.White.copy(alpha = if (palette.isLight) 0.85f else 0.24f), emptyShape)
+                            .background(t9Theme.heroFill)
+                            .border(0.9.dp, t9Theme.heroBorder, emptyShape)
                             .padding(horizontal = 16.dp, vertical = 16.dp)
                     ) {
                         Text(
@@ -420,8 +451,8 @@ private fun T9QuickDialDrawerContent(
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(999.dp))
-                                    .background(palette.accentContainer)
-                                    .border(0.9.dp, palette.accent.copy(alpha = 0.5f), RoundedCornerShape(999.dp))
+                                    .background(t9Theme.accentBright.copy(alpha = 0.22f))
+                                    .border(0.9.dp, t9Theme.accentBright.copy(alpha = 0.6f), RoundedCornerShape(999.dp))
                                     .clickable {
                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         onSwitchToAZ(true)
@@ -430,7 +461,7 @@ private fun T9QuickDialDrawerContent(
                             ) {
                                 Text(
                                     text = "Switch to QWERTY Search →",
-                                    color = palette.onAccentContainer,
+                                    color = t9Theme.accentText,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
@@ -438,11 +469,14 @@ private fun T9QuickDialDrawerContent(
                         }
                     }
                 } else {
-                    // 1. 3D Perspective Cascading App Deck + Full-Width Hero Card with Inline Chips
-                    if (bottomUpMatches.isNotEmpty()) {
-                        T9CascadingResultDeck(
-                            bottomUpMatches = bottomUpMatches,
+                    // 1. Holographic Split-Stage Hero Card + Live Alert Peek + Circular Carousel
+                    if (orderedMatches.isNotEmpty()) {
+                        T9HolographicSplitStage(
+                            orderedMatches = orderedMatches,
+                            t9Digits = t9Digits,
                             alertCounts = alerts.counts,
+                            notificationsByPackage = state.notificationsByPackage,
+                            t9Theme = t9Theme,
                             state = state,
                             iconCache = iconCache,
                             activeDeckAppIds = activeDeckAppIds,
@@ -457,13 +491,14 @@ private fun T9QuickDialDrawerContent(
                         )
                     }
 
-                    // 2. Frosted Contact Match Card tucked right between Hero App Card & Query Bar (Mockup #1!)
+                    // 2. Frosted Contact Match Card tucked right between Split-Stage & Query Bar
                     if (t9Digits.length >= 2 && state.t9ContactResults.isNotEmpty()) {
                         Spacer(modifier = Modifier.height(10.dp))
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             state.t9ContactResults.take(2).forEach { contact ->
                                 T9FrostedContactCard(
                                     contact = contact,
+                                    t9Theme = t9Theme,
                                     onDialContact = onDialContact,
                                     onMessageContact = onMessageContact
                                 )
@@ -485,7 +520,8 @@ private fun T9QuickDialDrawerContent(
             showQuery = !showAlertStrip,
             keyCounts = if (T9Option.KEYS in prefs.t9Options) alerts.keys(t9Digits) else emptyMap(),
             t9Digits = t9Digits,
-            topMatchLabel = bottomUpMatches.lastOrNull()?.label,
+            topMatchLabel = orderedMatches.firstOrNull()?.label,
+            t9Theme = t9Theme,
             onDigitsChange = onDigitsChange,
             onSwitchToAZ = onSwitchToAZ
         )

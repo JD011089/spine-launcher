@@ -162,6 +162,13 @@ object SettingsSearchIndex {
 
         // Theme & Wallpaper
         SettingsSearchEntry(
+            id = "clock_style",
+            title = "Clock Design (Auto-Match & 6 Bespoke Clocks)",
+            subtitle = "Auto-match your wallpaper or pick Molten Split, Aurora Mask, Glass Capsules, Solar Eclipse, Kintsugi Seal or Brickcraft 3D",
+            category = SettingsCategory.APPEARANCE,
+            keywords = listOf("clock", "reloj", "style", "estilo", "design", "molten", "aurora", "glass", "solar", "eclipse", "kintsugi", "brickcraft", "auto", "match", "wallpaper")
+        ),
+        SettingsSearchEntry(
             id = "theme_mode",
             title = "Theme Mode (Auto / Dark / Light)",
             subtitle = "Follow phone's system Light/Dark schedule automatically, or force Dark / Light",
@@ -235,6 +242,13 @@ object SettingsSearchIndex {
         ),
 
         // App Drawer & Privacy
+        SettingsSearchEntry(
+            id = "t9_theme_style",
+            title = "T9 menu design",
+            subtitle = "Auto-match T9 keypad & stage to your wallpaper & bundle, or use Default Glass",
+            category = SettingsCategory.APPEARANCE,
+            keywords = listOf("t9", "menu", "theme", "design", "keypad", "bundle", "wallpaper", "brickcraft", "kintsugi", "glass", "default")
+        ),
         SettingsSearchEntry(
             id = "t9_notifications",
             title = "T9 notifications",

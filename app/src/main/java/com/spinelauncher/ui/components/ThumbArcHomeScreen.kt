@@ -791,6 +791,30 @@ private fun ThumbArcHeroHeader(
             .fillMaxWidth()
             .padding(horizontal = 24.dp)
     ) {
+        val resolvedClock = com.spinelauncher.data.ClockStyle.resolve(
+            prefs.clockStyle,
+            state.activeStudioWallpaper,
+            prefs.useSystemWallpaper
+        )
+        val w = state.weather
+        val weatherSummary = w?.let { "${it.tempDisplay}° ${it.condition}" }
+
+        if (resolvedClock != com.spinelauncher.data.ClockStyle.CLASSIC) {
+            SpineBespokeClock(
+                style = resolvedClock,
+                timeText = state.clockBattery.timeText,
+                dateText = state.clockBattery.dateText,
+                weatherSummary = weatherSummary,
+                batteryPercent = state.clockBattery.batteryPercent,
+                isLight = state.isLightMode,
+                clockSizeSp = prefs.clockSizeSp,
+                modifier = Modifier.clickable {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onExecuteQuickAction(QuickActionType.ALARMS)
+                }
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+        } else {
         val heroClockSp = (prefs.clockSizeSp * 1.24f).coerceIn(60f, 88f)
         Text(
             text = state.clockBattery.timeText,
@@ -822,7 +846,6 @@ private fun ThumbArcHeroHeader(
                 state.clockBattery.dateText
             }
         }
-        val w = state.weather
         val weatherText = if (w != null) "${w.tempDisplay}° ${w.condition}" else "${state.clockBattery.batteryPercent}%"
 
         Row(
@@ -861,6 +884,7 @@ private fun ThumbArcHeroHeader(
                     onRefreshWeatherOrSettings()
                 }
             )
+        }
         }
 
         LivingAmbientPill(

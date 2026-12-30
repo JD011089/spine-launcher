@@ -94,6 +94,8 @@ class PreferencesRepository(private val context: Context) {
         val DEPTH_CLOCK_ENABLED = booleanPreferencesKey("depth_clock_enabled")
         val MATCH_BUNDLE_CENTERPIECE = booleanPreferencesKey("match_bundle_centerpiece")
         val APP_LANGUAGE = stringPreferencesKey("app_language")
+        val CLOCK_STYLE = stringPreferencesKey("clock_style")
+        val T9_THEME_STYLE = stringPreferencesKey("t9_theme_style")
     }
 
     val prefs: Flow<LauncherPrefs> = context.spineDataStore.data.map { p ->
@@ -229,7 +231,13 @@ class PreferencesRepository(private val context: Context) {
             matchBundleCenterpiece = p[Keys.MATCH_BUNDLE_CENTERPIECE] ?: true,
             appLanguage = p[Keys.APP_LANGUAGE]
                 ?.let { runCatching { AppLanguage.valueOf(it) }.getOrNull() }
-                ?: AppLanguage.SYSTEM
+                ?: AppLanguage.SYSTEM,
+            clockStyle = p[Keys.CLOCK_STYLE]
+                ?.let { runCatching { ClockStyle.valueOf(it) }.getOrNull() }
+                ?: ClockStyle.AUTO_MATCH,
+            t9ThemeStyle = p[Keys.T9_THEME_STYLE]
+                ?.let { runCatching { T9ThemeStyle.valueOf(it) }.getOrNull() }
+                ?: T9ThemeStyle.AUTO_MATCH
         )
     }
 
@@ -557,11 +565,21 @@ class PreferencesRepository(private val context: Context) {
             p[Keys.DEPTH_CLOCK_ENABLED] = restored.depthClockEnabled
             p[Keys.MATCH_BUNDLE_CENTERPIECE] = restored.matchBundleCenterpiece
             p[Keys.APP_LANGUAGE] = restored.appLanguage.name
+            p[Keys.CLOCK_STYLE] = restored.clockStyle.name
+            p[Keys.T9_THEME_STYLE] = restored.t9ThemeStyle.name
         }
     }
 
     suspend fun setAppLanguage(language: AppLanguage) {
         context.spineDataStore.edit { it[Keys.APP_LANGUAGE] = language.name }
+    }
+
+    suspend fun setClockStyle(style: ClockStyle) {
+        context.spineDataStore.edit { it[Keys.CLOCK_STYLE] = style.name }
+    }
+
+    suspend fun setT9ThemeStyle(style: T9ThemeStyle) {
+        context.spineDataStore.edit { it[Keys.T9_THEME_STYLE] = style.name }
     }
 
     suspend fun setLivingAmbientPillEnabled(enabled: Boolean) {

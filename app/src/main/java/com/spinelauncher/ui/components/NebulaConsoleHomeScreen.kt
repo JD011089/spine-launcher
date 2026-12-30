@@ -431,46 +431,76 @@ private fun NebulaTopHeader(
             .fillMaxWidth()
             .padding(horizontal = 24.dp)
     ) {
-        Text(
-            text = state.clockBattery.timeText,
-            color = clockTint,
-            fontSize = heroClockSp.sp,
-            fontWeight = FontWeight.ExtraLight,
-            letterSpacing = (-1.5).sp,
-            lineHeight = (heroClockSp * 0.96f).sp,
-            style = TextStyle(shadow = clockShadow),
-            maxLines = 1,
-            modifier = Modifier.clickable {
-                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                callbacks.onExecuteQuickAction(QuickActionType.ALARMS)
-            }
+        val resolvedClock = com.spinelauncher.data.ClockStyle.resolve(
+            prefs.clockStyle,
+            state.activeStudioWallpaper,
+            prefs.useSystemWallpaper
         )
-
-        LivingAmbientPill(
-            state = state,
-            onJumpToDomeFace = callbacks.onSelectCenterHubFace,
-            onOpenMusicAppOrPicker = callbacks.onOpenMusicAppOrPicker,
-            onOpenCalendarEvent = callbacks.onOpenCalendarEvent,
-            modifier = Modifier.padding(top = 10.dp)
-        )
-
-        Spacer(modifier = Modifier.height(7.dp))
         val w = state.weather
-        val subLine = if (w != null) "${state.clockBattery.dateText} • ${w.tempDisplay}° ${w.condition}" else state.clockBattery.dateText
-        Text(
-            text = subLine.uppercase(),
-            color = if (state.isLightMode) palette.inkMuted else Color(0xB8C8D8F0),
-            fontSize = 10.5.sp,
-            letterSpacing = 1.9.sp,
-            fontWeight = FontWeight.Medium,
-            style = TextStyle(shadow = headerShadow),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.clickable {
-                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                callbacks.onRefreshWeatherOrSettings()
-            }
-        )
+        val weatherSummary = w?.let { "${it.tempDisplay}° ${it.condition}" }
+
+        if (resolvedClock != com.spinelauncher.data.ClockStyle.CLASSIC) {
+            SpineBespokeClock(
+                style = resolvedClock,
+                timeText = state.clockBattery.timeText,
+                dateText = state.clockBattery.dateText,
+                weatherSummary = weatherSummary,
+                batteryPercent = state.clockBattery.batteryPercent,
+                isLight = state.isLightMode,
+                clockSizeSp = prefs.clockSizeSp,
+                modifier = Modifier.clickable {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    callbacks.onExecuteQuickAction(QuickActionType.ALARMS)
+                }
+            )
+            LivingAmbientPill(
+                state = state,
+                onJumpToDomeFace = callbacks.onSelectCenterHubFace,
+                onOpenMusicAppOrPicker = callbacks.onOpenMusicAppOrPicker,
+                onOpenCalendarEvent = callbacks.onOpenCalendarEvent,
+                modifier = Modifier.padding(top = 10.dp)
+            )
+        } else {
+            Text(
+                text = state.clockBattery.timeText,
+                color = clockTint,
+                fontSize = heroClockSp.sp,
+                fontWeight = FontWeight.ExtraLight,
+                letterSpacing = (-1.5).sp,
+                lineHeight = (heroClockSp * 0.96f).sp,
+                style = TextStyle(shadow = clockShadow),
+                maxLines = 1,
+                modifier = Modifier.clickable {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    callbacks.onExecuteQuickAction(QuickActionType.ALARMS)
+                }
+            )
+
+            LivingAmbientPill(
+                state = state,
+                onJumpToDomeFace = callbacks.onSelectCenterHubFace,
+                onOpenMusicAppOrPicker = callbacks.onOpenMusicAppOrPicker,
+                onOpenCalendarEvent = callbacks.onOpenCalendarEvent,
+                modifier = Modifier.padding(top = 10.dp)
+            )
+
+            Spacer(modifier = Modifier.height(7.dp))
+            val subLine = if (w != null) "${state.clockBattery.dateText} • ${w.tempDisplay}° ${w.condition}" else state.clockBattery.dateText
+            Text(
+                text = subLine.uppercase(),
+                color = if (state.isLightMode) palette.inkMuted else Color(0xB8C8D8F0),
+                fontSize = 10.5.sp,
+                letterSpacing = 1.9.sp,
+                fontWeight = FontWeight.Medium,
+                style = TextStyle(shadow = headerShadow),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.clickable {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    callbacks.onRefreshWeatherOrSettings()
+                }
+            )
+        }
 
         if (!prefs.hideDeckBar) {
             Spacer(modifier = Modifier.height(12.dp))
