@@ -65,9 +65,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.Alarm
+import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.Crop
 import androidx.compose.material.icons.outlined.GraphicEq
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.BatteryStd
 import androidx.compose.material.icons.outlined.Bluetooth
 import androidx.compose.material.icons.outlined.Bolt
@@ -364,7 +367,12 @@ class ThumbArcCallbacks(
     val onDoubleTapSleep: () -> Unit,
     val onOpenGoogleFeed: () -> Unit,
     val onOpenSettings: () -> Unit,
-    val onRequestEcosystemPermissions: () -> Unit = {}
+    val onRequestEcosystemPermissions: () -> Unit = {},
+    val onRenameApp: (String) -> Unit = {},
+    val onToggleHideApp: (String) -> Unit = {},
+    val onReplyNotification: (String, String) -> Unit = { _, _ -> },
+    val onMediaSeekTo: (Long) -> Unit = {},
+    val onSetTimerDurationMinutes: (Int) -> Unit = {}
 )
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -684,7 +692,9 @@ fun ThumbArcHomeScreen(
                     onResetTimer = onResetTimer,
                     onCycleDeck = onCycleDeck,
                     onOpenDrawer = onOpenDrawer,
-                    onRequestEcosystemPermissions = onRequestEcosystemPermissions
+                    onRequestEcosystemPermissions = onRequestEcosystemPermissions,
+                    onMediaSeekTo = onMediaSeekTo,
+                    onSetTimerDurationMinutes = onSetTimerDurationMinutes
                 )
             }
 
@@ -701,7 +711,7 @@ fun ThumbArcHomeScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(Color.Black.copy(alpha = if (state.isLightMode) 0.14f else 0.34f))
+                            .background(Color.Black.copy(alpha = if (state.isLightMode) 0.42f else 0.62f))
                             .clickable(onClick = onCloseSubTray)
                             .padding(horizontal = 20.dp),
                         contentAlignment = Alignment.Center
@@ -718,6 +728,15 @@ fun ThumbArcHomeScreen(
                                 onLaunchShortcut = onLaunchShortcut,
                                 onCustomizeSubTray = { onCustomizeSubTray(focusedApp.id) },
                                 onDismissNotification = onDismissNotification,
+                                onRenameApp = {
+                                    onCloseSubTray()
+                                    onRenameApp(focusedApp.id)
+                                },
+                                onToggleHideApp = {
+                                    onCloseSubTray()
+                                    onToggleHideApp(focusedApp.id)
+                                },
+                                onReplyNotification = onReplyNotification,
                                 onClose = onCloseSubTray
                             )
                         }
@@ -794,7 +813,8 @@ private fun ThumbArcHeroHeader(
         val resolvedClock = com.spinelauncher.data.ClockStyle.resolve(
             prefs.clockStyle,
             state.activeStudioWallpaper,
-            prefs.useSystemWallpaper
+            prefs.useSystemWallpaper,
+            state.wallpaperMood?.clockStyle
         )
         val w = state.weather
         val weatherSummary = w?.let { "${it.tempDisplay}° ${it.condition}" }
@@ -1081,7 +1101,9 @@ private fun ThumbArcBottomDockStage(
     onResetTimer: () -> Unit,
     onCycleDeck: (Int) -> Unit,
     onOpenDrawer: () -> Unit,
-    onRequestEcosystemPermissions: () -> Unit
+    onRequestEcosystemPermissions: () -> Unit,
+    onMediaSeekTo: (Long) -> Unit = {},
+    onSetTimerDurationMinutes: (Int) -> Unit = {}
 ) {
     val palette = LocalSpinePalette.current
     val haptic = LocalHapticFeedback.current
@@ -1689,7 +1711,9 @@ private fun ThumbArcBottomDockStage(
                 onExecuteQuickAction = onExecuteQuickAction,
                 onResetTimer = onResetTimer,
                 onCycleCenterHubFace = onCycleCenterHubFace,
-                onRequestEcosystemPermissions = onRequestEcosystemPermissions
+                onRequestEcosystemPermissions = onRequestEcosystemPermissions,
+                onMediaSeekTo = onMediaSeekTo,
+                onSetTimerDurationMinutes = onSetTimerDurationMinutes
             )
 
             // Layer D: Labeled Unified Customizable Quick Dock inside the Sculpted Shelf
@@ -1807,11 +1831,18 @@ private fun ThumbArcCenterDome(
     onExecuteQuickAction: (QuickActionType) -> Unit,
     onResetTimer: () -> Unit,
     onCycleCenterHubFace: (Int) -> Unit,
-    onRequestEcosystemPermissions: () -> Unit
+    onRequestEcosystemPermissions: () -> Unit,
+    onMediaSeekTo: (Long) -> Unit = {},
+    onSetTimerDurationMinutes: (Int) -> Unit = {}
 ) {
     val palette = LocalSpinePalette.current
     val haptic = LocalHapticFeedback.current
+    val domeView = androidx.compose.ui.platform.LocalView.current
     val prefs = state.prefs
+    // Interactive rim scrub state for Music (seek) and Focus Timer (5–60 min)
+    var mediaScrubMs by remember(state.nowPlaying?.title) { mutableStateOf<Long?>(null) }
+    var lastScrubBucket by remember { mutableIntStateOf(-1) }
+    var timerScrubMins by remember { mutableStateOf<Int?>(null) }
     // Layer C: Center Frosted Glass T9 Dial Dome (Tap -> T9 / Action, Swipe ↕ -> Flip Faces)
     val domePressSource = remember { MutableInteractionSource() }
     val domePressScale = rememberPressScaleState(domePressSource, 0.96f)
@@ -1946,18 +1977,76 @@ private fun ThumbArcCenterDome(
                                 change.consume()
                                 domeSwipedY = true
                                 domeDragVisualY = 0f
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                SpineHaptics.tick(domeView)
                                 cycleDomeFace(1)
                             } else if (domeSwipeAccumY > 26f) {
                                 change.consume()
                                 domeSwipedY = true
                                 domeDragVisualY = 0f
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                SpineHaptics.tick(domeView)
                                 cycleDomeFace(-1)
                             }
                         }
                     }
                 )
+            }
+            .pointerInput(domeFace, state.nowPlaying?.durationMs, state.isTimerRunning, state.timerSecondsRemaining) {
+                val np = state.nowPlaying
+                val canScrubMedia = domeFace == ThumbDomeFace.MEDIA && np != null && np.durationMs > 5_000L
+                val canScrubTimer = domeFace == ThumbDomeFace.TIMER && !state.isTimerRunning
+                if (canScrubMedia || canScrubTimer) {
+                    var dragAccumX = 0f
+                    var startMs = np?.positionMs ?: 0L
+                    var startMins = (state.timerSecondsRemaining / 60).coerceIn(5, 60)
+                    detectHorizontalDragGestures(
+                        onDragStart = {
+                            dragAccumX = 0f
+                            lastScrubBucket = -1
+                            startMs = state.nowPlaying?.positionMs ?: 0L
+                            startMins = (state.timerSecondsRemaining / 60).coerceIn(5, 60)
+                        },
+                        onDragCancel = {
+                            mediaScrubMs = null
+                            timerScrubMins = null
+                        },
+                        onDragEnd = {
+                            mediaScrubMs?.let { target ->
+                                SpineHaptics.confirm(domeView)
+                                onMediaSeekTo(target)
+                            }
+                            timerScrubMins?.let { targetMins ->
+                                SpineHaptics.confirm(domeView)
+                                onSetTimerDurationMinutes(targetMins)
+                            }
+                            mediaScrubMs = null
+                            timerScrubMins = null
+                        },
+                        onHorizontalDrag = { change, amount ->
+                            change.consume()
+                            dragAccumX += amount
+                            val spanPx = size.width.toFloat().coerceAtLeast(120f)
+                            if (canScrubMedia && np != null) {
+                                val deltaFrac = dragAccumX / (spanPx * 1.15f)
+                                val target = (startMs + (deltaFrac * np.durationMs).toLong())
+                                    .coerceIn(0L, np.durationMs)
+                                mediaScrubMs = target
+                                val bucket = ((target * 50L) / np.durationMs.coerceAtLeast(1L)).toInt()
+                                if (bucket != lastScrubBucket) {
+                                    lastScrubBucket = bucket
+                                    SpineHaptics.tick(domeView)
+                                }
+                            } else if (canScrubTimer) {
+                                val steps = (dragAccumX / 26f).toInt()
+                                val target = (((startMins + steps * 5) / 5) * 5).coerceIn(5, 60)
+                                timerScrubMins = target
+                                if (target != lastScrubBucket) {
+                                    lastScrubBucket = target
+                                    SpineHaptics.tick(domeView)
+                                }
+                            }
+                        }
+                    )
+                }
             }
             .combinedClickable(
                 interactionSource = domePressSource,
@@ -2118,6 +2207,27 @@ private fun ThumbArcCenterDome(
                             val playSize = (domeDiameter * 0.34f).coerceIn(38.dp, 46.dp)
                             val skipSize = (domeDiameter * 0.24f).coerceIn(26.dp, 34.dp)
 
+                            if (mediaScrubMs != null && np.durationMs > 0L) {
+                                val curS = (mediaScrubMs!! / 1000L).coerceAtLeast(0L)
+                                val durS = (np.durationMs / 1000L).coerceAtLeast(1L)
+                                Text(
+                                    text = String.format(
+                                        java.util.Locale.US,
+                                        "%d:%02d / %d:%02d",
+                                        curS / 60, curS % 60, durS / 60, durS % 60
+                                    ),
+                                    color = if (hasArt) Color(0xFF7DD3FC) else palette.accent,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1
+                                )
+                            } else {
+                                LiveMiniWaveform(
+                                    isPlaying = np.isPlaying,
+                                    color = if (hasArt) Color(0xFF7DD3FC) else palette.accent
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(3.dp))
                             Text(
                                 text = np.title,
                                 color = titleInk,
@@ -2260,10 +2370,11 @@ private fun ThumbArcCenterDome(
 
                     ThumbDomeFace.TIMER -> {
                         FocusTimerDomeFace(
-                            secondsRemaining = state.timerSecondsRemaining,
+                            secondsRemaining = timerScrubMins?.let { it * 60 } ?: state.timerSecondsRemaining,
                             isRunning = state.isTimerRunning,
                             accentColor = animatedHaloColor,
-                            onResetTimer = onResetTimer
+                            onResetTimer = onResetTimer,
+                            onSetTimerDurationMinutes = onSetTimerDurationMinutes
                         )
                     }
 
@@ -2810,50 +2921,219 @@ internal fun ThumbSubTrayCard(
     onLaunchShortcut: (ShortcutSearchResult) -> Unit,
     onCustomizeSubTray: () -> Unit,
     onDismissNotification: (String) -> Unit,
-    onClose: () -> Unit
+    onClose: () -> Unit,
+    onRenameApp: (() -> Unit)? = null,
+    onToggleHideApp: (() -> Unit)? = null,
+    onReplyNotification: ((String, String) -> Unit)? = null
 ) {
     val palette = LocalSpinePalette.current
     val prefs = state.prefs
-    val shape = RoundedCornerShape(24.dp)
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val view = androidx.compose.ui.platform.LocalView.current
+    val shape = RoundedCornerShape(26.dp)
+    var showReplyBox by remember(notification?.key) { mutableStateOf(false) }
+    var replyText by remember(notification?.key) { mutableStateOf("") }
+
+    val cardBrush = if (state.isLightMode) {
+        Brush.verticalGradient(
+            listOf(
+                Color(0xF0FFFFFF),
+                Color(0xE8F1F5F9),
+                Color(0xE6E8EFF5)
+            )
+        )
+    } else {
+        Brush.verticalGradient(
+            listOf(
+                Color(0xEB18242E),
+                Color(0xE6101922),
+                Color(0xEA0B1218)
+            )
+        )
+    }
+    val pillFill = if (state.isLightMode) Color(0xCCFFFFFF) else Color(0x38FFFFFF)
+    val pillBorder = if (state.isLightMode) Color(0x330F172A) else Color(0x3DFFFFFF)
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(16.dp, shape, ambientColor = palette.glassDropHalo, spotColor = palette.glassDropHalo)
+            .shadow(22.dp, shape, ambientColor = Color.Black.copy(alpha = 0.38f), spotColor = Color.Black.copy(alpha = 0.38f))
             .clip(shape)
-            .background(palette.glassCard)
-            .border(1.dp, palette.glassBorder, shape)
+            .background(cardBrush)
+            .specularGlassRim(isLight = state.isLightMode, cornerRadius = 26.dp, shimmerOffset = 0.26f)
+            .border(1.1.dp, if (state.isLightMode) Color.White.copy(alpha = 0.90f) else Color.White.copy(alpha = 0.24f), shape)
             .padding(16.dp)
     ) {
+        // 1. Header with crisp app orb + name + close pill
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text(
-                text = primaryApp.label.uppercase(),
-                color = palette.inkMuted,
-                fontSize = 11.sp,
-                letterSpacing = 1.4.sp,
-                fontWeight = FontWeight.Medium,
-                modifier = Modifier.weight(1f)
+            ThumbArcOrbIcon(
+                app = primaryApp,
+                iconCache = iconCache,
+                size = 34.dp,
+                colorStyle = prefs.iconColorStyle,
+                renderStyle = prefs.iconRenderStyle,
+                iconPackPackage = prefs.iconPackPackage,
+                useBespokeVectors = prefs.useBespokeVectors,
+                unreadCount = 0,
+                badgeStyle = prefs.notificationBadgeStyle,
+                isFocused = false,
+                isDimmed = false,
+                onClick = {
+                    SpineHaptics.confirm(view)
+                    onLaunchApp(primaryApp)
+                },
+                onLongClick = {}
             )
-            Icon(
-                imageVector = Icons.Outlined.Edit,
-                contentDescription = "Pin Sub-Apps",
-                tint = palette.inkMuted,
-                modifier = Modifier.size(16.dp).clickable(onClick = onCustomizeSubTray)
-            )
-            Spacer(modifier = Modifier.width(12.dp))
-            Icon(
-                imageVector = Icons.Outlined.Close,
-                contentDescription = "Close",
-                tint = palette.inkMuted,
-                modifier = Modifier.size(17.dp).clickable(onClick = onClose)
-            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = primaryApp.label,
+                    color = palette.ink,
+                    fontSize = 14.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = if (subApps.isNotEmpty()) "${subApps.size} pinned in Sub-Tray" else "Quick Actions",
+                    color = palette.inkMuted,
+                    fontSize = 10.5.sp,
+                    maxLines = 1
+                )
+            }
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(30.dp)
+                    .clip(CircleShape)
+                    .background(palette.glassSurface)
+                    .border(0.75.dp, palette.glassBorder, CircleShape)
+                    .clickable {
+                        SpineHaptics.tick(view)
+                        onClose()
+                    }
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Close,
+                    contentDescription = "Close",
+                    tint = palette.inkMuted,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
         }
 
-        // Only show user-pinned sub-apps when explicitly configured (no generic suggested apps)
+        // 2. Live Unread Peek Banner (with 1-tap Open, Quick Reply, and Dismiss)
+        if (notification != null) {
+            Spacer(modifier = Modifier.height(12.dp))
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(palette.accentContainer.copy(alpha = if (state.isLightMode) 0.55f else 0.34f))
+                    .border(0.85.dp, palette.accent.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
+            ) {
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = notification.title.ifBlank { primaryApp.label },
+                            color = palette.ink,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        if (notification.text.isNotBlank()) {
+                            Text(
+                                text = notification.text,
+                                color = palette.inkMuted,
+                                fontSize = 11.5.sp,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    if (notification.canReply && onReplyNotification != null) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .padding(start = 6.dp)
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(palette.accent)
+                                .clickable {
+                                    SpineHaptics.tick(view)
+                                    showReplyBox = !showReplyBox
+                                }
+                                .padding(horizontal = 10.dp, vertical = 5.dp)
+                        ) {
+                            Text(
+                                text = "Reply",
+                                color = palette.onAccent,
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                    IconButton(
+                        onClick = {
+                            SpineHaptics.confirm(view)
+                            onLaunchApp(primaryApp)
+                        },
+                        modifier = Modifier.size(30.dp)
+                    ) {
+                        Icon(Icons.AutoMirrored.Outlined.OpenInNew, "Open", tint = palette.ink, modifier = Modifier.size(15.dp))
+                    }
+                    if (notification.isClearable) {
+                        IconButton(
+                            onClick = {
+                                SpineHaptics.tick(view)
+                                onDismissNotification(notification.key)
+                            },
+                            modifier = Modifier.size(30.dp)
+                        ) {
+                            Icon(Icons.Outlined.Check, "Dismiss", tint = palette.ink, modifier = Modifier.size(15.dp))
+                        }
+                    }
+                }
+                if (showReplyBox && onReplyNotification != null) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        androidx.compose.material3.OutlinedTextField(
+                            value = replyText,
+                            onValueChange = { replyText = it },
+                            placeholder = { Text("Quick reply…", fontSize = 12.sp) },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(palette.accent)
+                                .clickable(enabled = replyText.isNotBlank()) {
+                                    SpineHaptics.confirm(view)
+                                    onReplyNotification(notification.key, replyText.trim())
+                                    replyText = ""
+                                    showReplyBox = false
+                                    onClose()
+                                }
+                                .padding(horizontal = 12.dp, vertical = 10.dp)
+                        ) {
+                            Text("Send", color = palette.onAccent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+            }
+        }
+
+        // 3. Pinned Sub-Apps Row (when explicitly configured)
         if (subApps.isNotEmpty()) {
             Spacer(modifier = Modifier.height(12.dp))
             Row(
@@ -2878,7 +3158,10 @@ internal fun ThumbSubTrayCard(
                             badgeStyle = prefs.notificationBadgeStyle,
                             isFocused = false,
                             isDimmed = false,
-                            onClick = { onLaunchApp(subApp) },
+                            onClick = {
+                                SpineHaptics.confirm(view)
+                                onLaunchApp(subApp)
+                            },
                             onLongClick = {}
                         )
                         Spacer(modifier = Modifier.height(4.dp))
@@ -2895,67 +3178,138 @@ internal fun ThumbSubTrayCard(
             }
         }
 
-        // Direct App-Specific Android Shortcuts
+        // 4. Direct Native Android App Shortcuts
         if (shortcuts.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(10.dp))
-            if (subApps.isNotEmpty()) {
-                HorizontalDivider(thickness = 0.75.dp, color = palette.divider)
-                Spacer(modifier = Modifier.height(8.dp))
-            }
+            Spacer(modifier = Modifier.height(12.dp))
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                shortcuts.take(5).forEach { sc ->
+                shortcuts.take(4).forEach { sc ->
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(palette.glassSurface)
-                            .border(0.75.dp, palette.glassBorder, RoundedCornerShape(12.dp))
-                            .clickable { onLaunchShortcut(sc) }
-                            .padding(horizontal = 12.dp, vertical = 9.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(pillFill)
+                            .border(0.85.dp, pillBorder, RoundedCornerShape(14.dp))
+                            .clickable {
+                                SpineHaptics.confirm(view)
+                                onLaunchShortcut(sc)
+                            }
+                            .padding(horizontal = 12.dp, vertical = 10.dp)
                     ) {
-                        Icon(Icons.Outlined.Bolt, null, tint = palette.inkMuted, modifier = Modifier.size(14.dp))
+                        Icon(Icons.Outlined.Bolt, null, tint = palette.accent, modifier = Modifier.size(15.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text(sc.label, color = palette.ink, fontSize = 12.5.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            text = sc.label,
+                            color = palette.ink,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
-            }
-        } else if (subApps.isEmpty() && notification == null) {
-            Spacer(modifier = Modifier.height(10.dp))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(palette.glassSurface)
-                    .border(0.75.dp, palette.glassBorder, RoundedCornerShape(12.dp))
-                    .clickable { onLaunchApp(primaryApp) }
-                    .padding(horizontal = 12.dp, vertical = 10.dp)
-            ) {
-                Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, tint = palette.inkMuted, modifier = Modifier.size(15.dp))
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Open ${primaryApp.label}", color = palette.ink, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
             }
         }
 
-        if (notification != null) {
-            Spacer(modifier = Modifier.height(10.dp))
-            HorizontalDivider(thickness = 0.75.dp, color = palette.divider)
-            Spacer(modifier = Modifier.height(8.dp))
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(notification.title, color = palette.ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(notification.text, color = palette.inkMuted, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        // 5. Compact Circular Quick-Action Bar (Sub-Tray · Rename · Hide · App Info)
+        Spacer(modifier = Modifier.height(14.dp))
+        HorizontalDivider(thickness = 0.85.dp, color = pillBorder)
+        Spacer(modifier = Modifier.height(12.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            PopoverQuickOrb(
+                icon = Icons.Outlined.Apps,
+                label = "Sub-Tray",
+                isLight = state.isLightMode,
+                onClick = {
+                    SpineHaptics.tick(view)
+                    onCustomizeSubTray()
                 }
-                IconButton(onClick = { onLaunchApp(primaryApp) }, modifier = Modifier.size(32.dp)) {
-                    Icon(Icons.AutoMirrored.Outlined.OpenInNew, "Open", tint = palette.ink, modifier = Modifier.size(16.dp))
-                }
-                if (notification.isClearable) {
-                    IconButton(onClick = { onDismissNotification(notification.key) }, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.Outlined.Check, "Dismiss", tint = palette.ink, modifier = Modifier.size(16.dp))
+            )
+            if (onRenameApp != null) {
+                PopoverQuickOrb(
+                    icon = Icons.Outlined.Edit,
+                    label = "Rename",
+                    isLight = state.isLightMode,
+                    onClick = {
+                        SpineHaptics.tick(view)
+                        onRenameApp()
+                    }
+                )
+            }
+            if (onToggleHideApp != null) {
+                PopoverQuickOrb(
+                    icon = Icons.Outlined.VisibilityOff,
+                    label = "Hide",
+                    isLight = state.isLightMode,
+                    onClick = {
+                        SpineHaptics.tick(view)
+                        onToggleHideApp()
+                    }
+                )
+            }
+            PopoverQuickOrb(
+                icon = Icons.Outlined.Info,
+                label = "App Info",
+                isLight = state.isLightMode,
+                onClick = {
+                    SpineHaptics.tick(view)
+                    onClose()
+                    runCatching {
+                        val intent = android.content.Intent(
+                            android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            android.net.Uri.fromParts("package", primaryApp.packageName, null)
+                        ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                        context.startActivity(intent)
                     }
                 }
-            }
+            )
         }
+    }
+}
+
+@Composable
+private fun PopoverQuickOrb(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    isLight: Boolean,
+    onClick: () -> Unit
+) {
+    val palette = LocalSpinePalette.current
+    val orbFill = if (isLight) Color(0xE6FFFFFF) else Color(0x36FFFFFF)
+    val orbBorder = if (isLight) Color(0x380F172A) else Color(0x45FFFFFF)
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 4.dp)
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(40.dp)
+                .clip(CircleShape)
+                .background(orbFill)
+                .border(0.95.dp, orbBorder, CircleShape)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = palette.ink,
+                modifier = Modifier.size(19.dp)
+            )
+        }
+        Spacer(modifier = Modifier.height(5.dp))
+        Text(
+            text = label,
+            color = palette.ink,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1
+        )
     }
 }

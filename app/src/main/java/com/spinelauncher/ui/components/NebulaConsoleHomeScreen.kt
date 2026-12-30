@@ -346,6 +346,15 @@ internal fun SharedSubTrayOverlay(
                         onLaunchShortcut = callbacks.onLaunchShortcut,
                         onCustomizeSubTray = { callbacks.onCustomizeSubTray(focusedApp.id) },
                         onDismissNotification = callbacks.onDismissNotification,
+                        onRenameApp = {
+                            callbacks.onCloseSubTray()
+                            callbacks.onRenameApp(focusedApp.id)
+                        },
+                        onToggleHideApp = {
+                            callbacks.onCloseSubTray()
+                            callbacks.onToggleHideApp(focusedApp.id)
+                        },
+                        onReplyNotification = callbacks.onReplyNotification,
                         onClose = callbacks.onCloseSubTray
                     )
                 }
@@ -434,7 +443,8 @@ private fun NebulaTopHeader(
         val resolvedClock = com.spinelauncher.data.ClockStyle.resolve(
             prefs.clockStyle,
             state.activeStudioWallpaper,
-            prefs.useSystemWallpaper
+            prefs.useSystemWallpaper,
+            state.wallpaperMood?.clockStyle
         )
         val w = state.weather
         val weatherSummary = w?.let { "${it.tempDisplay}° ${it.condition}" }
@@ -1244,7 +1254,8 @@ private fun NebulaSmartCenterDome(
                         secondsRemaining = state.timerSecondsRemaining,
                         isRunning = state.isTimerRunning,
                         accentColor = accentColor,
-                        onResetTimer = callbacks.onResetTimer
+                        onResetTimer = callbacks.onResetTimer,
+                        onSetTimerDurationMinutes = callbacks.onSetTimerDurationMinutes
                     )
                 }
                 CenterHubFace.WEATHER -> WeatherDomeFace(state)

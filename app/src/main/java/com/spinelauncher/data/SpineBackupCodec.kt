@@ -97,6 +97,7 @@ object SpineBackupCodec {
         addStr("appLanguage", prefs.appLanguage.name)
         addStr("clockStyle", prefs.clockStyle.name)
         addStr("t9ThemeStyle", prefs.t9ThemeStyle.name)
+        addStr("glassMaterial", prefs.glassMaterial.name)
 
         sb.append(fields.joinToString(",\n"))
         sb.append("\n}")
@@ -230,7 +231,10 @@ object SpineBackupCodec {
                 ?: fallback.clockStyle,
             t9ThemeStyle = str("t9ThemeStyle")
                 ?.let { runCatching { T9ThemeStyle.valueOf(it) }.getOrNull() }
-                ?: fallback.t9ThemeStyle
+                ?: fallback.t9ThemeStyle,
+            glassMaterial = str("glassMaterial")
+                ?.let { runCatching { GlassMaterial.valueOf(it) }.getOrNull() }
+                ?: fallback.glassMaterial
         )
     }
 

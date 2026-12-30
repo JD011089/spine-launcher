@@ -75,7 +75,7 @@ internal fun LivingAmbientPill(
     if (!state.prefs.livingAmbientPillEnabled) return
 
     val palette = LocalSpinePalette.current
-    val haptic = LocalHapticFeedback.current
+    val pillView = androidx.compose.ui.platform.LocalView.current
     val nowPlaying = state.nowPlaying
     val isMusicActive = nowPlaying != null && nowPlaying.isPlaying
     val isTimerActive = state.isTimerRunning
@@ -113,20 +113,28 @@ internal fun LivingAmbientPill(
             else -> palette.accent
         }
 
-        val pillFill = if (state.isLightMode) {
-            Brush.verticalGradient(
-                listOf(
-                    Color(0x94FFFFFF),
-                    Color(0x78E4F3EC)
-                )
-            )
-        } else {
-            Brush.verticalGradient(
-                listOf(
-                    Color(0x7A1E3234),
-                    Color(0x960E1B1F)
-                )
-            )
+        val pillFill = when (palette.glassMaterial) {
+            com.spinelauncher.data.GlassMaterial.LIQUID_CRYSTAL -> if (state.isLightMode) {
+                Brush.verticalGradient(listOf(Color(0x54FFFFFF), Color(0x22E4F3EC)))
+            } else {
+                Brush.verticalGradient(listOf(Color(0x2EFFFFFF), Color(0x120E1B1F), accentEdge.copy(alpha = 0.14f)))
+            }
+            com.spinelauncher.data.GlassMaterial.GHOST_CLEAR -> if (state.isLightMode) {
+                Brush.verticalGradient(listOf(Color(0x26FFFFFF), Color(0x0FFFFFFF)))
+            } else {
+                Brush.verticalGradient(listOf(Color(0x14FFFFFF), Color(0x06FFFFFF)))
+            }
+            com.spinelauncher.data.GlassMaterial.FROSTED -> if (state.isLightMode) {
+                Brush.verticalGradient(listOf(Color(0x94FFFFFF), Color(0x78E4F3EC)))
+            } else {
+                Brush.verticalGradient(listOf(Color(0x7A1E3234), Color(0x960E1B1F)))
+            }
+        }
+
+        val rimTopAlpha = when (palette.glassMaterial) {
+            com.spinelauncher.data.GlassMaterial.LIQUID_CRYSTAL -> if (state.isLightMode) 0.96f else 0.78f
+            com.spinelauncher.data.GlassMaterial.GHOST_CLEAR -> if (state.isLightMode) 0.68f else 0.42f
+            com.spinelauncher.data.GlassMaterial.FROSTED -> if (state.isLightMode) 0.85f else 0.36f
         }
 
         Row(
@@ -142,18 +150,19 @@ internal fun LivingAmbientPill(
                 )
                 .clip(pillShape)
                 .background(pillFill)
+                .specularGlassRim(isLight = state.isLightMode, cornerRadius = 999.dp, shimmerOffset = 0.30f)
                 .border(
-                    width = 1.2.dp,
+                    width = if (palette.glassMaterial == com.spinelauncher.data.GlassMaterial.LIQUID_CRYSTAL) 1.35.dp else 1.2.dp,
                     brush = Brush.verticalGradient(
                         listOf(
-                            Color.White.copy(alpha = if (state.isLightMode) 0.85f else 0.36f),
+                            Color.White.copy(alpha = rimTopAlpha),
                             accentEdge.copy(alpha = if (state.isLightMode) 0.65f else 0.82f)
                         )
                     ),
                     shape = pillShape
                 )
                 .clickable {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    SpineHaptics.tick(pillView)
                     when {
                         isMusicActive -> {
                             onJumpToDomeFace(CenterHubFace.MEDIA)

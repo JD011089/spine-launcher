@@ -55,6 +55,9 @@ object StudioWallpaperManager {
         StudioWallpaper.KINTSUGI_PORCELAIN -> if (isLight) com.spinelauncher.R.drawable.wp_kintsugi_porcelain_light else com.spinelauncher.R.drawable.wp_kintsugi_porcelain_dark
         StudioWallpaper.GLASS_AURA -> if (isLight) com.spinelauncher.R.drawable.wp_glass_aura_light else com.spinelauncher.R.drawable.wp_glass_aura_dark
         StudioWallpaper.BRICKCRAFT_CITY -> if (isLight) com.spinelauncher.R.drawable.wp_brickcraft_city_light else com.spinelauncher.R.drawable.wp_brickcraft_city_dark
+        StudioWallpaper.BOTANICAL_TERRARIUM -> if (isLight) com.spinelauncher.R.drawable.wp_botanical_terrarium_light else com.spinelauncher.R.drawable.wp_botanical_terrarium_dark
+        StudioWallpaper.ANALOG_SYNTH -> if (isLight) com.spinelauncher.R.drawable.wp_analog_synth_light else com.spinelauncher.R.drawable.wp_analog_synth_dark
+        StudioWallpaper.CELESTIAL_STAINED -> if (isLight) com.spinelauncher.R.drawable.wp_celestial_stained_light else com.spinelauncher.R.drawable.wp_celestial_stained_dark
         StudioWallpaper.NEBULA_AURORA -> if (isLight) com.spinelauncher.R.drawable.wp_nebula_aurora_light else com.spinelauncher.R.drawable.wp_nebula_aurora_dark
         StudioWallpaper.EMERALD_GLASS -> if (isLight) com.spinelauncher.R.drawable.wp_emerald_glass_light else com.spinelauncher.R.drawable.wp_emerald_glass_dark
         else -> null
@@ -141,6 +144,12 @@ object StudioWallpaperManager {
         return f.exists() && f.length() > 0L
     }
 
+    fun analyzeCustomPhotoWallpaper(context: Context, isDay: Boolean): WallpaperMoodAnalysis? {
+        val f = customPhotoFile(context, isDay)
+        if (!f.exists() || f.length() <= 0L) return null
+        return WallpaperMoodAnalyzer.analyzePhotoFile(f)
+    }
+
     suspend fun saveCustomPhotoWallpaper(
         context: Context,
         uri: android.net.Uri,
@@ -213,6 +222,9 @@ object StudioWallpaperManager {
             StudioWallpaper.KINTSUGI_PORCELAIN -> drawObsidianPeaks(canvas, w, h, effectiveLight)
             StudioWallpaper.GLASS_AURA -> drawNebulaAurora(canvas, w, h, effectiveLight)
             StudioWallpaper.BRICKCRAFT_CITY -> drawSkyCeramic(canvas, w, h)
+            StudioWallpaper.BOTANICAL_TERRARIUM -> drawBotanicalMist(canvas, w, h, effectiveLight)
+            StudioWallpaper.ANALOG_SYNTH -> drawObsidianRidge(canvas, w, h, effectiveLight)
+            StudioWallpaper.CELESTIAL_STAINED -> drawDeepAurora(canvas, w, h, effectiveLight)
             StudioWallpaper.NEBULA_AURORA -> drawNebulaAurora(canvas, w, h, effectiveLight)
             StudioWallpaper.EMERALD_GLASS -> drawEmeraldGlass(canvas, w, h, effectiveLight)
             StudioWallpaper.SUNLIT_ATRIUM -> drawSunlitAtrium(canvas, w, h, effectiveLight)

@@ -96,6 +96,7 @@ class PreferencesRepository(private val context: Context) {
         val APP_LANGUAGE = stringPreferencesKey("app_language")
         val CLOCK_STYLE = stringPreferencesKey("clock_style")
         val T9_THEME_STYLE = stringPreferencesKey("t9_theme_style")
+        val GLASS_MATERIAL = stringPreferencesKey("glass_material")
     }
 
     val prefs: Flow<LauncherPrefs> = context.spineDataStore.data.map { p ->
@@ -237,7 +238,10 @@ class PreferencesRepository(private val context: Context) {
                 ?: ClockStyle.AUTO_MATCH,
             t9ThemeStyle = p[Keys.T9_THEME_STYLE]
                 ?.let { runCatching { T9ThemeStyle.valueOf(it) }.getOrNull() }
-                ?: T9ThemeStyle.AUTO_MATCH
+                ?: T9ThemeStyle.AUTO_MATCH,
+            glassMaterial = p[Keys.GLASS_MATERIAL]
+                ?.let { runCatching { GlassMaterial.valueOf(it) }.getOrNull() }
+                ?: GlassMaterial.LIQUID_CRYSTAL
         )
     }
 
@@ -567,6 +571,7 @@ class PreferencesRepository(private val context: Context) {
             p[Keys.APP_LANGUAGE] = restored.appLanguage.name
             p[Keys.CLOCK_STYLE] = restored.clockStyle.name
             p[Keys.T9_THEME_STYLE] = restored.t9ThemeStyle.name
+            p[Keys.GLASS_MATERIAL] = restored.glassMaterial.name
         }
     }
 
@@ -580,6 +585,10 @@ class PreferencesRepository(private val context: Context) {
 
     suspend fun setT9ThemeStyle(style: T9ThemeStyle) {
         context.spineDataStore.edit { it[Keys.T9_THEME_STYLE] = style.name }
+    }
+
+    suspend fun setGlassMaterial(material: GlassMaterial) {
+        context.spineDataStore.edit { it[Keys.GLASS_MATERIAL] = material.name }
     }
 
     suspend fun setLivingAmbientPillEnabled(enabled: Boolean) {

@@ -51,6 +51,9 @@ class GlanceRepository(
     private val _wallpaperPrefersLightUi = MutableStateFlow(false)
     val wallpaperPrefersLightUi: StateFlow<Boolean> = _wallpaperPrefersLightUi.asStateFlow()
 
+    private val _wallpaperMood = MutableStateFlow<WallpaperMoodAnalysis?>(null)
+    val wallpaperMood: StateFlow<WallpaperMoodAnalysis?> = _wallpaperMood.asStateFlow()
+
     private val wallpaperManager = WallpaperManager.getInstance(context)
 
     private val wallpaperColorsListener = WallpaperManager.OnColorsChangedListener { colors, which ->
@@ -187,6 +190,7 @@ class GlanceRepository(
         if (colors == null) return
         val hints = colors.colorHints
         _wallpaperPrefersLightUi.value = (hints and WallpaperColors.HINT_SUPPORTS_DARK_TEXT) != 0
+        _wallpaperMood.value = runCatching { WallpaperMoodAnalyzer.analyzeSystemWallpaperColors(colors) }.getOrNull()
     }
 
     fun dispose() {

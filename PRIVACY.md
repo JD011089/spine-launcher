@@ -6,7 +6,7 @@ Spine Launcher is designed to be **100% on-device and privacy-first**. We do not
 
 ## Data Handled Locally on Your Device
 
-All settings, decks, custom sub-trays, nicknames, quick notes, and focus checklists are stored solely on your phone using Android Jetpack DataStore (and optionally exported by you as a local `spine_backup.json` file).
+All settings, decks, custom sub-trays, nicknames, quick notes, and focus checklists are stored solely on your phone using Android Jetpack DataStore (and optionally exported by you as a local `spine_backup.json` file). On-device wallpaper color mood analysis and the optional Spine Standby ambient-light sensor (for automatic OLED Sleep Shield) run 100% locally in memory with zero extra permissions and never leave your device.
 
 ## Optional Permissions & Why They Are Requested
 

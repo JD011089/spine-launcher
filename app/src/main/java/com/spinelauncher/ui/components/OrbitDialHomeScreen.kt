@@ -1160,7 +1160,8 @@ private fun OrbitDialSpatialStage(
                             val resolvedClock = com.spinelauncher.data.ClockStyle.resolve(
                                 prefs.clockStyle,
                                 state.activeStudioWallpaper,
-                                prefs.useSystemWallpaper
+                                prefs.useSystemWallpaper,
+                                state.wallpaperMood?.clockStyle
                             )
                             if (resolvedClock != com.spinelauncher.data.ClockStyle.CLASSIC) {
                                 SpineBespokeClock(

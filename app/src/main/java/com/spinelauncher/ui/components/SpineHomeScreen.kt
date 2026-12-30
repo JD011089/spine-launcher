@@ -378,7 +378,8 @@ fun SpineHomeScreen(
                 clockStyle = com.spinelauncher.data.ClockStyle.resolve(
                     prefs.clockStyle,
                     state.activeStudioWallpaper,
-                    prefs.useSystemWallpaper
+                    prefs.useSystemWallpaper,
+                    state.wallpaperMood?.clockStyle
                 ),
                 modifier = Modifier
                     .align(if (railSide == RailSide.RIGHT) Alignment.TopStart else Alignment.TopEnd)

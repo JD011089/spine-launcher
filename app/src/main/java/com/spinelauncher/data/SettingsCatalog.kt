@@ -250,6 +250,13 @@ object SettingsSearchIndex {
             keywords = listOf("t9", "menu", "theme", "design", "keypad", "bundle", "wallpaper", "brickcraft", "kintsugi", "glass", "default")
         ),
         SettingsSearchEntry(
+            id = "glass_material",
+            title = "Glass material (Liquid Crystal / Ghost / Frosted)",
+            subtitle = "Switch system-wide launcher transparency between Liquid Crystal, Ghost Clear, and Frosted",
+            category = SettingsCategory.APPEARANCE,
+            keywords = listOf("liquid", "crystal", "glass", "transparent", "clear", "ghost", "frosted", "opacity", "material")
+        ),
+        SettingsSearchEntry(
             id = "t9_notifications",
             title = "T9 notifications",
             subtitle = "Notification pill, app row, illuminated keys and alert priority",

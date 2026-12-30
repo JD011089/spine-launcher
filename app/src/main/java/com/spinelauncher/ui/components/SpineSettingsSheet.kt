@@ -161,6 +161,7 @@ class SpineSettingsCallbacks(
     val onSetAppLanguage: (com.spinelauncher.data.AppLanguage) -> Unit = {},
     val onSetClockStyle: (com.spinelauncher.data.ClockStyle) -> Unit = {},
     val onSetT9ThemeStyle: (com.spinelauncher.data.T9ThemeStyle) -> Unit = {},
+    val onSetGlassMaterial: (com.spinelauncher.data.GlassMaterial) -> Unit = {},
     val onSetShowOtherDeckAlerts: (Boolean) -> Unit,
     val onSetCanvasMode: (CanvasMode) -> Unit,
     val onSetExpressiveWidget: (com.spinelauncher.data.ExpressiveHomeWidget) -> Unit,
@@ -231,6 +232,7 @@ class SpineSettingsCallbacks(
     val onRefreshPackStore: () -> Unit = {},
     val onDownloadStorePack: (com.spinelauncher.data.StorePackEntry) -> Unit = {},
     val onOpenIconStore: () -> Unit = {},
+    val onPreviewStandby: () -> Unit = {},
     val onClose: () -> Unit
 )
 
@@ -542,6 +544,12 @@ fun SpineSettingsSheet(
                                                 Spacer(modifier = Modifier.height(6.dp))
                                                 val chargingContext = LocalContext.current
                                                 ActionPill(
+                                                    label = "Preview Spine Standby (4 Worlds + Sleep Shield)",
+                                                    onClick = onPreviewStandby,
+                                                    modifier = Modifier.fillMaxWidth()
+                                                )
+                                                Spacer(modifier = Modifier.height(6.dp))
+                                                ActionPill(
                                                     label = "Charging Screen Saver (Lock Screen)",
                                                     onClick = {
                                                         try {
@@ -560,7 +568,7 @@ fun SpineSettingsSheet(
                                                     modifier = Modifier.fillMaxWidth()
                                                 )
                                                 Text(
-                                                    text = "Choose Spine Charging → While charging in Android settings to show it over the lock screen when plugged in.",
+                                                    text = "Choose Spine Charging → While charging in Android settings for the 4-world Standby lock screen with automatic OLED Sleep Shield at night.",
                                                     color = palette.inkMuted,
                                                     fontSize = 11.sp,
                                                     lineHeight = 14.sp,
@@ -765,11 +773,24 @@ fun SpineSettingsSheet(
                                                 modifier = Modifier.alpha(chromeAlpha)
                                             ) {
                                                 Text(
-                                                    text = "Auto-Match pairs a custom architectural clock to your active wallpaper, or pick any design across all 5 home views.",
+                                                    text = "Auto-Match pairs a living clock world to your active wallpaper — including your own photos and system wallpapers — or pick any design across all 5 home views.",
                                                     color = palette.inkMuted,
                                                     fontSize = 11.5.sp,
                                                     lineHeight = 16.sp
                                                 )
+                                                val detectedMood = state.wallpaperMood
+                                                if (prefs.clockStyle == com.spinelauncher.data.ClockStyle.AUTO_MATCH &&
+                                                    prefs.useSystemWallpaper &&
+                                                    detectedMood != null
+                                                ) {
+                                                    Spacer(modifier = Modifier.height(6.dp))
+                                                    Text(
+                                                        text = "Detected: ${detectedMood.clockStyle.label} (${detectedMood.moodLabel})",
+                                                        color = palette.accent,
+                                                        fontSize = 11.sp,
+                                                        fontWeight = FontWeight.SemiBold
+                                                    )
+                                                }
                                                 Spacer(modifier = Modifier.height(10.dp))
                                                 val clockRows = com.spinelauncher.data.ClockStyle.entries.chunked(2)
                                                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -910,6 +931,29 @@ fun SpineSettingsSheet(
                                                 Spacer(modifier = Modifier.height(6.dp))
                                                 Text(
                                                     text = "Auto follows your phone's system Light/Dark schedule (day & night) automatically.",
+                                                    color = palette.inkMuted,
+                                                    fontSize = 11.sp
+                                                )
+                                                Spacer(modifier = Modifier.height(10.dp))
+                                                Text(
+                                                    text = "Glass material",
+                                                    color = palette.ink,
+                                                    fontSize = 12.5.sp,
+                                                    fontWeight = FontWeight.SemiBold
+                                                )
+                                                Spacer(modifier = Modifier.height(6.dp))
+                                                SegmentedRow(
+                                                    options = listOf(
+                                                        com.spinelauncher.data.GlassMaterial.LIQUID_CRYSTAL to "Liquid Crystal",
+                                                        com.spinelauncher.data.GlassMaterial.GHOST_CLEAR to "Ghost Clear",
+                                                        com.spinelauncher.data.GlassMaterial.FROSTED to "Frosted"
+                                                    ),
+                                                    selected = prefs.glassMaterial,
+                                                    onSelect = onSetGlassMaterial
+                                                )
+                                                Spacer(modifier = Modifier.height(4.dp))
+                                                Text(
+                                                    text = prefs.glassMaterial.subtitle,
                                                     color = palette.inkMuted,
                                                     fontSize = 11.sp
                                                 )

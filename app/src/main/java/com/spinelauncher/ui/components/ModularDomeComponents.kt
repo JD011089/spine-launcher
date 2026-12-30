@@ -570,10 +570,11 @@ internal fun FocusTimerDomeFace(
     isRunning: Boolean,
     accentColor: Color,
     onResetTimer: () -> Unit,
+    onSetTimerDurationMinutes: ((Int) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalSpinePalette.current
-    val haptic = LocalHapticFeedback.current
+    val view = androidx.compose.ui.platform.LocalView.current
     val mins = (secondsRemaining / 60).coerceAtLeast(0)
     val secs = (secondsRemaining % 60).coerceAtLeast(0)
     val isModified = isRunning || secondsRemaining != 15 * 60
@@ -587,7 +588,7 @@ internal fun FocusTimerDomeFace(
             text = when {
                 isRunning -> "FOCUS ACTIVE"
                 isModified -> "FOCUS PAUSED"
-                else -> "FOCUS TIMER"
+                else -> "FOCUS DIAL"
             },
             color = accentColor,
             fontSize = 9.5.sp,
@@ -605,7 +606,41 @@ internal fun FocusTimerDomeFace(
             maxLines = 1
         )
         Spacer(modifier = Modifier.height(6.dp))
-        if (isModified) {
+        if (!isRunning && onSetTimerDurationMinutes != null) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                listOf(5, 15, 25, 45).forEach { preset ->
+                    val selected = secondsRemaining == preset * 60
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(
+                                when {
+                                    selected -> accentColor.copy(alpha = 0.28f)
+                                    palette.isLight -> Color(0x180F172A)
+                                    else -> Color(0x26FFFFFF)
+                                }
+                            )
+                            .clickable {
+                                SpineHaptics.tick(view)
+                                onSetTimerDurationMinutes(preset)
+                            }
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = "${preset}m",
+                            color = if (selected) accentColor else palette.inkMuted,
+                            fontSize = 9.5.sp,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        } else if (isModified) {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -625,7 +660,7 @@ internal fun FocusTimerDomeFace(
                             if (palette.isLight) Color(0x220F172A) else Color(0x38FFFFFF)
                         )
                         .clickable {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            SpineHaptics.heavy(view)
                             onResetTimer()
                         }
                         .padding(horizontal = 10.dp, vertical = 4.dp)

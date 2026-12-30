@@ -68,6 +68,9 @@ object NotificationStateHub {
     @Volatile
     internal var mediaSkipPreviousCallback: (() -> Unit)? = null
 
+    @Volatile
+    internal var mediaSeekToCallback: ((Long) -> Unit)? = null
+
     fun setConnected(connected: Boolean) {
         _isConnected.value = connected
         if (!connected) {
@@ -125,6 +128,10 @@ object NotificationStateHub {
 
     fun skipMediaPrevious() {
         mediaSkipPreviousCallback?.invoke()
+    }
+
+    fun seekMediaTo(positionMs: Long) {
+        mediaSeekToCallback?.invoke(positionMs)
     }
 }
 
@@ -241,6 +248,9 @@ class SpineNotificationService : NotificationListenerService() {
         NotificationStateHub.mediaSkipPreviousCallback = {
             runCatching { primaryController?.transportControls?.skipToPrevious() }
         }
+        NotificationStateHub.mediaSeekToCallback = { posMs ->
+            runCatching { primaryController?.transportControls?.seekTo(posMs.coerceAtLeast(0L)) }
+        }
         refreshNotifications()
         setupMediaObserver()
         // Follow-up sync catches delayed initial shade hydration on One UI / Android 14-15
@@ -262,6 +272,7 @@ class SpineNotificationService : NotificationListenerService() {
         NotificationStateHub.mediaPlayPauseCallback = null
         NotificationStateHub.mediaSkipNextCallback = null
         NotificationStateHub.mediaSkipPreviousCallback = null
+        NotificationStateHub.mediaSeekToCallback = null
         NotificationStateHub.setConnected(false)
     }
 

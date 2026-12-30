@@ -11,6 +11,12 @@ enum class ThemeMode {
     LIGHT
 }
 
+enum class GlassMaterial(val label: String, val subtitle: String) {
+    LIQUID_CRYSTAL("Liquid Crystal", "Ultra-clear optical glass with specular rims"),
+    GHOST_CLEAR("Ghost Clear", "Near-invisible minimal glass with hairline rims"),
+    FROSTED("Frosted", "Balanced smoked frosted glass")
+}
+
 enum class AppLanguage(val label: String, val nativeLabel: String) {
     SYSTEM("System Default", "Auto"),
     ENGLISH("English", "English"),
@@ -28,26 +34,34 @@ enum class ClockStyle(val label: String, val subtitle: String) {
     BRICKCRAFT_3D("Brickcraft 3D", "3D studded toy-brick digit matrix");
 
     companion object {
-        fun resolve(pref: ClockStyle, wallpaper: StudioWallpaper, useSystemWallpaper: Boolean): ClockStyle {
+        fun resolve(
+            pref: ClockStyle,
+            wallpaper: StudioWallpaper,
+            useSystemWallpaper: Boolean,
+            analyzedStyle: ClockStyle? = null
+        ): ClockStyle {
             if (pref != AUTO_MATCH) return pref
-            if (useSystemWallpaper) return CLASSIC
+            if (useSystemWallpaper) return analyzedStyle ?: CLASSIC
             return when (wallpaper) {
                 StudioWallpaper.LIVE_LIQUID_SILK,
                 StudioWallpaper.OBSIDIAN_PEAKS,
                 StudioWallpaper.OBSIDIAN_RIDGE,
-                StudioWallpaper.AMBER_HORIZON -> MOLTEN_SPLIT
+                StudioWallpaper.AMBER_HORIZON,
+                StudioWallpaper.ANALOG_SYNTH -> MOLTEN_SPLIT
                 StudioWallpaper.LIVE_VOLUMETRIC_AURORA,
                 StudioWallpaper.NEBULA_AURORA,
                 StudioWallpaper.DEEP_AURORA -> AURORA_MASK
                 StudioWallpaper.LIVE_LIQUID_GLASS,
                 StudioWallpaper.GLASS_AURA,
-                StudioWallpaper.EMERALD_GLASS -> GLASS_CAPSULES
-                StudioWallpaper.LIVE_SOLAR_ECLIPSE -> SOLAR_CHRONO
+                StudioWallpaper.EMERALD_GLASS,
+                StudioWallpaper.BOTANICAL_TERRARIUM -> GLASS_CAPSULES
+                StudioWallpaper.LIVE_SOLAR_ECLIPSE,
+                StudioWallpaper.CELESTIAL_STAINED -> SOLAR_CHRONO
                 StudioWallpaper.KINTSUGI_PORCELAIN,
                 StudioWallpaper.PORCELAIN_DAWN,
                 StudioWallpaper.SANDSTONE_MIST -> KINTSUGI_SEAL
                 StudioWallpaper.BRICKCRAFT_CITY -> BRICKCRAFT_3D
-                else -> CLASSIC
+                else -> analyzedStyle ?: CLASSIC
             }
         }
     }
@@ -68,25 +82,32 @@ enum class T9ThemeStyle(val label: String, val subtitle: String) {
             pref: T9ThemeStyle,
             wallpaper: StudioWallpaper,
             useSystemWallpaper: Boolean,
-            iconPackPackage: String?
+            iconPackPackage: String?,
+            analyzedStyle: T9ThemeStyle? = null
         ): T9ThemeStyle {
             if (pref != AUTO_MATCH) return pref
             // 1. Check active Spine setup bundle icon pack first if using system wallpaper or matching pack
             when (iconPackPackage) {
                 "com.spinelauncher.pack.brickcraft" -> if (useSystemWallpaper || wallpaper == StudioWallpaper.BRICKCRAFT_CITY) return BRICKCRAFT_3D
                 "com.spinelauncher.pack.kintsugi" -> if (useSystemWallpaper || wallpaper == StudioWallpaper.KINTSUGI_PORCELAIN) return KINTSUGI_GOLD
-                "com.spinelauncher.pack.glassmorphic" -> if (useSystemWallpaper || wallpaper == StudioWallpaper.GLASS_AURA) return LIQUID_PRISM
+                "com.spinelauncher.pack.glassmorphic",
+                "com.spinelauncher.pack.glass" -> if (useSystemWallpaper || wallpaper == StudioWallpaper.GLASS_AURA) return LIQUID_PRISM
+                "com.spinelauncher.pack.botanical" -> if (useSystemWallpaper || wallpaper == StudioWallpaper.BOTANICAL_TERRARIUM) return LIQUID_PRISM
+                "com.spinelauncher.pack.synth" -> if (useSystemWallpaper || wallpaper == StudioWallpaper.ANALOG_SYNTH) return OBSIDIAN_SILK
+                "com.spinelauncher.pack.celestial" -> if (useSystemWallpaper || wallpaper == StudioWallpaper.CELESTIAL_STAINED) return KINTSUGI_GOLD
             }
-            if (useSystemWallpaper) return DEFAULT_GLASS
+            if (useSystemWallpaper) return analyzedStyle ?: DEFAULT_GLASS
             // 2. Match active Spine wallpaper (live shaders, bundles, and studio wallpapers)
             return when (wallpaper) {
                 StudioWallpaper.BRICKCRAFT_CITY -> BRICKCRAFT_3D
                 StudioWallpaper.KINTSUGI_PORCELAIN,
+                StudioWallpaper.CELESTIAL_STAINED,
                 StudioWallpaper.PORCELAIN_DAWN,
                 StudioWallpaper.SANDSTONE_MIST -> KINTSUGI_GOLD
                 StudioWallpaper.LIVE_LIQUID_GLASS,
                 StudioWallpaper.GLASS_AURA,
-                StudioWallpaper.EMERALD_GLASS -> LIQUID_PRISM
+                StudioWallpaper.EMERALD_GLASS,
+                StudioWallpaper.BOTANICAL_TERRARIUM -> LIQUID_PRISM
                 StudioWallpaper.LIVE_VOLUMETRIC_AURORA,
                 StudioWallpaper.NEBULA_AURORA,
                 StudioWallpaper.DEEP_AURORA -> VOLUMETRIC_AURORA
@@ -94,8 +115,9 @@ enum class T9ThemeStyle(val label: String, val subtitle: String) {
                 StudioWallpaper.LIVE_LIQUID_SILK,
                 StudioWallpaper.OBSIDIAN_PEAKS,
                 StudioWallpaper.OBSIDIAN_RIDGE,
-                StudioWallpaper.AMBER_HORIZON -> OBSIDIAN_SILK
-                else -> DEFAULT_GLASS
+                StudioWallpaper.AMBER_HORIZON,
+                StudioWallpaper.ANALOG_SYNTH -> OBSIDIAN_SILK
+                else -> analyzedStyle ?: DEFAULT_GLASS
             }
         }
     }
@@ -203,6 +225,9 @@ enum class StudioWallpaper(
     KINTSUGI_PORCELAIN("Kintsugi Porcelain", "Day/Night • Porcelain & gold veins"),
     GLASS_AURA("Glassmorphic Prism", "Day/Night • Frosted crystal ribbons"),
     BRICKCRAFT_CITY("Brickcraft City", "Day/Night • 3D toy-brick skyline"),
+    BOTANICAL_TERRARIUM("Botanical Terrarium", "Day/Night • Glass conservatory & fireflies"),
+    ANALOG_SYNTH("Analog Synth", "Day/Night • Machined aluminum & LEDs"),
+    CELESTIAL_STAINED("Celestial Observatory", "Day/Night • Stained glass & astrolabe"),
     NEBULA_AURORA("Nebula Aurora", "Mockup #3 • Cyan-violet aurora ribbons"),
     EMERALD_GLASS("Emerald Glass", "Mockup #4 • Luminous sage glass orbs"),
     SUNLIT_ATRIUM("Sunlit Atrium", "Day/Night • Window light"),
@@ -386,6 +411,7 @@ data class LauncherPrefs(
     val appLanguage: AppLanguage = AppLanguage.SYSTEM,
     val clockStyle: ClockStyle = ClockStyle.AUTO_MATCH,
     val t9ThemeStyle: T9ThemeStyle = T9ThemeStyle.AUTO_MATCH,
+    val glassMaterial: GlassMaterial = GlassMaterial.LIQUID_CRYSTAL,
 ) {
     companion object {
         const val GOOGLE_WEATHER_APP_ID = "__spine_google_weather__"

@@ -657,6 +657,7 @@ internal fun T9GlassKeycapMatrix(
             listOf("*" to "", "0" to "+", "BACK" to "")
         )
 
+        val keypadView = androidx.compose.ui.platform.LocalView.current
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             keypadRows.forEachIndexed { rowIdx, rowKeys ->
                 Row(
@@ -674,7 +675,7 @@ internal fun T9GlassKeycapMatrix(
                             t9Theme = t9Theme,
                             keySeed = rowIdx * 3 + colIdx,
                             onClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                SpineHaptics.tick(keypadView)
                                 when (primary) {
                                     "*" -> onDigitsChange("")
                                     "BACK" -> if (t9Digits.isNotEmpty()) onDigitsChange(t9Digits.dropLast(1))
@@ -683,7 +684,7 @@ internal fun T9GlassKeycapMatrix(
                             },
                             onLongClick = {
                                 if (primary == "BACK" || primary == "*") {
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    SpineHaptics.heavy(keypadView)
                                     onDigitsChange("")
                                 }
                             },

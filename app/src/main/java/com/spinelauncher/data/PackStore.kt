@@ -127,6 +127,57 @@ object PackStore {
             accentHex = "#FBBF24",
             tags = listOf("85 Icons", "3D Toy Bricks", "Day/Night Bundle"),
             bundledWallpaper = "BRICKCRAFT_CITY"
+        ),
+        StorePackEntry(
+            id = "spine-botanical",
+            name = "Spine Botanical",
+            packageName = "com.spinelauncher.pack.botanical",
+            versionCode = 1L,
+            versionName = "1.0",
+            author = "Spine Studio",
+            description = "85 luminous 3D glass terrarium icons with emerald moss & amber glow, paired with Sunlit Conservatory Day & Firefly Terrarium Night wallpapers.",
+            iconCount = 85,
+            sizeBytes = 2231503L,
+            sha256 = "1cbcfdb4b1a42e6952dbb323dc9a03ab82e296fc53da30522e2d85554ae833ff",
+            downloadUrl = "https://raw.githubusercontent.com/JD011089/spine-launcher/pack-store-apks/Spine_Botanical_v1.apk",
+            previewUrl = "https://raw.githubusercontent.com/JD011089/spine-launcher/main/pack-store/previews/spine-botanical.webp",
+            accentHex = "#34D399",
+            tags = listOf("85 Icons", "3D Glass Terrarium", "Day/Night Bundle"),
+            bundledWallpaper = "BOTANICAL_TERRARIUM"
+        ),
+        StorePackEntry(
+            id = "spine-synth",
+            name = "Spine Analog Synth",
+            packageName = "com.spinelauncher.pack.synth",
+            versionCode = 1L,
+            versionName = "1.0",
+            author = "Spine Studio",
+            description = "85 tactile brushed-aluminum & smoked polycarbonate pocket-synth hardware icons with glowing orange/cyan LEDs and matching Day/Night studio wallpapers.",
+            iconCount = 85,
+            sizeBytes = 1170639L,
+            sha256 = "7d00f63653f22cec45fbff7472f89188495beb69fd3e5f3a036627dd252eef88",
+            downloadUrl = "https://raw.githubusercontent.com/JD011089/spine-launcher/pack-store-apks/Spine_Synth_v1.apk",
+            previewUrl = "https://raw.githubusercontent.com/JD011089/spine-launcher/main/pack-store/previews/spine-synth.webp",
+            accentHex = "#FB923C",
+            tags = listOf("85 Icons", "Tactile Hardware", "Day/Night Bundle"),
+            bundledWallpaper = "ANALOG_SYNTH"
+        ),
+        StorePackEntry(
+            id = "spine-celestial",
+            name = "Spine Celestial",
+            packageName = "com.spinelauncher.pack.celestial",
+            versionCode = 1L,
+            versionName = "1.0",
+            author = "Spine Studio",
+            description = "85 backlit opalescent stained-glass & brushed-gold cloisonné medallions paired with Sunlit Cathedral Day & Midnight Observatory Night wallpapers.",
+            iconCount = 85,
+            sizeBytes = 3263695L,
+            sha256 = "af748f7f10d76c69afb58c66355be9c596821da20d0a9a4bbd7f17dc80b14504",
+            downloadUrl = "https://raw.githubusercontent.com/JD011089/spine-launcher/pack-store-apks/Spine_Celestial_v1.apk",
+            previewUrl = "https://raw.githubusercontent.com/JD011089/spine-launcher/main/pack-store/previews/spine-celestial.webp",
+            accentHex = "#FBBF24",
+            tags = listOf("85 Icons", "Stained Glass", "Day/Night Bundle"),
+            bundledWallpaper = "CELESTIAL_STAINED"
         )
     )
 

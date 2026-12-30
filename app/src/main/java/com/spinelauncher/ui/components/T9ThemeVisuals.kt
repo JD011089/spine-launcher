@@ -97,9 +97,97 @@ internal data class T9VisualTheme(
 )
 
 @Composable
-internal fun rememberT9VisualTheme(style: T9ThemeStyle, isLight: Boolean): T9VisualTheme {
-    return remember(style, isLight) {
-        buildT9VisualTheme(style, isLight)
+internal fun rememberT9VisualTheme(
+    style: T9ThemeStyle,
+    isLight: Boolean,
+    glassMaterial: com.spinelauncher.data.GlassMaterial = com.spinelauncher.data.GlassMaterial.LIQUID_CRYSTAL
+): T9VisualTheme {
+    return remember(style, isLight, glassMaterial) {
+        applyT9GlassMaterial(buildT9VisualTheme(style, isLight), glassMaterial)
+    }
+}
+
+private fun applyT9GlassMaterial(
+    base: T9VisualTheme,
+    material: com.spinelauncher.data.GlassMaterial
+): T9VisualTheme {
+    val isLight = base.isLight
+    val accent = base.accentBright
+    return when (material) {
+        com.spinelauncher.data.GlassMaterial.FROSTED -> base
+
+        com.spinelauncher.data.GlassMaterial.LIQUID_CRYSTAL -> {
+            val scrim = if (isLight) {
+                Brush.verticalGradient(listOf(Color(0x30EEF6FC), Color(0x46E0EEF8), Color(0x5CD4E6F4)))
+            } else {
+                Brush.verticalGradient(listOf(Color(0x56060C14), Color(0x6E070E18), Color(0x82050A12)))
+            }
+            val heroFill = if (isLight) {
+                Brush.verticalGradient(listOf(Color(0x58FFFFFF), Color(0x28E2F1FA), accent.copy(alpha = 0.12f)))
+            } else {
+                Brush.verticalGradient(listOf(Color(0x30FFFFFF), Color(0x160C1522), accent.copy(alpha = 0.14f)))
+            }
+            val keyFill = if (isLight) {
+                Brush.verticalGradient(listOf(Color(0x48FFFFFF), Color(0x1EE2F1FA)))
+            } else {
+                Brush.verticalGradient(listOf(Color(0x26FFFFFF), Color(0x100A1420), accent.copy(alpha = 0.08f)))
+            }
+            val queryFill = if (isLight) {
+                Brush.verticalGradient(listOf(Color(0x52FFFFFF), Color(0x26E2F1FA)))
+            } else {
+                Brush.verticalGradient(listOf(Color(0x2AFFFFFF), Color(0x140C1522)))
+            }
+            val crystalRim = Brush.linearGradient(
+                listOf(
+                    Color.White.copy(alpha = if (isLight) 0.96f else 0.78f),
+                    accent.copy(alpha = if (isLight) 0.55f else 0.62f),
+                    Color.White.copy(alpha = if (isLight) 0.72f else 0.34f)
+                )
+            )
+            base.copy(
+                scrimBrush = scrim,
+                heroFill = heroFill,
+                heroBorder = crystalRim,
+                keyFill = keyFill,
+                keyBorderTop = Color.White.copy(alpha = if (isLight) 0.96f else 0.72f),
+                keyBorderBot = accent.copy(alpha = if (isLight) 0.48f else 0.44f),
+                queryFill = queryFill,
+                switcherFill = queryFill,
+                medallionFill = keyFill,
+                medallionBorder = Color.White.copy(alpha = if (isLight) 0.92f else 0.66f)
+            )
+        }
+
+        com.spinelauncher.data.GlassMaterial.GHOST_CLEAR -> {
+            val scrim = if (isLight) {
+                Brush.verticalGradient(listOf(Color(0x1EFFFFFF), Color(0x32E8F2F8), Color(0x44DCEBF4)))
+            } else {
+                Brush.verticalGradient(listOf(Color(0x38050A10), Color(0x4E050A10), Color(0x6404080E)))
+            }
+            val ghostFill = if (isLight) {
+                Brush.verticalGradient(listOf(Color(0x24FFFFFF), Color(0x10FFFFFF)))
+            } else {
+                Brush.verticalGradient(listOf(Color(0x12FFFFFF), Color(0x06FFFFFF)))
+            }
+            val ghostRim = Brush.verticalGradient(
+                listOf(
+                    Color.White.copy(alpha = if (isLight) 0.72f else 0.44f),
+                    Color.White.copy(alpha = if (isLight) 0.28f else 0.14f)
+                )
+            )
+            base.copy(
+                scrimBrush = scrim,
+                heroFill = ghostFill,
+                heroBorder = ghostRim,
+                keyFill = ghostFill,
+                keyBorderTop = Color.White.copy(alpha = if (isLight) 0.72f else 0.42f),
+                keyBorderBot = Color.White.copy(alpha = if (isLight) 0.24f else 0.14f),
+                queryFill = ghostFill,
+                switcherFill = ghostFill,
+                medallionFill = ghostFill,
+                medallionBorder = Color.White.copy(alpha = if (isLight) 0.64f else 0.36f)
+            )
+        }
     }
 }
 

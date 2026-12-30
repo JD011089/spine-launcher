@@ -66,6 +66,7 @@ data class SpinePalette(
     val onAccentContainer: Color = Color(0xFF0A2016),
     val secondaryContainer: Color = Color(0xFFDDE5DF),
     val onSecondaryContainer: Color = Color(0xFF19241E),
+    val glassMaterial: com.spinelauncher.data.GlassMaterial = com.spinelauncher.data.GlassMaterial.LIQUID_CRYSTAL,
 )
 
 private val SpineExpressiveShapes = Shapes(
@@ -334,7 +335,174 @@ private fun applyBundleCenterpieceStyle(
                 onAccentContainer = Color(0xFFBAE6FD)
             )
         }
+        StudioWallpaper.BOTANICAL_TERRARIUM -> if (isLight) {
+            val card = Color(0xFFF3FBF6)
+            val surf = Color(0xFFE6F6EC)
+            val emerald = Color(0xFF059669)
+            val ink = Color(0xFF0D281E)
+            base.copy(
+                ink = ink,
+                inkMuted = ink.copy(alpha = 0.74f),
+                inkFaint = ink.copy(alpha = 0.45f),
+                glassSurface = surf.copy(alpha = (0.72f + 0.20f * g).coerceIn(0.72f, 0.92f)),
+                glassCard = card.copy(alpha = (0.86f + 0.10f * g).coerceIn(0.86f, 0.96f)),
+                glassBorder = Color(0xFF10B981).copy(alpha = 0.56f),
+                glassActiveBorder = emerald.copy(alpha = 0.92f),
+                accent = emerald,
+                onAccent = Color.White,
+                accentContainer = Color(0xFFD1FAE5),
+                onAccentContainer = Color(0xFF064E3B)
+            )
+        } else {
+            val card = Color(0xFF081C16)
+            val surf = Color(0xFF0E2920)
+            val firefly = Color(0xFFFACC15)
+            val ink = Color(0xFFECFDF5)
+            base.copy(
+                ink = ink,
+                inkMuted = ink.copy(alpha = 0.78f),
+                inkFaint = ink.copy(alpha = 0.46f),
+                glassSurface = surf.copy(alpha = (0.64f + 0.26f * g).coerceIn(0.64f, 0.90f)),
+                glassCard = card.copy(alpha = (0.84f + 0.12f * g).coerceIn(0.84f, 0.96f)),
+                glassBorder = Color(0xFF34D399).copy(alpha = 0.52f),
+                glassActiveBorder = firefly.copy(alpha = 0.92f),
+                accent = firefly,
+                onAccent = Color(0xFF1A1405),
+                accentContainer = Color(0xFF064E3B),
+                onAccentContainer = Color(0xFFA7F3D0)
+            )
+        }
+        StudioWallpaper.ANALOG_SYNTH -> if (isLight) {
+            val card = Color(0xFFF6F6F7)
+            val surf = Color(0xFFE9E9EC)
+            val safetyOrange = Color(0xFFEA580C)
+            val ink = Color(0xFF18181B)
+            base.copy(
+                ink = ink,
+                inkMuted = ink.copy(alpha = 0.74f),
+                inkFaint = ink.copy(alpha = 0.45f),
+                glassSurface = surf.copy(alpha = (0.76f + 0.18f * g).coerceIn(0.76f, 0.94f)),
+                glassCard = card.copy(alpha = (0.88f + 0.08f * g).coerceIn(0.88f, 0.96f)),
+                glassBorder = Color(0xFF71717A).copy(alpha = 0.45f),
+                glassActiveBorder = safetyOrange.copy(alpha = 0.92f),
+                accent = safetyOrange,
+                onAccent = Color.White,
+                accentContainer = Color(0xFFFFEDD5),
+                onAccentContainer = Color(0xFF7C2D12)
+            )
+        } else {
+            val card = Color(0xFF141418)
+            val surf = Color(0xFF1E1E24)
+            val ledAmber = Color(0xFFFB923C)
+            val ink = Color(0xFFFAFAFA)
+            base.copy(
+                ink = ink,
+                inkMuted = ink.copy(alpha = 0.78f),
+                inkFaint = ink.copy(alpha = 0.46f),
+                glassSurface = surf.copy(alpha = (0.68f + 0.24f * g).coerceIn(0.68f, 0.92f)),
+                glassCard = card.copy(alpha = (0.86f + 0.10f * g).coerceIn(0.86f, 0.96f)),
+                glassBorder = Color(0xFF22D3EE).copy(alpha = 0.48f),
+                glassActiveBorder = ledAmber.copy(alpha = 0.92f),
+                accent = ledAmber,
+                onAccent = Color(0xFF1A0D04),
+                accentContainer = Color(0xFF27272A),
+                onAccentContainer = Color(0xFFFED7AA)
+            )
+        }
+        StudioWallpaper.CELESTIAL_STAINED -> if (isLight) {
+            val card = Color(0xFFFFFBF2)
+            val surf = Color(0xFFF3F0FA)
+            val royalGold = Color(0xFFB45309)
+            val ink = Color(0xFF1E1B4B)
+            base.copy(
+                ink = ink,
+                inkMuted = ink.copy(alpha = 0.74f),
+                inkFaint = ink.copy(alpha = 0.45f),
+                glassSurface = surf.copy(alpha = (0.72f + 0.20f * g).coerceIn(0.72f, 0.92f)),
+                glassCard = card.copy(alpha = (0.86f + 0.10f * g).coerceIn(0.86f, 0.96f)),
+                glassBorder = Color(0xFFD97706).copy(alpha = 0.56f),
+                glassActiveBorder = royalGold.copy(alpha = 0.92f),
+                accent = royalGold,
+                onAccent = Color.White,
+                accentContainer = Color(0xFFFEF3C7),
+                onAccentContainer = Color(0xFF78350F)
+            )
+        } else {
+            val card = Color(0xFF110F29)
+            val surf = Color(0xFF1B173D)
+            val astrolabeGold = Color(0xFFFBBF24)
+            val ink = Color(0xFFFEFCE8)
+            base.copy(
+                ink = ink,
+                inkMuted = ink.copy(alpha = 0.78f),
+                inkFaint = ink.copy(alpha = 0.46f),
+                glassSurface = surf.copy(alpha = (0.64f + 0.26f * g).coerceIn(0.64f, 0.90f)),
+                glassCard = card.copy(alpha = (0.84f + 0.12f * g).coerceIn(0.84f, 0.96f)),
+                glassBorder = astrolabeGold.copy(alpha = 0.54f),
+                glassActiveBorder = Color(0xFF38BDF8).copy(alpha = 0.92f),
+                accent = astrolabeGold,
+                onAccent = Color(0xFF1C1304),
+                accentContainer = Color(0xFF312E81),
+                onAccentContainer = Color(0xFFFEF3C7)
+            )
+        }
         else -> base
+    }
+}
+
+private fun applyGlassMaterial(
+    base: SpinePalette,
+    material: com.spinelauncher.data.GlassMaterial,
+    isLight: Boolean,
+    glassStrength: Float
+): SpinePalette {
+    val g = glassStrength.coerceIn(0.2f, 1f)
+    return when (material) {
+        com.spinelauncher.data.GlassMaterial.FROSTED -> base.copy(glassMaterial = material)
+
+        com.spinelauncher.data.GlassMaterial.LIQUID_CRYSTAL -> {
+            val surfAlpha = if (isLight) (0.18f + 0.16f * g).coerceIn(0.18f, 0.34f)
+            else (0.10f + 0.12f * g).coerceIn(0.10f, 0.22f)
+            val cardAlpha = if (isLight) (0.50f + 0.18f * g).coerceIn(0.50f, 0.68f)
+            else (0.38f + 0.18f * g).coerceIn(0.38f, 0.56f)
+            val scrimAlpha = if (isLight) (0.42f + 0.16f * g).coerceIn(0.42f, 0.58f)
+            else (0.36f + 0.16f * g).coerceIn(0.36f, 0.52f)
+            val scrubAlpha = if (isLight) (0.22f + 0.14f * g).coerceIn(0.22f, 0.36f)
+            else (0.14f + 0.14f * g).coerceIn(0.14f, 0.28f)
+            val crystalRim = if (isLight) {
+                lerp(Color.White, base.glassBorder.copy(alpha = 1f), 0.25f).copy(alpha = 0.92f)
+            } else {
+                lerp(Color.White, base.accent, 0.22f).copy(alpha = 0.56f)
+            }
+            base.copy(
+                glassSurface = base.glassSurface.copy(alpha = surfAlpha),
+                glassCard = base.glassCard.copy(alpha = cardAlpha),
+                glassBorder = crystalRim,
+                drawerScrim = base.drawerScrim.copy(alpha = scrimAlpha),
+                scrubberPillBg = base.scrubberPillBg.copy(alpha = scrubAlpha),
+                glassMaterial = material
+            )
+        }
+
+        com.spinelauncher.data.GlassMaterial.GHOST_CLEAR -> {
+            val surfAlpha = if (isLight) (0.08f + 0.06f * g).coerceIn(0.08f, 0.14f)
+            else (0.04f + 0.05f * g).coerceIn(0.04f, 0.09f)
+            val cardAlpha = if (isLight) (0.34f + 0.14f * g).coerceIn(0.34f, 0.48f)
+            else (0.24f + 0.12f * g).coerceIn(0.24f, 0.36f)
+            val scrimAlpha = if (isLight) (0.30f + 0.14f * g).coerceIn(0.30f, 0.44f)
+            else (0.24f + 0.14f * g).coerceIn(0.24f, 0.38f)
+            val scrubAlpha = if (isLight) (0.12f + 0.08f * g).coerceIn(0.12f, 0.20f)
+            else (0.08f + 0.08f * g).coerceIn(0.08f, 0.16f)
+            val ghostRim = if (isLight) Color.White.copy(alpha = 0.68f) else Color.White.copy(alpha = 0.36f)
+            base.copy(
+                glassSurface = base.glassSurface.copy(alpha = surfAlpha),
+                glassCard = base.glassCard.copy(alpha = cardAlpha),
+                glassBorder = ghostRim,
+                drawerScrim = base.drawerScrim.copy(alpha = scrimAlpha),
+                scrubberPillBg = base.scrubberPillBg.copy(alpha = scrubAlpha),
+                glassMaterial = material
+            )
+        }
     }
 }
 
@@ -342,6 +510,7 @@ private fun applyBundleCenterpieceStyle(
 fun SpineTheme(
     isLight: Boolean,
     glassStrength: Float = 0.65f,
+    glassMaterial: com.spinelauncher.data.GlassMaterial = com.spinelauncher.data.GlassMaterial.LIQUID_CRYSTAL,
     materialYouEnabled: Boolean = true,
     bundleStyle: StudioWallpaper? = null,
     isSpanish: Boolean = false,
@@ -356,9 +525,15 @@ fun SpineTheme(
         null
     }
     val m3ColorScheme = dynamicScheme ?: fallbackM3Scheme(isLight)
-    val target = applyBundleCenterpieceStyle(
+    val bundled = applyBundleCenterpieceStyle(
         base = buildPalette(isLight, glassStrength, dynamicScheme),
         bundleStyle = bundleStyle,
+        isLight = isLight,
+        glassStrength = glassStrength
+    )
+    val target = applyGlassMaterial(
+        base = bundled,
+        material = glassMaterial,
         isLight = isLight,
         glassStrength = glassStrength
     )
@@ -465,6 +640,9 @@ fun SpineArchitecturalBackdrop(
         StudioWallpaper.KINTSUGI_PORCELAIN -> KintsugiPorcelainBackdrop(effectiveLight, modifier)
         StudioWallpaper.GLASS_AURA -> GlassAuraBackdrop(effectiveLight, modifier)
         StudioWallpaper.BRICKCRAFT_CITY -> BrickcraftCityBackdrop(effectiveLight, modifier)
+        StudioWallpaper.BOTANICAL_TERRARIUM -> BotanicalTerrariumBackdrop(effectiveLight, modifier)
+        StudioWallpaper.ANALOG_SYNTH -> AnalogSynthBackdrop(effectiveLight, modifier)
+        StudioWallpaper.CELESTIAL_STAINED -> CelestialStainedBackdrop(effectiveLight, modifier)
         StudioWallpaper.NEBULA_AURORA -> NebulaAuroraBackdrop(effectiveLight, modifier)
         StudioWallpaper.EMERALD_GLASS -> EmeraldGlassBackdrop(effectiveLight, modifier)
         StudioWallpaper.SUNLIT_ATRIUM -> SunlitAtriumBackdrop(effectiveLight, modifier)
@@ -872,6 +1050,42 @@ private fun BrickcraftCityBackdrop(isLight: Boolean, modifier: Modifier) {
     Image(
         painter = painterResource(
             id = if (isLight) R.drawable.wp_brickcraft_city_light else R.drawable.wp_brickcraft_city_dark
+        ),
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = modifier.fillMaxSize()
+    )
+}
+
+@Composable
+private fun BotanicalTerrariumBackdrop(isLight: Boolean, modifier: Modifier) {
+    Image(
+        painter = painterResource(
+            id = if (isLight) R.drawable.wp_botanical_terrarium_light else R.drawable.wp_botanical_terrarium_dark
+        ),
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = modifier.fillMaxSize()
+    )
+}
+
+@Composable
+private fun AnalogSynthBackdrop(isLight: Boolean, modifier: Modifier) {
+    Image(
+        painter = painterResource(
+            id = if (isLight) R.drawable.wp_analog_synth_light else R.drawable.wp_analog_synth_dark
+        ),
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = modifier.fillMaxSize()
+    )
+}
+
+@Composable
+private fun CelestialStainedBackdrop(isLight: Boolean, modifier: Modifier) {
+    Image(
+        painter = painterResource(
+            id = if (isLight) R.drawable.wp_celestial_stained_light else R.drawable.wp_celestial_stained_dark
         ),
         contentDescription = null,
         contentScale = ContentScale.Crop,

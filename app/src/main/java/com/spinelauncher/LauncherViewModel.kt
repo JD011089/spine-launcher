@@ -127,6 +127,7 @@ data class LauncherUiState(
     val activeStudioWallpaper: StudioWallpaper = StudioWallpaper.SUNLIT_ATRIUM,
     val hasCustomDayPhoto: Boolean = false,
     val hasCustomNightPhoto: Boolean = false,
+    val wallpaperMood: com.spinelauncher.data.WallpaperMoodAnalysis? = null,
     val activeAlerts: List<NotificationPeekItem> = emptyList(),
     val notificationServiceConnected: Boolean = false,
     val accessibilityConnected: Boolean = false,
@@ -286,6 +287,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     private var lastAutoAppliedLightMode: Boolean? = null
+    private val customPhotoMoods = MutableStateFlow<Pair<com.spinelauncher.data.WallpaperMoodAnalysis?, com.spinelauncher.data.WallpaperMoodAnalysis?>>(null to null)
 
     private fun readSystemDarkMode(): Boolean {
         val nightFlags = getApplication<Application>().resources.configuration.uiMode and
@@ -364,6 +366,12 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             hasCustomDayPhoto = StudioWallpaperManager.hasCustomPhotoWallpaper(ctx, isDay = true),
             hasCustomNightPhoto = StudioWallpaperManager.hasCustomPhotoWallpaper(ctx, isDay = false)
         )
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                customPhotoMoods.value = StudioWallpaperManager.analyzeCustomPhotoWallpaper(ctx, isDay = true) to
+                    StudioWallpaperManager.analyzeCustomPhotoWallpaper(ctx, isDay = false)
+            }
+        }
         SpineNotificationService.ensureBoundOrRefresh(ctx)
 
         viewModelScope.launch {
@@ -495,8 +503,12 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     private val permsAndEcosystemFlow = combine(
         permissionState,
-        deviceEcosystemRepo.state
-    ) { perms, eco -> perms to eco }
+        deviceEcosystemRepo.state,
+        glanceRepo.wallpaperMood,
+        customPhotoMoods
+    ) { perms, eco, sysMood, photoMoods ->
+        WallpaperAndPerms(perms, eco, sysMood, photoMoods)
+    }
 
     private val hardwareFlow = combine(
         torchController.isTorchOn,
@@ -504,8 +516,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         installedPacks,
         AccessibilityBridge.isEnabled,
         permsAndEcosystemFlow
-    ) { torchOn, timer, packs, accessibility, (perms, eco) ->
-        HardwareSignals(torchOn, timer, packs, accessibility, perms, eco)
+    ) { torchOn, timer, packs, accessibility, wp ->
+        HardwareSignals(torchOn, timer, packs, accessibility, wp.perms, wp.eco, wp.sysMood, wp.photoMoods)
     }
 
     val uiState: StateFlow<LauncherUiState> = combine(
@@ -663,6 +675,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             activeStudioWallpaper = activeStudioWallpaper,
             hasCustomDayPhoto = ui.hasCustomDayPhoto,
             hasCustomNightPhoto = ui.hasCustomNightPhoto,
+            wallpaperMood = (if (isLight) hw.photoMoods.first else hw.photoMoods.second)
+                ?.takeIf { core.prefs.autoDayNightWallpaperPair && core.prefs.useSystemWallpaper }
+                ?: hw.sysMood,
             activeAlerts = live.activeAlerts,
             notificationServiceConnected = live.connected,
             accessibilityConnected = hw.accessibility,
@@ -1088,6 +1103,12 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         showStatusToast("Focus timer reset to 15:00")
     }
 
+    fun setTimerDurationMinutes(minutes: Int) {
+        val clamped = minutes.coerceIn(5, 60)
+        timerJob?.cancel()
+        timerState.value = TimerState(secondsRemaining = clamped * 60, isRunning = false, endTimeMillis = null)
+    }
+
     fun setEditingQuickNote(editing: Boolean) {
         interaction.value = interaction.value.copy(isEditingQuickNote = editing, isAddingFocusTask = false)
     }
@@ -1201,6 +1222,12 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     fun setT9ThemeStyle(style: com.spinelauncher.data.T9ThemeStyle) {
         viewModelScope.launch {
             prefsRepo.setT9ThemeStyle(style)
+        }
+    }
+
+    fun setGlassMaterial(material: com.spinelauncher.data.GlassMaterial) {
+        viewModelScope.launch {
+            prefsRepo.setGlassMaterial(material)
         }
     }
 
@@ -1463,6 +1490,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     fun toggleMediaPlayPause() = NotificationStateHub.toggleMediaPlayPause()
     fun skipMediaNext() = NotificationStateHub.skipMediaNext()
     fun skipMediaPrevious() = NotificationStateHub.skipMediaPrevious()
+    fun seekMediaTo(positionMs: Long) = NotificationStateHub.seekMediaTo(positionMs)
 
     fun expandNotificationShade() {
         if (uiState.value.prefs.swipeDownForShade) {
@@ -1755,6 +1783,14 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                     hasCustomDayPhoto = if (isDay) true else interaction.value.hasCustomDayPhoto,
                     hasCustomNightPhoto = if (!isDay) true else interaction.value.hasCustomNightPhoto
                 )
+                val analyzed = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    com.spinelauncher.data.StudioWallpaperManager.analyzeCustomPhotoWallpaper(ctx, isDay = isDay)
+                }
+                customPhotoMoods.value = if (isDay) {
+                    analyzed to customPhotoMoods.value.second
+                } else {
+                    customPhotoMoods.value.first to analyzed
+                }
                 val matchesNow = (isDay && current.isLightMode) || (!isDay && !current.isLightMode)
                 if (matchesNow && current.prefs.autoDayNightWallpaperPair && current.prefs.useSystemWallpaper) {
                     com.spinelauncher.data.StudioWallpaperManager.applyCustomPhotoWallpaper(
@@ -2332,12 +2368,21 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         val weather: WeatherReport
     )
 
+    private data class WallpaperAndPerms(
+        val perms: PermissionSnapshot,
+        val eco: com.spinelauncher.data.DeviceEcosystemState,
+        val sysMood: com.spinelauncher.data.WallpaperMoodAnalysis?,
+        val photoMoods: Pair<com.spinelauncher.data.WallpaperMoodAnalysis?, com.spinelauncher.data.WallpaperMoodAnalysis?>
+    )
+
     private data class HardwareSignals(
         val torchOn: Boolean,
         val timer: TimerState,
         val packs: List<IconPackInfo>,
         val accessibility: Boolean,
         val perms: PermissionSnapshot,
-        val ecosystem: com.spinelauncher.data.DeviceEcosystemState
+        val ecosystem: com.spinelauncher.data.DeviceEcosystemState,
+        val sysMood: com.spinelauncher.data.WallpaperMoodAnalysis?,
+        val photoMoods: Pair<com.spinelauncher.data.WallpaperMoodAnalysis?, com.spinelauncher.data.WallpaperMoodAnalysis?>
     )
 }

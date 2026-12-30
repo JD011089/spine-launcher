@@ -6,7 +6,7 @@ package com.spinelauncher.data
  * Replace these items with each new release to keep the changelog clean and focused.
  */
 object LatestReleaseNotes {
-    const val VERSION_LABEL = "v2.5.14"
+    const val VERSION_LABEL = "v2.5.15"
 
     data class Highlight(
         val title: String,
@@ -15,20 +15,20 @@ object LatestReleaseNotes {
 
     val highlights: List<Highlight> = listOf(
         Highlight(
-            title = "6 Bespoke Wallpaper-Matched Clocks",
-            summary = "Auto-Match pairs a custom architectural clock to your active wallpaper across all 5 home layouts — Molten Split, Aurora Mask, Glass Capsules, Solar Eclipse, Kintsugi Seal, and Brickcraft 3D — or pick any design manually under Settings → Appearance → Clock design."
+            title = "4-World Spine Standby + Nightstand Sleep Shield",
+            summary = "Turn your charging phone into an interactive 4-world Standby lock screen (Orbital Astrolabe, Vinyl Turntable Deck, 3D Split-Flap + Weather Terrarium, and Holographic Pulse Horizon) with automatic Ambient-Light Sensor OLED Sleep Shield (pure #000000 black + zero-blue-light Circadian Red at 3% brightness), 5-second Tap-to-Peek, 60-second burn-in drift, and an instant live preview under Settings → Charging."
         ),
         Highlight(
-            title = "Holographic Split-Stage T9 Menu + Alert Peek",
-            summary = "Your T9 drawer now features a floating Hero Match Card with accent matched-letter highlighting, a live inline notification preview with 1-tap Open/Reply whenever the top app has an unread alert, and a scrollable horizontal circular icon carousel for your next matches."
+            title = "3 New Flagship Day/Night Bundles in the Icon Store",
+            summary = "Explore 3 brand-new studio bundles — Spine Botanical Terrarium, Spine Analog Synth Hardware, and Spine Celestial Observatory — each with 85 custom 3D icons in the built-in Icon Store plus matching Day/Night wallpapers, palettes, Living Clocks, and T9 themes."
         ),
         Highlight(
-            title = "Wallpaper & Bundle-Matched T9 Themes",
-            summary = "Your T9 keypad, hero card, and carousel automatically match your active wallpaper and setup bundle — including 3D studded Brickcraft keycaps, 24k gold-vein Kintsugi Porcelain, Liquid Prism, Volumetric Aurora, Solar Eclipse, and Obsidian Silk — with Default Glass always one tap away under Settings → Appearance → T9 menu design."
+            title = "Living Depth Clocks + Smart Wallpaper Mood Analyzer",
+            summary = "All 6 bespoke clocks now feature layered animated worlds behind and in front of the digits (clouds, balloons, embers, aurora veils, orbiting moons, gold petals), and an on-device Wallpaper Mood Analyzer automatically pairs the best Living Clock and T9 theme to any system wallpaper or custom photo."
         ),
         Highlight(
-            title = "Music Pill Live Playback Timer Fix",
-            summary = "Fixed an issue where the Music Pill under the clock could tick 0:01–0:02 and reset back to 0:00 on certain devices and players. Live elapsed time now stays rock-solid across MediaSession updates while still respecting seeks, pauses, and track changes."
+            title = "System-Wide Liquid Crystal Glass & Tactile Polish",
+            summary = "Choose Liquid Crystal, Ghost Clear, or Frosted glass across the launcher under Settings → Appearance, enjoy optical specular glass bevels and crisp Android 12+ haptic detents, a high-contrast Liquid Crystal Long-Press Popover (with native shortcuts, unread peek + inline quick reply, and Sub-Tray/Rename/Hide/App Info orbs), and horizontal scrubbing right on the Center Dial for Music and adjustable 5m–60m Focus Timers."
         )
     )
 }

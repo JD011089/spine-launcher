@@ -170,9 +170,10 @@ fun SpineDrawerScreen(
         pref = prefs.t9ThemeStyle,
         wallpaper = activeWallpaper,
         useSystemWallpaper = prefs.useSystemWallpaper,
-        iconPackPackage = prefs.iconPackPackage
+        iconPackPackage = prefs.iconPackPackage,
+        analyzedStyle = state.wallpaperMood?.t9ThemeStyle
     )
-    val t9Theme = rememberT9VisualTheme(resolvedT9Style, palette.isLight)
+    val t9Theme = rememberT9VisualTheme(resolvedT9Style, palette.isLight, palette.glassMaterial)
 
     Box(
         modifier = modifier

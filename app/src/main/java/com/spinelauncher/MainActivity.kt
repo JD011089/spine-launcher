@@ -395,6 +395,7 @@ internal fun SpineLauncherRoot(
     var pendingUpdate by remember { mutableStateOf<com.spinelauncher.data.GitHubReleaseInfo?>(null) }
     var showMediaAccess by remember { mutableStateOf(false) }
     var showAccessibilityDisclosure by remember { mutableStateOf(false) }
+    var showStandbyPreview by remember { mutableStateOf(false) }
     val handleQuickAction: (com.spinelauncher.data.QuickActionType) -> Unit = { action ->
         when (action) {
             com.spinelauncher.data.QuickActionType.VOICE_NOTE -> startVoiceNote()
@@ -411,6 +412,7 @@ internal fun SpineLauncherRoot(
 
     BackHandler(enabled = true) {
         when {
+            showStandbyPreview -> showStandbyPreview = false
             showAccessibilityDisclosure -> showAccessibilityDisclosure = false
             !state.prefs.hasCompletedOnboarding -> viewModel.completeOnboarding()
             state.mindfulPauseRequest != null -> viewModel.dismissMindfulPause()
@@ -467,6 +469,7 @@ internal fun SpineLauncherRoot(
     SpineTheme(
         isLight = state.isLightMode,
         glassStrength = state.prefs.glassStrength,
+        glassMaterial = state.prefs.glassMaterial,
         materialYouEnabled = state.prefs.materialYouEnabled,
         bundleStyle = if (state.prefs.matchBundleCenterpiece && !state.prefs.useSystemWallpaper) {
             state.activeStudioWallpaper
@@ -612,7 +615,12 @@ internal fun SpineLauncherRoot(
                                 onDoubleTapSleep = viewModel::triggerDoubleTapSleep,
                                 onOpenGoogleFeed = viewModel::openGoogleDiscoverFeed,
                                 onOpenSettings = { viewModel.setSettingsOpen(true) },
-                                onRequestEcosystemPermissions = requestEcosystemPermissions
+                                onRequestEcosystemPermissions = requestEcosystemPermissions,
+                                onRenameApp = viewModel::setRenamingApp,
+                                onToggleHideApp = viewModel::toggleHiddenApp,
+                                onReplyNotification = { key, text -> viewModel.sendInlineReply(key, text) },
+                                onMediaSeekTo = viewModel::seekMediaTo,
+                                onSetTimerDurationMinutes = viewModel::setTimerDurationMinutes
                             )
                             when (state.prefs.homeLayout) {
                                 HomeLayout.NEBULA_CONSOLE -> com.spinelauncher.ui.components.NebulaConsoleHomeScreen(
@@ -863,6 +871,7 @@ internal fun SpineLauncherRoot(
                     onSetAppLanguage = viewModel::setAppLanguage,
                     onSetClockStyle = viewModel::setClockStyle,
                     onSetT9ThemeStyle = viewModel::setT9ThemeStyle,
+                    onSetGlassMaterial = viewModel::setGlassMaterial,
                     onSetRailSide = viewModel::setRailSide,
                     onSetT9Option = viewModel::setT9Option,
                     onSetDrawerMode = viewModel::setDrawerMode,
@@ -967,8 +976,51 @@ internal fun SpineLauncherRoot(
                         }
                     },
                     onOpenIconStore = { isIconStoreOpen = true },
+                    onPreviewStandby = { showStandbyPreview = true },
                     onClose = { viewModel.setSettingsOpen(false) }
                     )
+                )
+            }
+
+            // Full-Screen Interactive Spine Standby Preview Overlay (4 Worlds + 3 AM Sleep Shield toggle)
+            AnimatedVisibility(
+                visible = showStandbyPreview,
+                enter = fadeIn(tween(240)),
+                exit = fadeOut(tween(180))
+            ) {
+                val standbyPrefs = remember(context) {
+                    context.getSharedPreferences("spine_standby_prefs", android.content.Context.MODE_PRIVATE)
+                }
+                val initialWorld = remember(showStandbyPreview) {
+                    runCatching { standbyPrefs.getInt("standby_world_index", 0) }.getOrDefault(0)
+                }
+                val nextAlarmText = remember(showStandbyPreview, state.clockBattery.timeText) {
+                    runCatching {
+                        val am = context.getSystemService(android.content.Context.ALARM_SERVICE) as? android.app.AlarmManager
+                        val next = am?.nextAlarmClock?.triggerTime ?: return@runCatching null
+                        val fmt = if (android.text.format.DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm a"
+                        java.text.SimpleDateFormat(fmt, java.util.Locale.getDefault()).format(java.util.Date(next))
+                    }.getOrNull()
+                }
+                val weatherSummary = state.weather?.let { "${it.tempDisplay}° ${it.condition}" }
+                com.spinelauncher.ui.components.SpineStandbyScreen(
+                    timeText = state.clockBattery.timeText,
+                    dateText = state.clockBattery.dateText,
+                    batteryPercent = state.clockBattery.batteryPercent,
+                    isFull = state.clockBattery.batteryPercent >= 100,
+                    nextAlarmText = nextAlarmText,
+                    weatherSummary = weatherSummary,
+                    nowPlaying = state.nowPlaying,
+                    isSleepShield = false,
+                    initialWorldIndex = initialWorld,
+                    isPreview = true,
+                    onWorldChanged = { idx ->
+                        runCatching { standbyPrefs.edit().putInt("standby_world_index", idx).apply() }
+                    },
+                    onMediaPrev = viewModel::skipMediaPrevious,
+                    onMediaPlayPause = viewModel::toggleMediaPlayPause,
+                    onMediaNext = viewModel::skipMediaNext,
+                    onDismiss = { showStandbyPreview = false }
                 )
             }
 
