@@ -155,14 +155,18 @@ fun SpineIconStoreScreen(
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
-                        text = "Spine Icon Store",
+                        text = if (com.spinelauncher.BuildConfig.IS_PLAY_BUILD) "Studio Theme Bundles" else "Spine Icon Store",
                         color = palette.ink,
                         fontSize = 19.sp,
                         fontWeight = FontWeight.Bold
                     )
                 }
                 Text(
-                    text = "${storeState.packs.size} curated packs • verified before install",
+                    text = if (com.spinelauncher.BuildConfig.IS_PLAY_BUILD) {
+                        "${storeState.packs.size} built-in Day/Night worlds • Clocks & T9 themes"
+                    } else {
+                        "${storeState.packs.size} curated packs • verified before install"
+                    },
                     color = palette.inkMuted,
                     fontSize = 11.sp
                 )
@@ -780,11 +784,19 @@ private fun StoreCtaButton(
     onDownload: () -> Unit,
     onApply: () -> Unit
 ) {
-    val (label, icon, isFilled) = when (status) {
-        PackInstallStatus.ACTIVE -> Triple("Active", Icons.Outlined.CheckCircle, false)
-        PackInstallStatus.INSTALLED -> Triple("Apply", Icons.Outlined.CheckCircle, true)
-        PackInstallStatus.UPDATE_AVAILABLE -> Triple("Update v$versionName", Icons.Outlined.SystemUpdate, true)
-        PackInstallStatus.NOT_INSTALLED -> Triple("Get Pack", Icons.Outlined.Download, true)
+    val isPlay = com.spinelauncher.BuildConfig.IS_PLAY_BUILD
+    val (label, icon, isFilled) = if (isPlay) {
+        when (status) {
+            PackInstallStatus.ACTIVE -> Triple("Active", Icons.Outlined.CheckCircle, false)
+            else -> Triple("Apply Bundle", Icons.Outlined.CheckCircle, true)
+        }
+    } else {
+        when (status) {
+            PackInstallStatus.ACTIVE -> Triple("Active", Icons.Outlined.CheckCircle, false)
+            PackInstallStatus.INSTALLED -> Triple("Apply", Icons.Outlined.CheckCircle, true)
+            PackInstallStatus.UPDATE_AVAILABLE -> Triple("Update v$versionName", Icons.Outlined.SystemUpdate, true)
+            PackInstallStatus.NOT_INSTALLED -> Triple("Get Pack", Icons.Outlined.Download, true)
+        }
     }
 
     val bg = if (isFilled) accent else accent.copy(alpha = 0.20f)
@@ -795,10 +807,14 @@ private fun StoreCtaButton(
             .clip(RoundedCornerShape(999.dp))
             .background(bg)
             .clickable(enabled = enabled && status != PackInstallStatus.ACTIVE) {
-                when (status) {
-                    PackInstallStatus.INSTALLED -> onApply()
-                    PackInstallStatus.NOT_INSTALLED, PackInstallStatus.UPDATE_AVAILABLE -> onDownload()
-                    PackInstallStatus.ACTIVE -> Unit
+                if (isPlay) {
+                    onApply()
+                } else {
+                    when (status) {
+                        PackInstallStatus.INSTALLED -> onApply()
+                        PackInstallStatus.NOT_INSTALLED, PackInstallStatus.UPDATE_AVAILABLE -> onDownload()
+                        PackInstallStatus.ACTIVE -> Unit
+                    }
                 }
             }
             .padding(horizontal = 15.dp, vertical = 9.dp),

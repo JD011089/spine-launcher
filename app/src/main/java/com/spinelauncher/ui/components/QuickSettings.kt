@@ -158,7 +158,8 @@ internal fun QuickSettings(
     var activeTab by remember { mutableStateOf(StudioSettingsTab.ICONS) }
     val results = remember(query) { SettingsSearchIndex.search(query) }
     val mint = settingsAccent
-    val updateAvailable = state.updateCheckResult is UpdateCheckResult.UpdateAvailable
+    val updateAvailable = !com.spinelauncher.BuildConfig.IS_PLAY_BUILD &&
+        state.updateCheckResult is UpdateCheckResult.UpdateAvailable
 
     BackHandler(enabled = query.isNotBlank()) { query = "" }
 
@@ -321,12 +322,13 @@ internal fun QuickSettings(
 
                     StudioSettingsTab.ICONS -> {
                         item {
+                            val isPlay = com.spinelauncher.BuildConfig.IS_PLAY_BUILD
                             StudioSectionRow(
                                 icon = Icons.Outlined.Storefront,
                                 tint = Color(0xFF34D399),
-                                title = "Spine Icon Store",
-                                subtitle = "Browse & download 6 official 3D Day/Night bundles",
-                                pill = "Open Store",
+                                title = if (isPlay) "Studio Theme Bundles" else "Spine Icon Store",
+                                subtitle = if (isPlay) "Apply 6 built-in 3D Day/Night worlds, clocks & T9 themes" else "Browse & download 6 official 3D Day/Night bundles",
+                                pill = if (isPlay) "Browse" else "Open Store",
                                 highlighted = true,
                                 onClick = {
                                     SpineHaptics.confirm(view)
@@ -541,11 +543,16 @@ internal fun QuickSettings(
                             )
                         }
                         item {
+                            val isPlay = com.spinelauncher.BuildConfig.IS_PLAY_BUILD
                             StudioSectionRow(
                                 icon = Icons.Outlined.SystemUpdate,
                                 tint = if (updateAvailable) Color(0xFF34D399) else Color(0xFF94A3B8),
-                                title = "Updates, Backup & About",
-                                subtitle = if (updateAvailable) "New GitHub release ready to install!" else "${state.appVersionName} · What's New · Export JSON",
+                                title = if (isPlay) "Backup, What's New & About" else "Updates, Backup & About",
+                                subtitle = when {
+                                    isPlay -> "${state.appVersionName} · Managed by Google Play · Export JSON"
+                                    updateAvailable -> "New GitHub release ready to install!"
+                                    else -> "${state.appVersionName} · What's New · Export JSON"
+                                },
                                 pill = if (updateAvailable) "Update" else "Open",
                                 highlighted = updateAvailable,
                                 onClick = { openSubPage(StudioSubPage.UPDATES_BACKUP) }

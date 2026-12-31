@@ -1825,6 +1825,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun checkForUpdates(manual: Boolean = true) {
+        if (BuildConfig.IS_PLAY_BUILD) return
         if (interaction.value.updateCheckResult is UpdateCheckResult.Checking) return
         updateCheckJob?.cancel()
         updateCheckJob = viewModelScope.launch {
@@ -2098,6 +2099,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         pack: StorePackEntry,
         onInstallIntent: (Intent) -> Unit
     ) {
+        if (BuildConfig.IS_PLAY_BUILD) return
         if (packDownloadJob?.isActive == true) return
         packDownloadJob = viewModelScope.launch {
             _packStoreState.update {
@@ -2132,9 +2134,12 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun applyPackBundle(pack: StorePackEntry) = viewModelScope.launch {
-        iconCache.invalidateIconPackCache()
-        prefsRepo.setIconPackPackage(pack.packageName)
-        prefsRepo.setIconColorStyle(IconColorStyle.ORIGINAL_COLOR)
+        val packInstalled = installedPacks.value.any { it.packageName == pack.packageName }
+        if (packInstalled) {
+            iconCache.invalidateIconPackCache()
+            prefsRepo.setIconPackPackage(pack.packageName)
+            prefsRepo.setIconColorStyle(IconColorStyle.ORIGINAL_COLOR)
+        }
         val wallpaper = pack.resolveBundledWallpaper()
         if (wallpaper != null) {
             prefsRepo.setUseSystemWallpaper(false)
@@ -2143,6 +2148,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             prefsRepo.setStudioWallpaper(wallpaper)
             prefsRepo.setLightStudioWallpaper(wallpaper)
             prefsRepo.setDarkStudioWallpaper(wallpaper)
+            prefsRepo.setClockStyle(com.spinelauncher.data.ClockStyle.AUTO_MATCH)
+            prefsRepo.setT9ThemeStyle(com.spinelauncher.data.T9ThemeStyle.AUTO_MATCH)
             val isLight = !systemDarkMode.value
             syncStudioWallpaperToAndroid(
                 wallpaper = wallpaper,
@@ -2150,8 +2157,13 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 target = StudioWallpaperTarget.HOME_ONLY,
                 showToast = false
             )
-            showStatusToast("Applied ${pack.name} Bundle (Icons + Auto Day/Night Wallpaper)")
-        } else {
+            val toast = if (packInstalled) {
+                "Applied ${pack.name} Bundle (Icons + Auto Day/Night Wallpaper)"
+            } else {
+                "Applied ${pack.name} Studio Theme Bundle (Auto Day/Night)"
+            }
+            showStatusToast(toast)
+        } else if (packInstalled) {
             showStatusToast("Applied ${pack.name} icons")
         }
     }

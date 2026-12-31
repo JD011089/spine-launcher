@@ -794,13 +794,14 @@ private fun IconPacksSubPage(
         // Live 4-Icon Preview Strip
         LiveIconStripCard(state, iconCache, "Live Icon Pack Preview")
 
-        // Open Spine Icon Store Hero
+        // Open Spine Icon Store / Studio Theme Bundles Hero
+        val isPlay = com.spinelauncher.BuildConfig.IS_PLAY_BUILD
         StudioSectionRow(
             icon = Icons.Outlined.Storefront,
             tint = Color(0xFF34D399),
-            title = "Spine Icon Store",
-            subtitle = "Browse & download official 3D Day/Night packs & bundles",
-            pill = "Open Store",
+            title = if (isPlay) "Studio Theme Bundles" else "Spine Icon Store",
+            subtitle = if (isPlay) "Apply built-in 3D Day/Night worlds, Living Clocks & T9 themes" else "Browse & download official 3D Day/Night packs & bundles",
+            pill = if (isPlay) "Browse" else "Open Store",
             highlighted = true,
             onClick = {
                 SpineHaptics.confirm(view)
@@ -1618,6 +1619,32 @@ private fun PrivacyProfilesSubPage(state: LauncherUiState, callbacks: SpineSetti
     val palette = LocalSpinePalette.current
     val prefs = state.prefs
     val view = LocalView.current
+    var showAccessibilityDisclosure by remember { mutableStateOf(false) }
+
+    if (showAccessibilityDisclosure) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showAccessibilityDisclosure = false },
+            title = { Text("Optional Accessibility Service", fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    "Spine uses Android's optional Accessibility Service strictly to perform Double-Tap to Lock Screen and Swipe-Down Notification Shade gestures when you trigger them.\n\nSpine configures canRetrieveWindowContent=false and never reads screen content, text input, passwords, or personal data."
+                )
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    showAccessibilityDisclosure = false
+                    callbacks.onOpenAccessibilitySettings()
+                }) {
+                    Text("Continue to Settings", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { showAccessibilityDisclosure = false }) {
+                    Text("Not Now")
+                }
+            }
+        )
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
         // Permissions Health Checklist
@@ -1643,7 +1670,10 @@ private fun PrivacyProfilesSubPage(state: LauncherUiState, callbacks: SpineSetti
                 StudioPermissionRow("Default Home App", "Keep Spine as your home screen", state.isDefaultHome, callbacks.onOpenDefaultLauncher)
                 StudioPermissionRow("Notification Access", "Badges, unread peeks & inline replies", state.notificationServiceConnected, callbacks.onOpenNotificationAccess)
                 StudioPermissionRow("Contacts (T9 People Search)", "Type names directly on the T9 keypad", state.contactsGranted, callbacks.onRequestContactsPermission)
-                StudioPermissionRow("Accessibility (Double-Tap Sleep)", "Lock screen with double-tap gesture", state.accessibilityConnected, callbacks.onOpenAccessibilitySettings)
+                StudioPermissionRow("Accessibility (Double-Tap Sleep)", "Lock screen with double-tap gesture", state.accessibilityConnected) {
+                    if (state.accessibilityConnected) callbacks.onOpenAccessibilitySettings()
+                    else showAccessibilityDisclosure = true
+                }
                 StudioPermissionRow("Location (Local Weather)", "Auto-detect local forecast", state.locationGranted, callbacks.onRequestLocationPermission)
                 StudioPermissionRow("Calendar Glance", "Show next meeting in Ambient Pill", state.calendarGranted, callbacks.onRequestCalendarPermission)
                 StudioPermissionRow("Usage Access", "Smart frequent-app ranking", state.usageAccessConnected, callbacks.onOpenUsageAccessSettings)
@@ -1759,56 +1789,64 @@ private fun UpdatesBackupSubPage(state: LauncherUiState, callbacks: SpineSetting
                 Column(Modifier.weight(1f)) {
                     Text("Spine Launcher ${state.appVersionName}", color = palette.ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(2.dp))
-                    val statusText = when (updateResult) {
-                        is UpdateCheckResult.UpdateAvailable -> "New release ${updateResult.release.tagName} available!"
-                        is UpdateCheckResult.UpToDate -> "Up to date with GitHub"
-                        is UpdateCheckResult.Error -> updateResult.message
-                        else -> "Tap below to check GitHub for updates"
+                    val statusText = if (com.spinelauncher.BuildConfig.IS_PLAY_BUILD) {
+                        "Updates are managed automatically by Google Play"
+                    } else {
+                        when (updateResult) {
+                            is UpdateCheckResult.UpdateAvailable -> "New release ${updateResult.release.tagName} available!"
+                            is UpdateCheckResult.UpToDate -> "Up to date with GitHub"
+                            is UpdateCheckResult.Error -> updateResult.message
+                            else -> "Tap below to check GitHub for updates"
+                        }
                     }
                     Text(
                         text = statusText,
-                        color = if (updateResult is UpdateCheckResult.UpdateAvailable) mint else palette.inkMuted,
+                        color = if (!com.spinelauncher.BuildConfig.IS_PLAY_BUILD && updateResult is UpdateCheckResult.UpdateAvailable) mint else palette.inkMuted,
                         fontSize = 12.sp
                     )
                 }
                 Icon(Icons.Outlined.SystemUpdate, contentDescription = null, tint = mint, modifier = Modifier.size(26.dp))
             }
-            Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                StudioActionButton(
-                    label = if (updateResult is UpdateCheckResult.Checking) "Checking..." else "Check for Updates",
-                    highlighted = updateResult !is UpdateCheckResult.UpdateAvailable,
-                    modifier = Modifier.weight(1f),
-                    onClick = {
-                        SpineHaptics.tick(view)
-                        callbacks.onCheckForUpdates()
-                    }
-                )
-                if (updateResult is UpdateCheckResult.UpdateAvailable) {
+            if (!com.spinelauncher.BuildConfig.IS_PLAY_BUILD) {
+                Spacer(Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     StudioActionButton(
-                        label = "Download ${updateResult.release.tagName}",
-                        highlighted = true,
+                        label = if (updateResult is UpdateCheckResult.Checking) "Checking..." else "Check for Updates",
+                        highlighted = updateResult !is UpdateCheckResult.UpdateAvailable,
                         modifier = Modifier.weight(1f),
                         onClick = {
-                            SpineHaptics.confirm(view)
-                            callbacks.onOpenUpdateDownload(updateResult.release)
+                            SpineHaptics.tick(view)
+                            callbacks.onCheckForUpdates()
                         }
                     )
+                    if (updateResult is UpdateCheckResult.UpdateAvailable) {
+                        StudioActionButton(
+                            label = "Download ${updateResult.release.tagName}",
+                            highlighted = true,
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                SpineHaptics.confirm(view)
+                                callbacks.onOpenUpdateDownload(updateResult.release)
+                            }
+                        )
+                    }
                 }
             }
         }
 
-        StudioToggleRow(
-            icon = Icons.Outlined.Refresh,
-            tint = Color(0xFF34D399),
-            title = "Auto-Check GitHub Releases",
-            subtitle = "Show a green notification dot on System tab when updates arrive",
-            checked = prefs.autoCheckUpdates,
-            onToggle = {
-                SpineHaptics.tick(view)
-                callbacks.onSetAutoCheckUpdates(!prefs.autoCheckUpdates)
-            }
-        )
+        if (!com.spinelauncher.BuildConfig.IS_PLAY_BUILD) {
+            StudioToggleRow(
+                icon = Icons.Outlined.Refresh,
+                tint = Color(0xFF34D399),
+                title = "Auto-Check GitHub Releases",
+                subtitle = "Show a green notification dot on System tab when updates arrive",
+                checked = prefs.autoCheckUpdates,
+                onToggle = {
+                    SpineHaptics.tick(view)
+                    callbacks.onSetAutoCheckUpdates(!prefs.autoCheckUpdates)
+                }
+            )
+        }
 
         // What's New
         StudioCardContainer {

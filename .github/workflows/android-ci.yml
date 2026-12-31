@@ -36,25 +36,32 @@ jobs:
             echo "SPINE_KEYSTORE_FILE=release.keystore" >> "$GITHUB_ENV"
           fi
 
-      - name: Run JVM unit tests
-        run: ./gradlew testDebugUnitTest
+      - name: Run JVM unit tests (GitHub & Play flavors)
+        run: ./gradlew testGithubDebugUnitTest testPlayDebugUnitTest
 
-      - name: Build Minified Release APK
+      - name: Build Signed GitHub Release APK & Google Play AAB
         env:
           SPINE_KEYSTORE_PASSWORD: ${{ secrets.SPINE_KEYSTORE_PASSWORD }}
           SPINE_KEY_ALIAS: ${{ secrets.SPINE_KEY_ALIAS }}
           SPINE_KEY_PASSWORD: ${{ secrets.SPINE_KEY_PASSWORD }}
         run: |
-          ./gradlew assembleRelease
+          ./gradlew assembleGithubRelease bundlePlayRelease
           TAG_NAME="${GITHUB_REF_NAME:-dev}"
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk "dist/Spine-${TAG_NAME}.apk"
+          cp app/build/outputs/apk/github/release/app-github-release.apk "dist/Spine-${TAG_NAME}.apk"
+          cp app/build/outputs/bundle/playRelease/app-play-release.aab "dist/Spine-${TAG_NAME}-play.aab"
 
-      - name: Upload Release APK artifact
+      - name: Upload GitHub Release APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: spine-launcher-apk
-          path: dist/*.apk
+          path: dist/Spine-*.apk
+
+      - name: Upload Google Play AAB artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: spine-launcher-play-aab
+          path: dist/Spine-*-play.aab
 
       - name: Publish GitHub Release on version tag
         if: startsWith(github.ref, 'refs/tags/v')

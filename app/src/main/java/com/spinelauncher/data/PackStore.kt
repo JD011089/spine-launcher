@@ -364,6 +364,9 @@ object PackStore {
 
     suspend fun fetchCatalog(catalogUrl: String = CATALOG_URL): Pair<List<StorePackEntry>, Boolean> =
         withContext(Dispatchers.IO) {
+            if (com.spinelauncher.BuildConfig.IS_PLAY_BUILD) {
+                return@withContext bundledFallbackPacks to true
+            }
             val remote = runCatching {
                 require(isAllowedPackUrl(catalogUrl)) { "Unsupported catalog URL" }
                 val conn = (URL(catalogUrl).openConnection() as HttpURLConnection).apply {
@@ -394,6 +397,7 @@ object PackStore {
         }
 
     suspend fun loadPreviewBitmap(previewUrl: String): Bitmap? {
+        if (com.spinelauncher.BuildConfig.IS_PLAY_BUILD) return null
         if (previewUrl.isBlank() || !isAllowedPackUrl(previewUrl)) return null
         previewCache.get(previewUrl)?.let { return it }
         return withContext(Dispatchers.IO) {

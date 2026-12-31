@@ -483,8 +483,10 @@ internal fun SpineLauncherRoot(
     ) {
         val palette = LocalSpinePalette.current
 
-        pendingUpdate?.let { release ->
-            com.spinelauncher.ui.components.UpdateDialog(release) { pendingUpdate = null }
+        if (!BuildConfig.IS_PLAY_BUILD) {
+            pendingUpdate?.let { release ->
+                com.spinelauncher.ui.components.UpdateDialog(release) { pendingUpdate = null }
+            }
         }
         if (showWeatherSetup) {
             var city by remember { mutableStateOf(state.prefs.weatherCity) }

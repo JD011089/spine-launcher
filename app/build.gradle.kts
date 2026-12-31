@@ -28,16 +28,28 @@ val hasReleaseSigning = !releaseStorePath.isNullOrBlank() &&
 
 android {
     namespace = "com.spinelauncher"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.spinelauncher"
         minSdk = 31
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 66
         versionName = "2.5.17"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    flavorDimensions += "distribution"
+    productFlavors {
+        create("github") {
+            dimension = "distribution"
+            buildConfigField("boolean", "IS_PLAY_BUILD", "false")
+        }
+        create("play") {
+            dimension = "distribution"
+            buildConfigField("boolean", "IS_PLAY_BUILD", "true")
+        }
     }
 
     signingConfigs {
@@ -83,6 +95,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
