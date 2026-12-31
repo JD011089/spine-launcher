@@ -36,6 +36,7 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -403,7 +404,10 @@ internal fun T9InlineManageRow(
     onRenameApp: (String) -> Unit,
     onOpenAppInfo: (AppEntry) -> Unit,
     onHideApp: (String) -> Unit,
-    onUninstallApp: (AppEntry) -> Unit
+    onUninstallApp: (AppEntry) -> Unit,
+    t9Digits: String = "",
+    isPinnedToT9: Boolean = false,
+    onToggleT9Pin: (() -> Unit)? = null
 ) {
     Row(
         horizontalArrangement = Arrangement.SpaceEvenly,
@@ -412,6 +416,33 @@ internal fun T9InlineManageRow(
             .fillMaxWidth()
             .padding(top = 8.dp)
     ) {
+        if (t9Digits.isNotEmpty() && onToggleT9Pin != null) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(if (isPinnedToT9) Color(0x3834D399) else Color(0x2860A5FA))
+                    .clickable {
+                        onDismiss()
+                        onToggleT9Pin()
+                    }
+                    .padding(horizontal = 10.dp, vertical = 6.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.PushPin,
+                    contentDescription = "Pin to $t9Digits",
+                    tint = inkColor,
+                    modifier = Modifier.size(14.dp)
+                )
+                Text(
+                    text = if (isPinnedToT9) "Unpin $t9Digits" else "Pin $t9Digits",
+                    color = inkColor,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
         IconButton(onClick = { onDismiss(); onToggleAppInActiveDeck(app.id) }, modifier = Modifier.size(34.dp)) {
             Icon(
                 imageVector = if (isInActiveDeck) Icons.Outlined.CheckCircle else Icons.Outlined.AddCircleOutline,

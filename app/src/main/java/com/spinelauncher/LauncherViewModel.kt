@@ -2040,6 +2040,16 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     fun setRailSide(side: RailSide) = viewModelScope.launch { prefsRepo.setRailSide(side) }
     fun setT9Option(option: com.spinelauncher.data.T9Option, enabled: Boolean) =
         viewModelScope.launch { prefsRepo.setT9Option(option, enabled) }
+    fun setT9Pin(digits: String, appId: String?) {
+        val cleaned = digits.filter { it in '0'..'9' }
+        if (cleaned.isEmpty()) return
+        viewModelScope.launch {
+            prefsRepo.setT9Pin(cleaned, appId)
+            val label = appId?.let { id -> uiState.value.allApps.firstOrNull { it.id == id }?.label }
+            val msg = if (label != null) "Pinned $label to $cleaned ✓" else "Unpinned $cleaned"
+            showStatusToast(msg)
+        }
+    }
     fun setDrawerMode(mode: com.spinelauncher.data.DrawerMode) = viewModelScope.launch { prefsRepo.setDrawerMode(mode) }
     fun setUseSystemWallpaper(useSystem: Boolean) {
         viewModelScope.launch { prefsRepo.setUseSystemWallpaper(useSystem) }

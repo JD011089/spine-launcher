@@ -116,6 +116,7 @@ fun SpineDrawerScreen(
     state: LauncherUiState,
     iconCache: MonochromeIconCache,
     onLaunchApp: (AppEntry) -> Unit,
+    onSetT9Pin: (String, String?) -> Unit = { _, _ -> },
     onLaunchShortcut: (ShortcutSearchResult) -> Unit,
     onDialContact: (String) -> Unit,
     onMessageContact: (String) -> Unit,
@@ -205,6 +206,7 @@ fun SpineDrawerScreen(
                             activeMode = DrawerMode.AZ_LIST
                         },
                         onLaunchApp = onLaunchApp,
+                        onSetT9Pin = onSetT9Pin,
                         onDialContact = onDialContact,
                         onMessageContact = onMessageContact,
                         onOpenAppInfo = onOpenAppInfo,
@@ -272,6 +274,7 @@ private fun T9QuickDialDrawerContent(
     onDigitsChange: (String) -> Unit,
     onSwitchToAZ: (autoFocusSearch: Boolean) -> Unit,
     onLaunchApp: (AppEntry) -> Unit,
+    onSetT9Pin: (String, String?) -> Unit = { _, _ -> },
     onDialContact: (String) -> Unit,
     onMessageContact: (String) -> Unit,
     onOpenAppInfo: (AppEntry) -> Unit,
@@ -304,18 +307,20 @@ private fun T9QuickDialDrawerContent(
         T9Alerts.resolve(state.drawerScopeApps, prefs.hiddenAppIds, excluded,
             if (state.notificationServiceConnected && !isActiveProfileQuiet) state.profileCounts else emptyMap())
     }
-    val matches = remember(state.drawerScopeApps, t9Digits, prefs.launchCounts, prefs.hiddenAppIds, state.t9ContactResults.size) {
+    val matches = remember(state.drawerScopeApps, t9Digits, prefs.launchCounts, prefs.hiddenAppIds, prefs.t9PinnedApps, state.t9ContactResults.size) {
         SearchEngine.filterAppsByT9(
             apps = state.drawerScopeApps,
             digits = t9Digits,
             launchCounts = prefs.launchCounts,
-            hiddenAppIds = prefs.hiddenAppIds
+            hiddenAppIds = prefs.hiddenAppIds,
+            t9PinnedApps = prefs.t9PinnedApps
         )
     }
 
     // Ranked matches: #1 sits on the Hero Stage with live Alert Peek, #2..#13 populate the circular carousel
-    val orderedMatches = remember(matches, alerts, t9Digits, prefs.t9Options) {
-        alerts.prioritize(matches, t9Digits, T9Option.PRIORITY in prefs.t9Options).take(13)
+    val orderedMatches = remember(matches, alerts, t9Digits, prefs.t9Options, prefs.t9PinnedApps) {
+        val pinnedId = prefs.t9PinnedApps[t9Digits.filter { it in '0'..'9' }]
+        alerts.prioritize(matches, t9Digits, T9Option.PRIORITY in prefs.t9Options, pinnedAppId = pinnedId).take(13)
     }
     val resultsScroll = rememberScrollState()
     LaunchedEffect(t9Digits, state.activeDrawerProfile) { resultsScroll.scrollTo(0) }
@@ -521,6 +526,7 @@ private fun T9QuickDialDrawerContent(
                             actionMenuAppId = actionMenuAppId,
                             onToggleActionMenu = { actionMenuAppId = it },
                             onLaunchApp = onLaunchApp,
+                            onSetT9Pin = onSetT9Pin,
                             onToggleAppInActiveDeck = onToggleAppInActiveDeck,
                             onRenameApp = onRenameApp,
                             onOpenAppInfo = onOpenAppInfo,

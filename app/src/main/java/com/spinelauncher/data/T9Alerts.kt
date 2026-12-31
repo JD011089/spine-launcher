@@ -24,11 +24,17 @@ data class T9Alerts(val apps: List<AppEntry>, val counts: Map<String, Int>) {
         return result
     }
 
-    fun prioritize(matches: List<AppEntry>, digits: String, enabled: Boolean): List<AppEntry> =
+    fun prioritize(
+        matches: List<AppEntry>,
+        digits: String,
+        enabled: Boolean,
+        pinnedAppId: String? = null
+    ): List<AppEntry> =
         if (!enabled || digits.isEmpty() || apps.isEmpty()) matches
-        else matches.sortedByDescending {
-            it.id in counts && SearchEngine.toT9Digits(it.label.trim()).startsWith(digits)
-        }
+        else matches.sortedWith(
+            compareByDescending<AppEntry> { pinnedAppId != null && it.id == pinnedAppId }
+                .thenByDescending { it.id in counts && SearchEngine.toT9Digits(it.label.trim()).startsWith(digits) }
+        )
 
     companion object {
         fun resolve(scope: List<AppEntry>, hidden: Set<String>, excluded: Set<AppProfileType>,

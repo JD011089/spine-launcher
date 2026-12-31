@@ -413,6 +413,7 @@ data class LauncherPrefs(
     val clockStyle: ClockStyle = ClockStyle.AUTO_MATCH,
     val t9ThemeStyle: T9ThemeStyle = T9ThemeStyle.AUTO_MATCH,
     val glassMaterial: GlassMaterial = GlassMaterial.LIQUID_CRYSTAL,
+    val t9PinnedApps: Map<String, String> = emptyMap(),
 ) {
     companion object {
         const val GOOGLE_WEATHER_APP_ID = "__spine_google_weather__"

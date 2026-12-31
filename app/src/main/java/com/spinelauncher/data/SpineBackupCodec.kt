@@ -54,6 +54,7 @@ object SpineBackupCodec {
         addStrMap("customDockSlots", prefs.customDockSlots)
         addStrList("pinnedAnchorIds", prefs.pinnedAnchorIds)
         addStrMap("appNicknames", prefs.appNicknames)
+        addStrMap("t9PinnedApps", prefs.t9PinnedApps)
         addStrList("mindfulAppIds", prefs.mindfulAppIds.toList())
         addStrList("hiddenAppIds", prefs.hiddenAppIds.toList())
         addBool("separateProfilesInDrawer", prefs.separateProfilesInDrawer)
@@ -178,6 +179,7 @@ object SpineBackupCodec {
             customDockSlots = strMap("customDockSlots") ?: fallback.customDockSlots,
             pinnedAnchorIds = (strList("pinnedAnchorIds") ?: fallback.pinnedAnchorIds).take(2),
             appNicknames = strMap("appNicknames") ?: fallback.appNicknames,
+            t9PinnedApps = strMap("t9PinnedApps") ?: fallback.t9PinnedApps,
             mindfulAppIds = (strList("mindfulAppIds") ?: fallback.mindfulAppIds.toList()).toSet(),
             hiddenAppIds = (strList("hiddenAppIds") ?: fallback.hiddenAppIds.toList()).toSet(),
             separateProfilesInDrawer = bool("separateProfilesInDrawer", fallback.separateProfilesInDrawer),

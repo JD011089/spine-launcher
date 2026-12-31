@@ -73,14 +73,14 @@ object SearchEngine {
     }
 
     private fun charToT9Digit(c: Char): Char? = when (c.lowercaseChar()) {
-        in 'a'..'c' -> '2'
-        in 'd'..'f' -> '3'
-        in 'g'..'i' -> '4'
+        in 'a'..'c', 'á', 'à', 'ä', 'â', 'ã', 'å', 'ç' -> '2'
+        in 'd'..'f', 'é', 'è', 'ë', 'ê' -> '3'
+        in 'g'..'i', 'í', 'ì', 'ï', 'î' -> '4'
         in 'j'..'l' -> '5'
-        in 'm'..'o' -> '6'
+        in 'm'..'o', 'ñ', 'ó', 'ò', 'ö', 'ô', 'õ' -> '6'
         in 'p'..'s' -> '7'
-        in 't'..'v' -> '8'
-        in 'w'..'z' -> '9'
+        in 't'..'v', 'ú', 'ù', 'ü', 'û' -> '8'
+        in 'w'..'z', 'ý', 'ÿ' -> '9'
         in '0'..'9' -> c
         ' ' -> '0'
         else -> null
@@ -117,7 +117,8 @@ object SearchEngine {
         digits: String,
         launchCounts: Map<String, Int> = emptyMap(),
         hiddenAppIds: Set<String> = emptySet(),
-        excludedProfileTypes: Set<AppProfileType> = emptySet()
+        excludedProfileTypes: Set<AppProfileType> = emptySet(),
+        t9PinnedApps: Map<String, String> = emptyMap()
     ): List<AppEntry> {
         val eligibleApps = if (excludedProfileTypes.isEmpty()) apps
         else apps.filter { it.profileType !in excludedProfileTypes }
@@ -130,13 +131,19 @@ object SearchEngine {
                 .take(6)
         }
 
+        val pinnedAppId = t9PinnedApps[cleaned]
+
         return eligibleApps.mapNotNull { app ->
             val labelScore = t9Score(app.label, cleaned)
             val originalScore = if (app.originalLabel != app.label) t9Score(app.originalLabel, cleaned) else 0
             val score = maxOf(labelScore, originalScore)
             val isHidden = app.id in hiddenAppIds
-            if (score <= 0 || (isHidden && (cleaned.length < 3 || score < 600))) null
-            else RankedApp(app, score + (launchCounts[app.id] ?: 0).coerceAtMost(40))
+            val isPinned = pinnedAppId != null && app.id == pinnedAppId
+            if (!isPinned && (score <= 0 || (isHidden && (cleaned.length < 3 || score < 600)))) null
+            else {
+                val pinBoost = if (isPinned) 10_000 else 0
+                RankedApp(app, pinBoost + score + (launchCounts[app.id] ?: 0).coerceAtMost(40))
+            }
         }
             .sortedWith(compareByDescending<RankedApp> { it.score }.thenBy { it.app.label.lowercase() })
             .map { it.app }

@@ -832,6 +832,31 @@ class SearchEngineTest {
             SettingsSearchIndex.search("changelog").firstOrNull()?.category
         )
     }
+
+    @Test
+    fun t9MuscleMemoryPinAndSpanishAccents() {
+        // Spanish accent folding in T9
+        assertEquals("687422", SearchEngine.toT9Digits("Música"))
+        assertEquals("83533666", SearchEngine.toT9Digits("Teléfono"))
+        assertEquals("226272", SearchEngine.toT9Digits("Cámara"))
+        assertEquals("6666", SearchEngine.toT9Digits("Ñoño"))
+        assertTrue(SearchEngine.t9Score("Música", "687") >= 800)
+
+        // 225 (CAL) matches both Calendar/Calculator (EN) and Calendario/Calculadora (ES)
+        assertTrue(SearchEngine.t9Score("Calendar", "225") >= 800)
+        assertTrue(SearchEngine.t9Score("Calculator", "225") >= 800)
+        assertTrue(SearchEngine.t9Score("Calendario", "225") >= 800)
+        assertTrue(SearchEngine.t9Score("Calculadora", "225") >= 800)
+
+        // PreferencesRepository map encoding + SpineBackupCodec round-trip preserve t9PinnedApps
+        val pins = mapOf("225" to "com.calc/Main", "687" to "com.music/Main")
+        val encoded = PreferencesRepository.encodeStringMap(pins)
+        assertEquals(pins, PreferencesRepository.decodeStringMap(encoded))
+
+        val prefs = LauncherPrefs(t9PinnedApps = pins)
+        val restored = SpineBackupCodec.importFromJson(SpineBackupCodec.exportToJson(prefs))
+        assertEquals(pins, restored?.t9PinnedApps)
+    }
 }
 
 

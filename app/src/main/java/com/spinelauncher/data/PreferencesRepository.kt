@@ -97,6 +97,7 @@ class PreferencesRepository(private val context: Context) {
         val CLOCK_STYLE = stringPreferencesKey("clock_style")
         val T9_THEME_STYLE = stringPreferencesKey("t9_theme_style")
         val GLASS_MATERIAL = stringPreferencesKey("glass_material")
+        val T9_PINNED_APPS = stringPreferencesKey("t9_pinned_apps")
     }
 
     val prefs: Flow<LauncherPrefs> = context.spineDataStore.data.map { p ->
@@ -176,6 +177,7 @@ class PreferencesRepository(private val context: Context) {
             customDockSlots = decodeStringMap(p[Keys.CUSTOM_DOCK_SLOTS].orEmpty()),
             pinnedAnchorIds = decodeList(p[Keys.PINNED_ANCHORS].orEmpty()).take(2),
             appNicknames = decodeStringMap(p[Keys.APP_NICKNAMES].orEmpty()),
+            t9PinnedApps = decodeStringMap(p[Keys.T9_PINNED_APPS].orEmpty()),
             mindfulAppIds = decodeList(p[Keys.MINDFUL_APPS].orEmpty()).toSet(),
             hiddenAppIds = decodeList(p[Keys.HIDDEN_APPS].orEmpty()).toSet(),
             separateProfilesInDrawer = p[Keys.SEPARATE_PROFILES_IN_DRAWER] ?: true,
@@ -478,6 +480,16 @@ class PreferencesRepository(private val context: Context) {
         }
     }
 
+    suspend fun setT9Pin(digits: String, appId: String?) {
+        val cleaned = digits.filter { it in '0'..'9' }.take(12)
+        if (cleaned.isEmpty()) return
+        context.spineDataStore.edit { p ->
+            val map = decodeStringMap(p[Keys.T9_PINNED_APPS].orEmpty()).toMutableMap()
+            if (appId.isNullOrBlank()) map.remove(cleaned) else map[cleaned] = appId
+            p[Keys.T9_PINNED_APPS] = encodeStringMap(map)
+        }
+    }
+
     suspend fun toggleMindfulApp(appId: String) {
         context.spineDataStore.edit { p ->
             val current = decodeList(p[Keys.MINDFUL_APPS].orEmpty()).toMutableSet()
@@ -526,6 +538,7 @@ class PreferencesRepository(private val context: Context) {
             p[Keys.CUSTOM_DOCK_SLOTS] = encodeStringMap(restored.customDockSlots)
             p[Keys.PINNED_ANCHORS] = encodeList(restored.pinnedAnchorIds.take(2))
             p[Keys.APP_NICKNAMES] = encodeStringMap(restored.appNicknames)
+            p[Keys.T9_PINNED_APPS] = encodeStringMap(restored.t9PinnedApps)
             p[Keys.MINDFUL_APPS] = encodeList(restored.mindfulAppIds.toList())
             p[Keys.HIDDEN_APPS] = encodeList(restored.hiddenAppIds.toList())
             p[Keys.SEPARATE_PROFILES_IN_DRAWER] = restored.separateProfilesInDrawer

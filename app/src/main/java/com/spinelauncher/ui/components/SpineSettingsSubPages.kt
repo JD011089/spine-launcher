@@ -715,6 +715,65 @@ private fun T9ThemeSubPage(state: LauncherUiState, callbacks: SpineSettingsCallb
                 }
             }
         }
+
+        // T9 Muscle-Memory Pins Manager
+        StudioCardContainer {
+            Text("T9 Muscle-Memory Pins", color = palette.ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = if (prefs.t9PinnedApps.isEmpty()) {
+                    "Dial any T9 code (like 225) and tap Pin or hold a match to lock it to #1."
+                } else {
+                    "Locked #1 matches that never shift with launch counts"
+                },
+                color = palette.inkMuted,
+                fontSize = 12.sp
+            )
+            if (prefs.t9PinnedApps.isNotEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    prefs.t9PinnedApps.entries.sortedBy { it.key }.forEach { (code, appId) ->
+                        val appLabel = state.allApps.firstOrNull { it.id == appId }?.label ?: appId
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (palette.isLight) Color(0x0D002518) else Color(0x14FFFFFF))
+                                .padding(horizontal = 12.dp, vertical = 9.dp)
+                        ) {
+                            Text(
+                                text = code,
+                                color = settingsAccent,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Text(
+                                text = appLabel,
+                                color = palette.ink,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = "Remove",
+                                color = Color(0xFFFB7185),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.clickable {
+                                    SpineHaptics.tick(view)
+                                    callbacks.onSetT9Pin(code, null)
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

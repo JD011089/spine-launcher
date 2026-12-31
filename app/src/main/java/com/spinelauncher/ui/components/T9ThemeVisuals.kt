@@ -26,6 +26,7 @@ import androidx.compose.material.icons.outlined.AddCircleOutline
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -770,6 +771,7 @@ internal fun T9HolographicSplitStage(
     actionMenuAppId: String?,
     onToggleActionMenu: (String?) -> Unit,
     onLaunchApp: (AppEntry) -> Unit,
+    onSetT9Pin: (String, String?) -> Unit = { _, _ -> },
     onToggleAppInActiveDeck: (String) -> Unit,
     onRenameApp: (String) -> Unit,
     onOpenAppInfo: (AppEntry) -> Unit,
@@ -781,12 +783,14 @@ internal fun T9HolographicSplitStage(
     val palette = LocalSpinePalette.current
     val haptic = LocalHapticFeedback.current
     val isLight = t9Theme.isLight
+    val cleanedDigits = t9Digits.filter { it in '0'..'9' }
 
     val heroApp = orderedMatches.first()
     val carouselApps = remember(orderedMatches) { orderedMatches.drop(1).take(12) }
     val heroUnread = alertCounts[heroApp.id] ?: 0
     val heroNotification = notificationsByPackage[heroApp.packageName]
     val heroInDeck = heroApp.id in activeDeckAppIds
+    val heroIsPinnedToT9 = cleanedDigits.isNotEmpty() && state.prefs.t9PinnedApps[cleanedDigits] == heroApp.id
     val heroShowActions = actionMenuAppId == heroApp.id
 
     Column(
@@ -880,73 +884,25 @@ internal fun T9HolographicSplitStage(
 
                     Spacer(modifier = Modifier.height(6.dp))
 
-                    // Inline quick pills: Pin to Deck + App Info
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(7.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        val chipShape = RoundedCornerShape(999.dp)
-                        val chipBg = if (isLight) Color(0x88FFFFFF) else Color(0x42263440)
-                        val chipBorder = if (isLight) Color(0x660F172A) else Color(0x38FFFFFF)
-
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            modifier = Modifier
-                                .clip(chipShape)
-                                .background(if (heroInDeck) t9Theme.accentBright.copy(alpha = 0.20f) else chipBg)
-                                .border(
-                                    width = 0.8.dp,
-                                    color = if (heroInDeck) t9Theme.accentBright.copy(alpha = 0.65f) else chipBorder,
-                                    shape = chipShape
-                                )
-                                .clickable {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onToggleAppInActiveDeck(heroApp.id)
-                                }
-                                .padding(horizontal = 9.dp, vertical = 4.dp)
-                        ) {
-                            Icon(
-                                imageVector = if (heroInDeck) Icons.Outlined.CheckCircle else Icons.Outlined.AddCircleOutline,
-                                contentDescription = null,
-                                tint = if (heroInDeck) t9Theme.accentText else palette.inkMuted,
-                                modifier = Modifier.size(12.dp)
-                            )
-                            Text(
-                                text = if (heroInDeck) "In Deck" else "Pin to Deck",
-                                color = if (heroInDeck) t9Theme.accentText else palette.ink,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Medium
-                            )
+                    T9HeroQuickPillsRow(
+                        cleanedDigits = cleanedDigits,
+                        heroIsPinnedToT9 = heroIsPinnedToT9,
+                        heroInDeck = heroInDeck,
+                        isLight = isLight,
+                        t9Theme = t9Theme,
+                        onToggleT9Pin = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onSetT9Pin(cleanedDigits, if (heroIsPinnedToT9) null else heroApp.id)
+                        },
+                        onToggleDeck = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onToggleAppInActiveDeck(heroApp.id)
+                        },
+                        onOpenAppInfo = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onOpenAppInfo(heroApp)
                         }
-
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            modifier = Modifier
-                                .clip(chipShape)
-                                .background(chipBg)
-                                .border(0.8.dp, chipBorder, chipShape)
-                                .clickable {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onOpenAppInfo(heroApp)
-                                }
-                                .padding(horizontal = 9.dp, vertical = 4.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Info,
-                                contentDescription = null,
-                                tint = palette.inkMuted,
-                                modifier = Modifier.size(12.dp)
-                            )
-                            Text(
-                                text = "App Info",
-                                color = palette.ink,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Medium
-                            )
-                        }
-                    }
+                    )
                 }
             }
 
@@ -1026,7 +982,12 @@ internal fun T9HolographicSplitStage(
                     onRenameApp = onRenameApp,
                     onOpenAppInfo = onOpenAppInfo,
                     onHideApp = onHideApp,
-                    onUninstallApp = onUninstallApp
+                    onUninstallApp = onUninstallApp,
+                    t9Digits = cleanedDigits,
+                    isPinnedToT9 = heroIsPinnedToT9,
+                    onToggleT9Pin = {
+                        onSetT9Pin(cleanedDigits, if (heroIsPinnedToT9) null else heroApp.id)
+                    }
                 )
             }
         }
@@ -1119,6 +1080,7 @@ internal fun T9HolographicSplitStage(
 
             // If user long-pressed a carousel app, show its inline management bar cleanly below the row
             if (activeCarouselApp != null) {
+                val activeIsPinned = cleanedDigits.isNotEmpty() && state.prefs.t9PinnedApps[cleanedDigits] == activeCarouselApp.id
                 val barShape = RoundedCornerShape(16.dp)
                 Box(
                     modifier = Modifier
@@ -1137,9 +1099,127 @@ internal fun T9HolographicSplitStage(
                         onRenameApp = onRenameApp,
                         onOpenAppInfo = onOpenAppInfo,
                         onHideApp = onHideApp,
-                        onUninstallApp = onUninstallApp
+                        onUninstallApp = onUninstallApp,
+                        t9Digits = cleanedDigits,
+                        isPinnedToT9 = activeIsPinned,
+                        onToggleT9Pin = {
+                            onSetT9Pin(cleanedDigits, if (activeIsPinned) null else activeCarouselApp.id)
+                        }
                     )
                 }
+            } else if (cleanedDigits.length >= 2 && state.prefs.t9PinnedApps[cleanedDigits] == null) {
+                Text(
+                    text = "Hold any match to pin it #1 for $cleanedDigits",
+                    color = palette.inkMuted.copy(alpha = 0.78f),
+                    fontSize = 10.5.sp,
+                    modifier = Modifier.padding(start = 4.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun T9HeroQuickPillsRow(
+    cleanedDigits: String,
+    heroIsPinnedToT9: Boolean,
+    heroInDeck: Boolean,
+    isLight: Boolean,
+    t9Theme: T9VisualTheme,
+    onToggleT9Pin: () -> Unit,
+    onToggleDeck: () -> Unit,
+    onOpenAppInfo: () -> Unit
+) {
+    val palette = LocalSpinePalette.current
+    val chipShape = RoundedCornerShape(999.dp)
+    val chipBg = if (isLight) Color(0x88FFFFFF) else Color(0x42263440)
+    val chipBorder = if (isLight) Color(0x660F172A) else Color(0x38FFFFFF)
+
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (cleanedDigits.isNotEmpty()) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier
+                    .clip(chipShape)
+                    .background(if (heroIsPinnedToT9) t9Theme.accentBright.copy(alpha = 0.24f) else chipBg)
+                    .border(
+                        width = 0.85.dp,
+                        color = if (heroIsPinnedToT9) t9Theme.accentBright.copy(alpha = 0.78f) else chipBorder,
+                        shape = chipShape
+                    )
+                    .clickable(onClick = onToggleT9Pin)
+                    .padding(horizontal = 9.dp, vertical = 4.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.PushPin,
+                    contentDescription = null,
+                    tint = if (heroIsPinnedToT9) t9Theme.accentText else palette.inkMuted,
+                    modifier = Modifier.size(12.dp)
+                )
+                Text(
+                    text = if (heroIsPinnedToT9) "Pinned · $cleanedDigits" else "Pin $cleanedDigits",
+                    color = if (heroIsPinnedToT9) t9Theme.accentText else palette.ink,
+                    fontSize = 11.sp,
+                    fontWeight = if (heroIsPinnedToT9) FontWeight.Bold else FontWeight.Medium
+                )
+            }
+        }
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier
+                .clip(chipShape)
+                .background(if (heroInDeck) t9Theme.accentBright.copy(alpha = 0.20f) else chipBg)
+                .border(
+                    width = 0.8.dp,
+                    color = if (heroInDeck) t9Theme.accentBright.copy(alpha = 0.65f) else chipBorder,
+                    shape = chipShape
+                )
+                .clickable(onClick = onToggleDeck)
+                .padding(horizontal = 9.dp, vertical = 4.dp)
+        ) {
+            Icon(
+                imageVector = if (heroInDeck) Icons.Outlined.CheckCircle else Icons.Outlined.AddCircleOutline,
+                contentDescription = null,
+                tint = if (heroInDeck) t9Theme.accentText else palette.inkMuted,
+                modifier = Modifier.size(12.dp)
+            )
+            Text(
+                text = if (heroInDeck) "In Deck" else "Pin to Deck",
+                color = if (heroInDeck) t9Theme.accentText else palette.ink,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium
+            )
+        }
+
+        if (cleanedDigits.isEmpty()) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier
+                    .clip(chipShape)
+                    .background(chipBg)
+                    .border(0.8.dp, chipBorder, chipShape)
+                    .clickable(onClick = onOpenAppInfo)
+                    .padding(horizontal = 9.dp, vertical = 4.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Info,
+                    contentDescription = null,
+                    tint = palette.inkMuted,
+                    modifier = Modifier.size(12.dp)
+                )
+                Text(
+                    text = "App Info",
+                    color = palette.ink,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium
+                )
             }
         }
     }
