@@ -90,7 +90,7 @@ class UniversalSearchRepository(private val context: Context) {
                     "${ContactsContract.CommonDataKinds.Phone.STARRED} DESC, ${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} ASC"
                 )?.use { cursor ->
                     var scanned = 0
-                    while (cursor.moveToNext() && scanned < 600) {
+                    while (cursor.moveToNext() && scanned < 5000) {
                         scanned++
                         val id = cursor.getString(0) ?: continue
                         val name = cursor.getString(1)?.trim().orEmpty()
@@ -107,7 +107,7 @@ class UniversalSearchRepository(private val context: Context) {
                 }
                 scored
                     .sortedByDescending { it.first }
-                    .take(2)
+                    .take(3)
                     .map { it.second }
             }.getOrDefault(emptyList())
         }

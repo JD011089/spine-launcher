@@ -922,32 +922,40 @@ private fun CrescentGlassDockOrb(
             }
             .size(orbOuterSize)
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .shadow(6.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.35f))
-                .clip(CircleShape)
-                .background(
-                    Brush.verticalGradient(
-                        if (state.isLightMode) listOf(Color(0xC8FFFFFF), Color(0x98D8E9E5))
-                        else listOf(Color(0x963B5450), Color(0xB8182927))
-                    )
-                )
-                .border(
-                    width = 1.dp,
-                    brush = Brush.verticalGradient(
-                        listOf(
-                            Color.White.copy(alpha = if (state.isLightMode) 0.92f else 0.38f),
-                            Color.White.copy(alpha = if (state.isLightMode) 0.32f else 0.10f)
-                        )
-                    ),
-                    shape = CircleShape
-                )
+        val isOriginal = prefs.iconColorStyle == com.spinelauncher.data.IconColorStyle.ORIGINAL_COLOR
+        val outerShape = com.spinelauncher.ui.theme.SpineIconShapes.shapeFor(
+            style = prefs.iconShapeStyle,
+            railSide = com.spinelauncher.data.RailSide.RIGHT,
+            squircleCorner = orbOuterSize * 0.24f
         )
+        if (!isOriginal) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .shadow(6.dp, outerShape, ambientColor = Color.Black.copy(alpha = 0.35f))
+                    .clip(outerShape)
+                    .background(
+                        Brush.verticalGradient(
+                            if (state.isLightMode) listOf(Color(0xC8FFFFFF), Color(0x98D8E9E5))
+                            else listOf(Color(0x963B5450), Color(0xB8182927))
+                        )
+                    )
+                    .border(
+                        width = 1.dp,
+                        brush = Brush.verticalGradient(
+                            listOf(
+                                Color.White.copy(alpha = if (state.isLightMode) 0.92f else 0.38f),
+                                Color.White.copy(alpha = if (state.isLightMode) 0.32f else 0.10f)
+                            )
+                        ),
+                        shape = outerShape
+                    )
+            )
+        }
         ThumbArcOrbIcon(
             app = app,
             iconCache = iconCache,
-            size = orbOuterSize - 4.dp,
+            size = if (isOriginal) orbOuterSize else orbOuterSize - 4.dp,
             shapeStyle = prefs.iconShapeStyle,
             colorStyle = prefs.iconColorStyle,
             renderStyle = prefs.iconRenderStyle,

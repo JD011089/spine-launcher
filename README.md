@@ -27,10 +27,10 @@ Spine replaces cluttered icon grids with **5 distinct one-handed layouts** (**Th
 - **Customizable Daily / Work / Chill Decks + Hide Deck Pills:** Pick, reorder, or rename apps per deck, enable **Smart Auto-Decks** by schedule or Bluetooth audio, or **Hide Deck Pills** across all 5 views for an ultra-minimal look—with an optional **Other-Deck Notification Indicator** when a hidden deck has unread alerts.
 - **Crisp Outside-Rim Notification Badges (Numbers or Dots) + Quiet Alert Digest:** Choose unread **Numbers (`1`–`9+`)**, subtle **Dots**, or **Off** floating cleanly outside the top-right rim of every app icon across all 5 layouts—with automatic listener reconnect, full group-summary & messaging app support, plus a calm frosted Alert Digest with inline `RemoteInput` quick replies.
 - **Separate & Hideable Android Profiles:** Keep **Work Profile** and **Private Space** apps cleanly separated in the app drawer—or hide specific profiles completely until you dial their code or unhide them.
-- **Bespoke Icon Geometry, Color Contrast, Day/Night Packs & Full-Bleed Fill:** Customize **Circle / Squircle** orbs or **4 shapes** (`Sculpted Leaf`, `Chamfered Octagon`, `Soft Hex`, `Squircle`) × **5 finishes** (`Stained Glass`, `Jewel Rim`, `Vivid Duotone`, `Monochrome`, `Original` with edge-to-edge full-bleed pack fill), plus 45+ crisp built-in vector glyphs, third-party Icon Packs (`appfilter.xml`), and automatic Day/Night icon switching.
+- **Bespoke 5-Shape Full-Bleed Icon Geometry, Color Contrast & Day/Night Packs:** Customize **5 edge-to-edge shapes** (`Circle`, `Squircle`, `Sculpted Leaf`, `Chamfered`, `Soft Hex`) × **5 finishes** (`Original` full-bleed with zero clipping halo, `Stained Glass`, `Jewel Rim`, `Vivid Duotone`, `Monochrome`), smart non-collision Nebula Console arc spacing at any icon size, 45+ crisp built-in vector glyphs, third-party Icon Packs (`appfilter.xml`), and automatic Day/Night icon switching.
 - **High-Contrast Liquid Crystal Long-Press Popover & Mindful "Breathe Pause":** Long-press any home app icon for a frosted ceramic-glass popover featuring live unread peek + inline quick reply, up to 3 custom Sub-Apps, native Android **App Shortcuts**, and circular **Sub-Tray · Rename · Hide · App Info** actions—or tag distraction apps to show a 3-second breathing ring with today's open count and screen time before launching.
-- **Searchable 6-Category Settings Hub, Update Badge & Backup:** Find any setting instantly (in English or Spanish), preview glass & size sliders live over your wallpaper, apply 1-tap Studio Mood presets, get a glowing green **Settings Update Badge** whenever a new GitHub release arrives (auto-checks every 6 hours), read plain-English "What's New" notes right inside Settings, export/restore `spine_backup.json`, and send feedback directly to GitHub Issues.
-- **Full English & Spanish (`Español`) Localization:** Switch between **System Default (`Auto`)**, **English**, and **Español** live inside **Settings → System & Updates → Language** — translating all 5 layouts, T9/A–Z Drawer, Settings Hub, Icon Store, Standby Screen, Widgets, Smart Dome rim labels, dates, and toasts with zero restart.
+- **One-Handed 4-Tab Settings Studio + 13 Focused Sub-Views, Update Badge & Backup:** Navigate effortlessly with a thumb-reachable bottom bar (**Look · Icons · Home · System**), pinned instant search, inline Glass & Shape chips, **13 dedicated Liquid Crystal sub-views** with live wallpaper/clock/icon/badge previews, a color-coded **Permissions Health** checklist, a glowing green **Settings Update Badge** whenever a new GitHub release arrives, plain-English "What's New" notes, `spine_backup.json` export/restore, and direct GitHub Issues feedback.
+- **Full English & Spanish (`Español`) Localization:** Switch between **System Default (`Auto`)**, **English**, and **Español** live inside **Settings → System → Language** — translating all 5 layouts, T9/A–Z Drawer, Settings Studio & all 13 sub-views, Icon Store, Standby Screen, Widgets, Smart Dome rim labels, dates, and toasts with zero restart.
 
 ---
 
@@ -45,23 +45,23 @@ Spine replaces cluttered icon grids with **5 distinct one-handed layouts** (**Th
 | **Tap / Long-press Focus Dial Dome** | Start or pause the timer; tap `5m · 15m · 25m · 45m` when paused or **↺ Reset** / long-press to reset |
 | **Tap / Long-press Music or Weather Dome** | Control playback or launch your preferred Music/Weather app (long-press to switch apps) |
 | **Swipe left / right on Deck area / Orbit Hub** | Switch between **Daily**, **Work**, and **Chill** decks |
-| **Long-press any deck pill** (or open Settings → Home & Decks) | Customize exact apps, order, and names for Daily, Work, or Chill |
+| **Long-press any deck pill** (or open Settings → Home → Decks, Widgets & Actions) | Customize exact apps, order, and names for Daily, Work, or Chill |
 | **Long-press any app icon** | Open Liquid Crystal Popover (Unread Peek + Quick Reply, Sub-Apps, App Shortcuts, Sub-Tray · Rename · Hide · App Info) |
 | **Long-press any Thumb Arc / Nebula Console shortcut** | Reassign that corner slot to any Quick Action (Torch, Timer, DND, Voice Note, Screenshot, etc.) or App |
 | **Swipe right on empty canvas** (or tap `G`) | Pull out & launch Google Discover *(optional)* |
 | **Swipe down on empty canvas** | Expand Android notification shade *(optional)* |
 | **Double-tap empty canvas** | Lock screen *(optional Accessibility service — includes 1-tap Restricted Settings helper)* |
-| **Long-press empty canvas** (or tap Settings icon) | Open Searchable Spine Settings Hub |
+| **Long-press empty canvas** (or tap Settings icon) | Open One-Handed 4-Tab Spine Settings Studio |
 
 ---
 
 ## Install
 
-1. Download the latest `Spine-v2.5.15.apk` from **[GitHub Releases](https://github.com/JD011089/spine-launcher/releases/latest)**.
+1. Download the latest `Spine-v2.5.16.apk` from **[GitHub Releases](https://github.com/JD011089/spine-launcher/releases/latest)**.
 2. Open the APK on your Android 12+ device and allow installs from your browser or files app if prompted.
 3. Follow the quick interactive Welcome Tour and optionally set **Spine** as your Default Home Launcher.
 
-> **Tip:** Spine includes in-app updates under **Settings → System & Updates**, or you can track releases automatically with [Obtainium](https://github.com/ImranR98/Obtainium).
+> **Tip:** Spine includes in-app updates under **Settings → System → Updates, Backup & About**, or you can track releases automatically with [Obtainium](https://github.com/ImranR98/Obtainium).
 
 ---
 
@@ -112,7 +112,7 @@ keyAlias=spine
 keyPassword=your-key-password
 ```
 
-Or configure the matching GitHub Actions repository secrets (`SPINE_KEYSTORE_BASE64`, `SPINE_KEYSTORE_PASSWORD`, `SPINE_KEY_ALIAS`, `SPINE_KEY_PASSWORD`) so pushing a version tag (`git tag v2.5.15 && git push origin v2.5.15`) automatically builds and publishes a signed Release APK on GitHub Releases.
+Or configure the matching GitHub Actions repository secrets (`SPINE_KEYSTORE_BASE64`, `SPINE_KEYSTORE_PASSWORD`, `SPINE_KEY_ALIAS`, `SPINE_KEY_PASSWORD`) so pushing a version tag (`git tag v2.5.16 && git push origin v2.5.16`) automatically builds and publishes a signed Release APK on GitHub Releases.
 
 ---
 

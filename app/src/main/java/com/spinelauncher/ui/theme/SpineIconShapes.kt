@@ -1,5 +1,6 @@
 package com.spinelauncher.ui.theme
 
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Shape
@@ -12,6 +13,7 @@ import kotlin.math.sin
 
 /**
  * Bespoke geometric icon shapes unique to Spine Launcher:
+ * - CIRCLE: pure circular orb
  * - CHAMFERED: precision 45-degree beveled octagon
  * - SCULPTED_LEAF: asymmetric diagonal fin/leaf that mirrors with rail handedness
  * - SOFT_HEX: smoothly rounded vertical 6-sided gem hexagon
@@ -24,11 +26,24 @@ object SpineIconShapes {
         railSide: RailSide,
         squircleCorner: Dp
     ): Shape = when (style) {
+        IconShapeStyle.CIRCLE -> CircleShape
         IconShapeStyle.CHAMFERED -> ChamferedOctagonShape
         IconShapeStyle.SCULPTED_LEAF ->
             if (railSide == RailSide.RIGHT) SculptedLeafRightShape else SculptedLeafLeftShape
         IconShapeStyle.SOFT_HEX -> SoftHexagonShape
         IconShapeStyle.SQUIRCLE -> RoundedCornerShape(squircleCorner)
+    }
+
+    /**
+     * Adaptive edge-to-edge bleed scale for Original Color / Icon Pack artwork so rounded-square
+     * icons completely fill Circle, Leaf, Octagon, Hex, and Squircle masks with zero dark corner gaps.
+     */
+    fun fullBleedScaleFor(style: IconShapeStyle): Float = when (style) {
+        IconShapeStyle.SQUIRCLE -> 1.03f
+        IconShapeStyle.CHAMFERED -> 1.12f
+        IconShapeStyle.SCULPTED_LEAF -> 1.14f
+        IconShapeStyle.CIRCLE -> 1.16f
+        IconShapeStyle.SOFT_HEX -> 1.16f
     }
 
     /** Precision 45-degree cut-corner octagon (machined watch bezel / keycap silhouette). */

@@ -275,13 +275,16 @@ fun MonochromeGlassIcon(
         ) {
             val loaded = asset
             when {
-                // 0. Full-color original app artwork clipped cleanly inside Spine's bespoke shape
+                // 0. Full-color original app artwork clipped cleanly edge-to-edge inside Spine's bespoke shape
                 colorStyle == IconColorStyle.ORIGINAL_COLOR && loaded != null -> {
+                    val bleedScale = SpineIconShapes.fullBleedScaleFor(shapeStyle)
                     Image(
                         bitmap = loaded.originalColor,
                         contentDescription = app.label,
                         contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .scale(bleedScale)
                     )
                 }
                 // 1. Razor-sharp bespoke architectural vector glyph (zero raster blur!)

@@ -132,6 +132,7 @@ fun SpineDrawerScreen(
     onT9DigitsChange: (String) -> Unit,
     onQueryChange: (String) -> Unit,
     onSelectLetter: (Char) -> Unit,
+    onRequestContactsPermission: () -> Unit = {},
     onClose: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -221,6 +222,7 @@ fun SpineDrawerScreen(
                         },
                         onHideRevealedProfile = onHideRevealedProfile,
                         onToggleProfileQuietMode = onToggleProfileQuietMode,
+                        onRequestContactsPermission = onRequestContactsPermission,
                         onClose = onClose
                     )
                 }
@@ -281,6 +283,7 @@ private fun T9QuickDialDrawerContent(
     onRevealHiddenProfile: (AppProfileType) -> Unit,
     onHideRevealedProfile: (AppProfileType) -> Unit,
     onToggleProfileQuietMode: (AppProfileType) -> Unit,
+    onRequestContactsPermission: () -> Unit = {},
     onClose: () -> Unit
 ) {
     val palette = LocalSpinePalette.current
@@ -447,6 +450,40 @@ private fun T9QuickDialDrawerContent(
                             fontSize = 13.5.sp,
                             fontWeight = FontWeight.Medium
                         )
+                        if (t9Digits.length >= 3) {
+                            Spacer(modifier = Modifier.height(10.dp))
+                            T9FrostedContactCard(
+                                contact = com.spinelauncher.data.ContactSearchResult(
+                                    id = "dial_empty_$t9Digits",
+                                    name = t9Digits,
+                                    phoneNumber = t9Digits
+                                ),
+                                t9Theme = t9Theme,
+                                onDialContact = onDialContact,
+                                onMessageContact = onMessageContact
+                            )
+                        }
+                        if (t9Digits.length >= 2 && !state.contactsGranted) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(t9Theme.accentBright.copy(alpha = 0.22f))
+                                    .border(0.9.dp, t9Theme.accentBright.copy(alpha = 0.6f), RoundedCornerShape(999.dp))
+                                    .clickable {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onRequestContactsPermission()
+                                    }
+                                    .padding(horizontal = 14.dp, vertical = 7.dp)
+                            ) {
+                                Text(
+                                    text = "Enable Contacts for T9 People Search →",
+                                    color = t9Theme.accentText,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
                         if (t9Digits.isNotEmpty()) {
                             Spacer(modifier = Modifier.height(8.dp))
                             Box(
@@ -492,11 +529,11 @@ private fun T9QuickDialDrawerContent(
                         )
                     }
 
-                    // 2. Frosted Contact Match Card tucked right between Split-Stage & Query Bar
+                    // 2. Frosted Contact Match Cards tucked right between Split-Stage & Query Bar
                     if (t9Digits.length >= 2 && state.t9ContactResults.isNotEmpty()) {
                         Spacer(modifier = Modifier.height(10.dp))
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            state.t9ContactResults.take(2).forEach { contact ->
+                            state.t9ContactResults.take(3).forEach { contact ->
                                 T9FrostedContactCard(
                                     contact = contact,
                                     t9Theme = t9Theme,
@@ -504,6 +541,41 @@ private fun T9QuickDialDrawerContent(
                                     onMessageContact = onMessageContact
                                 )
                             }
+                        }
+                    } else if (t9Digits.length >= 3 && state.t9ContactResults.isEmpty()) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        T9FrostedContactCard(
+                            contact = com.spinelauncher.data.ContactSearchResult(
+                                id = "dial_$t9Digits",
+                                name = t9Digits,
+                                phoneNumber = t9Digits
+                            ),
+                            t9Theme = t9Theme,
+                            onDialContact = onDialContact,
+                            onMessageContact = onMessageContact
+                        )
+                    }
+                    if (t9Digits.length >= 2 && !state.contactsGranted) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(t9Theme.accentBright.copy(alpha = 0.20f))
+                                .border(0.9.dp, t9Theme.accentBright.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
+                                .clickable {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onRequestContactsPermission()
+                                }
+                                .padding(horizontal = 14.dp, vertical = 9.dp)
+                        ) {
+                            Text(
+                                text = "Enable Contacts for T9 People Search →",
+                                color = t9Theme.accentText,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
                         }
                     }
                 }

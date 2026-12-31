@@ -185,7 +185,10 @@ internal fun SpineLauncherRoot(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
         viewModel.refreshGlances()
-        if (granted) viewModel.showStatusToast("Contacts search active ✓")
+        if (granted) {
+            viewModel.refreshT9Contacts()
+            viewModel.showStatusToast("Contacts search active ✓")
+        }
     }
 
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -769,6 +772,9 @@ internal fun SpineLauncherRoot(
                     onT9DigitsChange = viewModel::updateT9Digits,
                     onQueryChange = viewModel::updateSearchQuery,
                     onSelectLetter = viewModel::selectScrubberLetter,
+                    onRequestContactsPermission = {
+                        contactsPermissionLauncher.launch(Manifest.permission.READ_CONTACTS)
+                    },
                     onClose = { viewModel.setDrawerOpen(false) }
                 )
             }

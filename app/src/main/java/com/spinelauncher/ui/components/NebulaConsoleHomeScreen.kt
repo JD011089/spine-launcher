@@ -637,13 +637,33 @@ private fun NebulaConsoleBottomStage(
         val domeDiameter = (wDp.value * 0.42f).coerceIn(146f, 168f).dp
         val domeRadiusDp = domeDiameter / 2f
         val bezelRadiusDp = domeRadiusDp + 18.dp
-        val iconSize = prefs.iconSizeDp.coerceIn(44f, 52f).dp
+        val requestedIconDp = prefs.iconSizeDp.coerceIn(42f, 52f)
+        val desiredOrbOuterDp = requestedIconDp + 4f
+        val arcCount = arcApps.size.coerceAtLeast(1)
+        val arcStartDeg = -162.0
+        val arcEndDeg = -18.0
+        val arcStepDeg = if (arcCount > 1) (arcEndDeg - arcStartDeg) / (arcCount - 1) else 0.0
+        val chordFactor = if (arcCount > 1) (2.0 * kotlin.math.sin((arcStepDeg / 2.0) * PI / 180.0)).toFloat() else 1f
+        val cosOuter = kotlin.math.cos(18.0 * PI / 180.0).toFloat()
+        val minGapDp = 11f
+        val edgeMarginDp = 10f
+        // Ensure outer icons stay >= 10dp inside screen edges AND adjacent icons keep >= 11dp clean gap
+        val maxOrbFromWidth = ((wDp.value / 2f - edgeMarginDp) * chordFactor / cosOuter - minGapDp) /
+            (1f + chordFactor / (2f * cosOuter))
+        val safeOrbOuterDp = desiredOrbOuterDp.coerceAtMost(maxOrbFromWidth.coerceAtLeast(38f))
+        val orbOuterDp = safeOrbOuterDp.dp
+        val iconSize = (safeOrbOuterDp - 4f).coerceAtLeast(36f).dp
+        val requiredChordRadius = if (arcCount > 1) (safeOrbOuterDp + minGapDp) / chordFactor else 0f
+        val maxSafeRadius = ((wDp.value / 2f - safeOrbOuterDp / 2f - edgeMarginDp) / cosOuter).coerceAtLeast(bezelRadiusDp.value + 36f)
+        val arcRadiusDp = maxOf(
+            bezelRadiusDp.value + safeOrbOuterDp / 2f + 16f,
+            requiredChordRadius
+        ).coerceAtMost(maxSafeRadius).dp
         val bottomLegendH = 44.dp + navBottomDp
-        val containerH = domeDiameter + 178.dp + navBottomDp
+        val containerH = (arcRadiusDp.value + safeOrbOuterDp / 2f + domeRadiusDp.value + bottomLegendH.value + 34f).dp
         val cxDp = wDp / 2f
         // Generous 22dp vertical buffer below the dome so the Dual-Arc Halo NEVER touches the 5 dots!
         val cyDp = containerH - bottomLegendH - domeRadiusDp - 22.dp
-        val arcRadiusDp = bezelRadiusDp + (iconSize / 2f) + 14.dp
 
         val btnSize = 46.dp
         val outerCenterX = (wDp * 0.115f).coerceIn(38.dp, 48.dp)
@@ -883,17 +903,15 @@ private fun NebulaConsoleBottomStage(
             ) { (_, apps) ->
                 Box(modifier = Modifier.fillMaxSize()) {
                     val count = apps.size.coerceAtLeast(1)
-                    val startDeg = -156.0
-                    val endDeg = -24.0
-                    val stepDeg = if (count > 1) (endDeg - startDeg) / (count - 1) else 0.0
+                    val stepDeg = if (count > 1) (arcEndDeg - arcStartDeg) / (count - 1) else 0.0
                     apps.forEachIndexed { idx, app ->
-                        val rad = (startDeg + stepDeg * idx) * PI / 180.0
+                        val rad = (arcStartDeg + stepDeg * idx) * PI / 180.0
                         val auraTint = NEBULA_ORB_AURA_TINTS[idx % NEBULA_ORB_AURA_TINTS.size]
                         val unread = maxOf(
                             state.unreadCountsByPackage[app.packageName] ?: 0,
                             if (state.notificationsByPackage.containsKey(app.packageName)) 1 else 0
                         )
-                        val orbOuter = iconSize + 6.dp
+                        val orbOuter = orbOuterDp
                         Box(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
@@ -905,41 +923,49 @@ private fun NebulaConsoleBottomStage(
                                 }
                                 .size(orbOuter)
                         ) {
-                            // Clipped translucent glass orb halo behind the icon (leaves outer Box unclipped for badges!)
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .shadow(
-                                        elevation = 10.dp,
-                                        shape = CircleShape,
-                                        ambientColor = auraTint.copy(alpha = 0.55f),
-                                        spotColor = auraTint.copy(alpha = 0.55f)
-                                    )
-                                    .clip(CircleShape)
-                                    .background(
-                                        Brush.radialGradient(
-                                            if (state.isLightMode) {
-                                                listOf(Color(0x98FFFFFF), auraTint.copy(alpha = 0.22f))
-                                            } else {
-                                                listOf(auraTint.copy(alpha = 0.28f), Color(0xB8141C2B))
-                                            }
-                                        )
-                                    )
-                                    .border(
-                                        width = 1.1.dp,
-                                        brush = Brush.verticalGradient(
-                                            listOf(
-                                                Color.White.copy(alpha = if (state.isLightMode) 0.90f else 0.42f),
-                                                auraTint.copy(alpha = if (state.isLightMode) 0.42f else 0.62f)
-                                            )
-                                        ),
-                                        shape = CircleShape
-                                    )
+                            val isOriginal = prefs.iconColorStyle == com.spinelauncher.data.IconColorStyle.ORIGINAL_COLOR
+                            val outerShape = com.spinelauncher.ui.theme.SpineIconShapes.shapeFor(
+                                style = prefs.iconShapeStyle,
+                                railSide = com.spinelauncher.data.RailSide.RIGHT,
+                                squircleCorner = orbOuter * 0.24f
                             )
+                            if (!isOriginal) {
+                                // Clipped translucent glass halo matching the exact chosen icon shape
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .shadow(
+                                            elevation = 10.dp,
+                                            shape = outerShape,
+                                            ambientColor = auraTint.copy(alpha = 0.55f),
+                                            spotColor = auraTint.copy(alpha = 0.55f)
+                                        )
+                                        .clip(outerShape)
+                                        .background(
+                                            Brush.radialGradient(
+                                                if (state.isLightMode) {
+                                                    listOf(Color(0x98FFFFFF), auraTint.copy(alpha = 0.22f))
+                                                } else {
+                                                    listOf(auraTint.copy(alpha = 0.28f), Color(0xB8141C2B))
+                                                }
+                                            )
+                                        )
+                                        .border(
+                                            width = 1.1.dp,
+                                            brush = Brush.verticalGradient(
+                                                listOf(
+                                                    Color.White.copy(alpha = if (state.isLightMode) 0.90f else 0.42f),
+                                                    auraTint.copy(alpha = if (state.isLightMode) 0.42f else 0.62f)
+                                                )
+                                            ),
+                                            shape = outerShape
+                                        )
+                                )
+                            }
                             ThumbArcOrbIcon(
                                 app = app,
                                 iconCache = iconCache,
-                                size = iconSize - 2.dp,
+                                size = if (isOriginal) orbOuter else iconSize - 2.dp,
                                 shapeStyle = prefs.iconShapeStyle,
                                 colorStyle = prefs.iconColorStyle,
                                 renderStyle = prefs.iconRenderStyle,

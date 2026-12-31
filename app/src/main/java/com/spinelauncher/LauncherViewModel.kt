@@ -1578,6 +1578,11 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun refreshT9Contacts() {
+        val digits = interaction.value.t9Digits
+        if (digits.length >= 2) updateT9Digits(digits)
+    }
+
     fun updateSearchQuery(query: String) {
         interaction.value = interaction.value.copy(searchQuery = query)
         searchJob?.cancel()

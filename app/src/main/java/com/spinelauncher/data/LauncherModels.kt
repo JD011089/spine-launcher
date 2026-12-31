@@ -153,6 +153,7 @@ enum class IconRenderStyle {
 }
 
 enum class IconShapeStyle {
+    CIRCLE,
     CHAMFERED,
     SCULPTED_LEAF,
     SOFT_HEX,

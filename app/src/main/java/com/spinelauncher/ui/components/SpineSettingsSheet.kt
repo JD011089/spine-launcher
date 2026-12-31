@@ -250,6 +250,7 @@ fun SpineSettingsSheet(
     var cityInput by remember(prefs.weatherCity) { mutableStateOf(prefs.weatherCity) }
     var activeSliderKey by remember { mutableStateOf<String?>(null) }
     var activeCategory by remember { mutableStateOf<SettingsCategory?>(null) }
+    var activeSubPage by remember { mutableStateOf<StudioSubPage?>(null) }
     var pickerQuery by remember { mutableStateOf("") }
 
     LaunchedEffect(editingIdx, editingSubTrayId, state.managingAnchors, state.managingMindfulApps, state.managingHiddenApps) {
@@ -258,6 +259,7 @@ fun SpineSettingsSheet(
     LaunchedEffect(state.isSettingsOpen) {
         if (!state.isSettingsOpen) {
             activeCategory = null
+            activeSubPage = null
         }
     }
 
@@ -281,8 +283,24 @@ fun SpineSettingsSheet(
         state.managingMindfulApps ||
         state.managingHiddenApps
 
+    if (!isInSubPicker && activeCategory == null && activeSubPage != null) {
+        BackHandler { activeSubPage = null }
+        SpineSettingsSubPageHost(
+            page = activeSubPage!!,
+            state = state,
+            iconCache = iconCache,
+            callbacks = callbacks,
+            onBack = { activeSubPage = null },
+            onEditHome = { tab ->
+                activeSubPage = null
+                onEditHome(tab)
+            }
+        )
+        return@with
+    }
+
     if (!isInSubPicker && activeCategory == null) {
-        if (editorTab == null) QuickSettings(state, callbacks, { activeCategory = it }, onEditHome)
+        if (editorTab == null) QuickSettings(state, callbacks, { activeSubPage = it }, { activeCategory = it }, onEditHome)
         else {
             BackHandler(enabled = !state.isPickingPreferredWeatherApp) { onEditHome(null) }
             LiveEditor(state, callbacks, editorTab)
@@ -1453,21 +1471,19 @@ fun SpineSettingsSheet(
                                                     Spacer(modifier = Modifier.height(10.dp))
                                                 }
 
+                                                SegmentedRow(
+                                                    options = listOf(
+                                                        IconShapeStyle.CIRCLE to "Circle",
+                                                        IconShapeStyle.SQUIRCLE to "Squircle",
+                                                        IconShapeStyle.SCULPTED_LEAF to "Leaf",
+                                                        IconShapeStyle.CHAMFERED to "Chamfer",
+                                                        IconShapeStyle.SOFT_HEX to "Hex"
+                                                    ),
+                                                    selected = prefs.iconShapeStyle,
+                                                    onSelect = onSetIconShapeStyle
+                                                )
+                                                Spacer(modifier = Modifier.height(8.dp))
                                                 if (prefs.homeLayout == HomeLayout.THUMB_ARC) {
-                                                    val isSquircle = prefs.iconShapeStyle == IconShapeStyle.SQUIRCLE
-                                                    SegmentedRow(
-                                                        options = listOf(
-                                                            false to "Circle Orbs",
-                                                            true to "Squircle Orbs"
-                                                        ),
-                                                        selected = isSquircle,
-                                                        onSelect = { wantSquircle ->
-                                                            onSetIconShapeStyle(
-                                                                if (wantSquircle) IconShapeStyle.SQUIRCLE else IconShapeStyle.SCULPTED_LEAF
-                                                            )
-                                                        }
-                                                    )
-                                                    Spacer(modifier = Modifier.height(8.dp))
                                                     val arcFinish = when (prefs.iconColorStyle) {
                                                         IconColorStyle.MONOCHROME -> IconColorStyle.MONOCHROME
                                                         IconColorStyle.ORIGINAL_COLOR -> IconColorStyle.ORIGINAL_COLOR
@@ -1483,17 +1499,6 @@ fun SpineSettingsSheet(
                                                         onSelect = onSetIconColorStyle
                                                     )
                                                 } else {
-                                                    SegmentedRow(
-                                                        options = listOf(
-                                                            IconShapeStyle.SCULPTED_LEAF to "Leaf",
-                                                            IconShapeStyle.CHAMFERED to "Chamfer",
-                                                            IconShapeStyle.SOFT_HEX to "Soft Hex",
-                                                            IconShapeStyle.SQUIRCLE to "Squircle"
-                                                        ),
-                                                        selected = prefs.iconShapeStyle,
-                                                        onSelect = onSetIconShapeStyle
-                                                    )
-                                                    Spacer(modifier = Modifier.height(8.dp))
                                                     SegmentedRow(
                                                         options = listOf(
                                                             IconColorStyle.STAINED_GLASS to "Stained",

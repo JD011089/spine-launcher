@@ -2478,7 +2478,11 @@ internal fun ThumbArcOrbIcon(
 ) {
     val palette = LocalSpinePalette.current
     val haptic = LocalHapticFeedback.current
-    val orbShape = if (shapeStyle == IconShapeStyle.SQUIRCLE) RoundedCornerShape(size * 0.30f) else CircleShape
+    val orbShape = com.spinelauncher.ui.theme.SpineIconShapes.shapeFor(
+        style = shapeStyle,
+        railSide = com.spinelauncher.data.RailSide.RIGHT,
+        squircleCorner = size * 0.24f
+    )
 
     val isDarkMode = !palette.isLight
     var asset by remember(app.id, iconPackPackage, isDarkMode) {
@@ -2521,11 +2525,12 @@ internal fun ThumbArcOrbIcon(
     val isMono = colorStyle == IconColorStyle.MONOCHROME
     val isOriginal = colorStyle == IconColorStyle.ORIGINAL_COLOR
 
-    // Layered smoked/frosted translucent tinted circle fill
-    val baseFill = if (palette.isLight) {
-        Color.White.copy(alpha = 0.72f)
-    } else {
-        Color(0xFF0C1310).copy(alpha = 0.46f)
+    // Layered smoked/frosted translucent tinted fill (transparent for full-bleed original/pack icons so no dark rim peeks through)
+    val hasFullBleedOriginal = isOriginal && asset != null
+    val baseFill = when {
+        hasFullBleedOriginal -> Color.Transparent
+        palette.isLight -> Color.White.copy(alpha = 0.72f)
+        else -> Color(0xFF0C1310).copy(alpha = 0.46f)
     }
 
     val tintWashBrush = when {
@@ -2548,6 +2553,9 @@ internal fun ThumbArcOrbIcon(
 
     val borderBrush = when {
         isFocused -> Brush.linearGradient(listOf(palette.glassActiveBorder, palette.glassActiveBorder))
+        hasFullBleedOriginal -> Brush.linearGradient(
+            listOf(Color.White.copy(alpha = 0.28f), Color.White.copy(alpha = 0.08f))
+        )
         isMono || isOriginal -> Brush.linearGradient(
             listOf(palette.glassBorder, palette.glassBorder.copy(alpha = palette.glassBorder.alpha * 0.5f))
         )
@@ -2567,7 +2575,7 @@ internal fun ThumbArcOrbIcon(
         else -> Color.White.copy(alpha = 0.96f)
     }
 
-    // Outer unclipped wrapper so the notification count/dot badge sits cleanly on the circular rim!
+    // Outer unclipped wrapper so the notification count/dot badge sits cleanly on the rim!
     Box(
         modifier = Modifier
             .size(size)
@@ -2591,7 +2599,7 @@ internal fun ThumbArcOrbIcon(
                 .clip(orbShape)
                 .background(baseFill)
                 .background(tintWashBrush)
-                .border(width = if (isFocused) 1.6.dp else 1.15.dp, brush = borderBrush, shape = orbShape)
+                .border(width = if (isFocused) 1.6.dp else if (hasFullBleedOriginal) 0.85.dp else 1.15.dp, brush = borderBrush, shape = orbShape)
                 .combinedClickable(
                     interactionSource = orbInteraction,
                     indication = LocalIndication.current,
@@ -2607,11 +2615,17 @@ internal fun ThumbArcOrbIcon(
 
             when {
                 isOriginal && loaded != null -> {
+                    val bleedScale = com.spinelauncher.ui.theme.SpineIconShapes.fullBleedScaleFor(shapeStyle)
                     Image(
                         bitmap = loaded.originalColor,
                         contentDescription = app.label,
                         contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                scaleX = bleedScale
+                                scaleY = bleedScale
+                            }
                     )
                 }
                 bespokeVector != null -> {
@@ -2727,7 +2741,7 @@ private fun ThumbQuickToolCircle(
                 app = resolvedApp,
                 iconCache = iconCache,
                 size = size,
-                shapeStyle = IconShapeStyle.SCULPTED_LEAF,
+                shapeStyle = prefs.iconShapeStyle,
                 colorStyle = prefs.iconColorStyle,
                 renderStyle = prefs.iconRenderStyle,
                 iconPackPackage = prefs.iconPackPackage,
@@ -2974,6 +2988,7 @@ internal fun ThumbSubTrayCard(
                 app = primaryApp,
                 iconCache = iconCache,
                 size = 34.dp,
+                shapeStyle = prefs.iconShapeStyle,
                 colorStyle = prefs.iconColorStyle,
                 renderStyle = prefs.iconRenderStyle,
                 iconPackPackage = prefs.iconPackPackage,
@@ -3150,6 +3165,7 @@ internal fun ThumbSubTrayCard(
                             app = subApp,
                             iconCache = iconCache,
                             size = 46.dp,
+                            shapeStyle = prefs.iconShapeStyle,
                             colorStyle = prefs.iconColorStyle,
                             renderStyle = prefs.iconRenderStyle,
                             iconPackPackage = prefs.iconPackPackage,
