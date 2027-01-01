@@ -98,6 +98,7 @@ class PreferencesRepository(private val context: Context) {
         val T9_THEME_STYLE = stringPreferencesKey("t9_theme_style")
         val GLASS_MATERIAL = stringPreferencesKey("glass_material")
         val T9_PINNED_APPS = stringPreferencesKey("t9_pinned_apps")
+        val ROTARY_APP_ARCH_ENABLED = booleanPreferencesKey("rotary_app_arch_enabled")
     }
 
     val prefs: Flow<LauncherPrefs> = context.spineDataStore.data.map { p ->
@@ -178,6 +179,7 @@ class PreferencesRepository(private val context: Context) {
             pinnedAnchorIds = decodeList(p[Keys.PINNED_ANCHORS].orEmpty()).take(2),
             appNicknames = decodeStringMap(p[Keys.APP_NICKNAMES].orEmpty()),
             t9PinnedApps = decodeStringMap(p[Keys.T9_PINNED_APPS].orEmpty()),
+            rotaryAppArchEnabled = p[Keys.ROTARY_APP_ARCH_ENABLED] ?: true,
             mindfulAppIds = decodeList(p[Keys.MINDFUL_APPS].orEmpty()).toSet(),
             hiddenAppIds = decodeList(p[Keys.HIDDEN_APPS].orEmpty()).toSet(),
             separateProfilesInDrawer = p[Keys.SEPARATE_PROFILES_IN_DRAWER] ?: true,
@@ -490,6 +492,10 @@ class PreferencesRepository(private val context: Context) {
         }
     }
 
+    suspend fun setRotaryAppArchEnabled(enabled: Boolean) {
+        context.spineDataStore.edit { it[Keys.ROTARY_APP_ARCH_ENABLED] = enabled }
+    }
+
     suspend fun toggleMindfulApp(appId: String) {
         context.spineDataStore.edit { p ->
             val current = decodeList(p[Keys.MINDFUL_APPS].orEmpty()).toMutableSet()
@@ -539,6 +545,7 @@ class PreferencesRepository(private val context: Context) {
             p[Keys.PINNED_ANCHORS] = encodeList(restored.pinnedAnchorIds.take(2))
             p[Keys.APP_NICKNAMES] = encodeStringMap(restored.appNicknames)
             p[Keys.T9_PINNED_APPS] = encodeStringMap(restored.t9PinnedApps)
+            p[Keys.ROTARY_APP_ARCH_ENABLED] = restored.rotaryAppArchEnabled
             p[Keys.MINDFUL_APPS] = encodeList(restored.mindfulAppIds.toList())
             p[Keys.HIDDEN_APPS] = encodeList(restored.hiddenAppIds.toList())
             p[Keys.SEPARATE_PROFILES_IN_DRAWER] = restored.separateProfilesInDrawer

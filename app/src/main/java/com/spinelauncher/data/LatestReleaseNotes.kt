@@ -6,7 +6,7 @@ package com.spinelauncher.data
  * Replace these items with each new release to keep the changelog clean and focused.
  */
 object LatestReleaseNotes {
-    const val VERSION_LABEL = "v2.5.17"
+    const val VERSION_LABEL = "v2.5.18"
 
     data class Highlight(
         val title: String,
@@ -15,16 +15,16 @@ object LatestReleaseNotes {
 
     val highlights: List<Highlight> = listOf(
         Highlight(
-            title = "T9 Muscle-Memory Pinning (Lock #1 Match to Any Code)",
-            summary = "Dial any T9 code (like 225 for Calendar/Calculator or Calendario/Calculadora) and tap Pin on the top match — or long-press any runner-up in the carousel — to lock that app permanently into the #1 spot closest to your thumb, even when launch counts or unread alerts change."
+            title = "Rotary Orbital App Wheel (Continuous Carousel)",
+            summary = "Drag clockwise or counterclockwise directly along the app icon arch in Nebula Console, Thumb Arc, and Crescent Bar to smoothly spin through up to 18 apps with crisp haptic detents, horizon fade/scale, and momentum spring snap."
         ),
         Highlight(
-            title = "Spanish Accent Folding in T9 Search",
-            summary = "Accented letters (á, é, í, ó, ú, ñ, ü, ç) now map seamlessly to their T9 keys so apps and contacts like Música, Teléfono, and Cámara match effortlessly."
+            title = "Settings Toggle & Backup Sync",
+            summary = "Toggle Rotary Orbital App Wheel on or off anytime under Settings → Home → Home Layout, with full JSON backup and Spanish (Español) support."
         ),
         Highlight(
-            title = "T9 Pins Manager & JSON Backup Support",
-            summary = "View or remove saved T9 pins anytime under Settings → Look → T9 Menu & Search → T9 Muscle-Memory Pins, with automatic export and restore in spine_backup.json."
+            title = "Android 16 (API 36) & Privacy Hardening",
+            summary = "Upgraded to target Android 16 (API 36), disabled cloud Auto Backup (android:allowBackup=false) so preferences stay strictly on-device, and added a clear in-app disclosure before enabling optional Accessibility gestures."
         )
     )
 }

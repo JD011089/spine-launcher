@@ -2051,6 +2051,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             showStatusToast(msg)
         }
     }
+    fun setRotaryAppArchEnabled(enabled: Boolean) = viewModelScope.launch {
+        prefsRepo.setRotaryAppArchEnabled(enabled)
+    }
     fun setDrawerMode(mode: com.spinelauncher.data.DrawerMode) = viewModelScope.launch { prefsRepo.setDrawerMode(mode) }
     fun setUseSystemWallpaper(useSystem: Boolean) {
         viewModelScope.launch { prefsRepo.setUseSystemWallpaper(useSystem) }

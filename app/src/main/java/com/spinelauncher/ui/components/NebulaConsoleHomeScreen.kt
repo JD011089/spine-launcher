@@ -93,6 +93,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -586,7 +587,19 @@ private fun NebulaConsoleBottomStage(
     val prefs = state.prefs
     val devicesPager = remember(prefs.centerHubFace) { DevicesPager() }
     val face = prefs.centerHubFace
-    val arcApps = state.activeDeckApps.take(6)
+    val rotaryPool = remember(
+        state.activeDeckApps,
+        state.decks,
+        state.activeDeckIndex,
+        state.frequentApps,
+        state.allApps,
+        prefs.hiddenAppIds,
+        prefs.rotaryAppArchEnabled
+    ) {
+        buildRotaryArchPool(state, enabled = prefs.rotaryAppArchEnabled, maxApps = 18)
+    }
+    val arcApps = rotaryPool.take(6)
+    val rotaryState = rememberRotaryArchState(resetKey = state.activeDeckIndex)
 
     val infinite = rememberInfiniteTransition(label = "nebulaHalo")
     val haloAlpha by infinite.animateFloat(
@@ -891,21 +904,35 @@ private fun NebulaConsoleBottomStage(
                 }
             }
 
-            // Layer 2: 6 Translucent Frosted Glass App Orbs arching cleanly above the Smart Dome (Mockup #3!)
+            // Layer 2: 6 Translucent Frosted Glass App Orbs arching cleanly above the Smart Dome (Continuous Orbital Carousel!)
             AnimatedContent(
-                targetState = state.activeDeckIndex to arcApps,
+                targetState = state.activeDeckIndex to rotaryPool,
                 transitionSpec = {
                     (fadeIn(tween(220)) + scaleIn(initialScale = 0.90f)) togetherWith
                         (fadeOut(tween(140)) + scaleOut(targetScale = 0.92f))
                 },
                 label = "nebulaArcApps",
                 modifier = Modifier.fillMaxSize()
-            ) { (_, apps) ->
-                Box(modifier = Modifier.fillMaxSize()) {
-                    val count = apps.size.coerceAtLeast(1)
-                    val stepDeg = if (count > 1) (arcEndDeg - arcStartDeg) / (count - 1) else 0.0
-                    apps.forEachIndexed { idx, app ->
-                        val rad = (arcStartDeg + stepDeg * idx) * PI / 180.0
+            ) { (_, pool) ->
+                val placements = RotaryArchMath.computePlacements(
+                    poolSize = pool.size,
+                    offset = if (prefs.rotaryAppArchEnabled) rotaryState.offset else 0f
+                )
+                val visibleCount = minOf(pool.size, RotaryArchMath.VISIBLE_SLOTS).coerceAtLeast(1)
+                val stepDeg = if (visibleCount > 1) (arcEndDeg - arcStartDeg) / (visibleCount - 1) else 0.0
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .rotaryArchDrag(
+                            rotaryState = rotaryState,
+                            enabled = prefs.rotaryAppArchEnabled,
+                            poolSize = pool.size
+                        )
+                ) {
+                    placements.forEach { placement ->
+                        val idx = placement.poolIndex
+                        val app = pool[idx]
+                        val rad = (arcStartDeg + stepDeg * placement.slotPos) * PI / 180.0
                         val auraTint = NEBULA_ORB_AURA_TINTS[idx % NEBULA_ORB_AURA_TINTS.size]
                         val unread = maxOf(
                             state.unreadCountsByPackage[app.packageName] ?: 0,
@@ -920,6 +947,11 @@ private fun NebulaConsoleBottomStage(
                                     val ox = cxDp.toPx() + (rPx * cos(rad)).toFloat() - orbOuter.toPx() / 2f
                                     val oy = cyDp.toPx() + (rPx * sin(rad)).toFloat() - orbOuter.toPx() / 2f
                                     IntOffset(ox.roundToInt(), oy.roundToInt())
+                                }
+                                .graphicsLayer {
+                                    alpha = placement.alpha
+                                    scaleX = placement.scale
+                                    scaleY = placement.scale
                                 }
                                 .size(orbOuter)
                         ) {

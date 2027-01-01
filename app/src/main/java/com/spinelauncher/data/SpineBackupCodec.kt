@@ -55,6 +55,7 @@ object SpineBackupCodec {
         addStrList("pinnedAnchorIds", prefs.pinnedAnchorIds)
         addStrMap("appNicknames", prefs.appNicknames)
         addStrMap("t9PinnedApps", prefs.t9PinnedApps)
+        addBool("rotaryAppArchEnabled", prefs.rotaryAppArchEnabled)
         addStrList("mindfulAppIds", prefs.mindfulAppIds.toList())
         addStrList("hiddenAppIds", prefs.hiddenAppIds.toList())
         addBool("separateProfilesInDrawer", prefs.separateProfilesInDrawer)
@@ -180,6 +181,7 @@ object SpineBackupCodec {
             pinnedAnchorIds = (strList("pinnedAnchorIds") ?: fallback.pinnedAnchorIds).take(2),
             appNicknames = strMap("appNicknames") ?: fallback.appNicknames,
             t9PinnedApps = strMap("t9PinnedApps") ?: fallback.t9PinnedApps,
+            rotaryAppArchEnabled = bool("rotaryAppArchEnabled", fallback.rotaryAppArchEnabled),
             mindfulAppIds = (strList("mindfulAppIds") ?: fallback.mindfulAppIds.toList()).toSet(),
             hiddenAppIds = (strList("hiddenAppIds") ?: fallback.hiddenAppIds.toList()).toSet(),
             separateProfilesInDrawer = bool("separateProfilesInDrawer", fallback.separateProfilesInDrawer),

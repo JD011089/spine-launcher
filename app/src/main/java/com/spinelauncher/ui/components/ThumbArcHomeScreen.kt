@@ -1195,7 +1195,19 @@ private fun ThumbArcBottomDockStage(
 
 
     // 3. Bottom Thumb Arc Zone: Ambient Glow + Half-Arc App Orbs + Glass T9 Dome + Flanking Quick Tools
-    val arcApps = state.activeDeckApps.take(6)
+    val rotaryPool = remember(
+        state.activeDeckApps,
+        state.decks,
+        state.activeDeckIndex,
+        state.frequentApps,
+        state.allApps,
+        prefs.hiddenAppIds,
+        prefs.rotaryAppArchEnabled
+    ) {
+        buildRotaryArchPool(state, enabled = prefs.rotaryAppArchEnabled, maxApps = 18)
+    }
+    val arcApps = rotaryPool.take(6)
+    val rotaryState = rememberRotaryArchState(resetKey = state.activeDeckIndex)
     BoxWithConstraints(
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -1610,18 +1622,33 @@ private fun ThumbArcBottomDockStage(
                 } else {
                     Color(0xFF0A120E).copy(alpha = 0.62f)
                 }
-                val slotOffsets = remember(containerW, prefs.iconSizeDp, apps.size, prefs.showAppLabels, navBottomDp) {
+                val visibleCount = minOf(rotaryPool.size, RotaryArchMath.VISIBLE_SLOTS).coerceAtLeast(1)
+                val slotOffsets = remember(containerW, prefs.iconSizeDp, visibleCount, prefs.showAppLabels, navBottomDp) {
                     ThumbArcGeometry.computeMetrics(
                         screenWidthDp = containerW.value,
                         requestedIconSizeDp = prefs.iconSizeDp,
-                        itemCount = apps.size,
+                        itemCount = visibleCount,
                         showLabels = prefs.showAppLabels,
                         navBottomPadDp = navBottomDp.value
                     ).slotOffsets
                 }
-                Box(modifier = Modifier.fillMaxSize()) {
-                    apps.forEachIndexed { idx, app ->
-                        val slot = slotOffsets.getOrNull(idx) ?: return@forEachIndexed
+                val slotPoints = remember(slotOffsets) { slotOffsets.map { it.xDp to it.yDp } }
+                val placements = RotaryArchMath.computePlacements(
+                    poolSize = rotaryPool.size,
+                    offset = if (prefs.rotaryAppArchEnabled) rotaryState.offset else 0f
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .rotaryArchDrag(
+                            rotaryState = rotaryState,
+                            enabled = prefs.rotaryAppArchEnabled,
+                            poolSize = rotaryPool.size
+                        )
+                ) {
+                    placements.forEach { placement ->
+                        val app = rotaryPool[placement.poolIndex]
+                        val (slotXDp, slotYDp) = RotaryArchMath.interpolateSlotPoint(slotPoints, placement.slotPos)
                         val unreadCount = maxOf(
                             state.unreadCountsByPackage[app.packageName] ?: 0,
                             if (state.notificationsByPackage.containsKey(app.packageName)) 1 else 0
@@ -1633,12 +1660,17 @@ private fun ThumbArcBottomDockStage(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             modifier = Modifier
                                 .offset {
-                                    val centerX = cxDp.toPx() + slot.xDp.dp.toPx()
-                                    val centerY = cyDp.toPx() + slot.yDp.dp.toPx()
+                                    val centerX = cxDp.toPx() + slotXDp.dp.toPx()
+                                    val centerY = cyDp.toPx() + slotYDp.dp.toPx()
                                     IntOffset(
                                         x = (centerX - colWidth.toPx() / 2f).roundToInt(),
                                         y = (centerY - iconSize.toPx() / 2f).roundToInt()
                                     )
+                                }
+                                .graphicsLayer {
+                                    alpha = placement.alpha
+                                    scaleX = placement.scale
+                                    scaleY = placement.scale
                                 }
                                 .width(colWidth)
                         ) {

@@ -1213,6 +1213,18 @@ private fun LayoutSubPage(
         )
 
         StudioToggleRow(
+            icon = Icons.Outlined.Refresh,
+            tint = Color(0xFF34D399),
+            title = "Rotary Orbital App Wheel",
+            subtitle = "Spin the icon arch clockwise or counterclockwise to browse more apps",
+            checked = prefs.rotaryAppArchEnabled,
+            onToggle = {
+                SpineHaptics.tick(view)
+                callbacks.onSetRotaryAppArchEnabled(!prefs.rotaryAppArchEnabled)
+            }
+        )
+
+        StudioToggleRow(
             icon = Icons.Outlined.RadioButtonUnchecked,
             tint = Color(0xFF2DD4BF),
             title = "Radial Quick-Orb Edge Handle",

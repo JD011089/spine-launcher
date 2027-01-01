@@ -884,6 +884,7 @@ internal fun SpineLauncherRoot(
                     onSetRailSide = viewModel::setRailSide,
                     onSetT9Option = viewModel::setT9Option,
                     onSetT9Pin = viewModel::setT9Pin,
+                    onSetRotaryAppArchEnabled = viewModel::setRotaryAppArchEnabled,
                     onSetDrawerMode = viewModel::setDrawerMode,
                     onSetUseSystemWallpaper = viewModel::setUseSystemWallpaper,
                     onSetStudioWallpaper = viewModel::setStudioWallpaper,

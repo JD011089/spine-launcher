@@ -8,10 +8,10 @@ Spine replaces cluttered icon grids with **5 distinct one-handed layouts** (**Th
 
 ## Highlights
 
-- **5 One-Handed Home Layouts (Switch Anytime in 1 Tap):**
-  - **Thumb Arc (Default):** A floating, frosted-glass **Futuristic Crescent Island Dock** hovering above the gesture bar with 6 arched app orbs, 4 customizable quick-action or app shortcut buttons (including **Do Not Disturb**, **Voice Note**, and **Screenshot**), and a recessed interactive **Smart Dome**.
-  - **Nebula Console:** An edge-to-edge sculpted frosted wave console with recessed diagonal shoulder bays (4 customizable shortcuts), 6 translucent glass app orbs arching above a 3D crystal **Smart Dome**, and an interactive bottom face legend.
-  - **Crescent Bar:** A wide-open wallpaper & widget canvas anchored by a sleek single-arc floating frosted glass crescent (6 circular app orbs + an elevated concentric glowing **Spine Emblem** hub orb).
+- **5 One-Handed Home Layouts + Rotary Orbital App Wheel (Switch Anytime in 1 Tap):**
+  - **Thumb Arc (Default):** A floating, frosted-glass **Futuristic Crescent Island Dock** hovering above the gesture bar with 6 arched app orbs (**spin the arch clockwise/counterclockwise** to rotate smoothly through up to 18 apps), 4 customizable quick-action or app shortcut buttons (including **Do Not Disturb**, **Voice Note**, and **Screenshot**), and a recessed interactive **Smart Dome**.
+  - **Nebula Console:** An edge-to-edge sculpted frosted wave console with recessed diagonal shoulder bays (4 customizable shortcuts), 6 translucent glass app orbs arching above a 3D crystal **Smart Dome** (with **Continuous Orbital Carousel** rotation + smart non-collision spacing), and an interactive bottom face legend.
+  - **Crescent Bar:** A wide-open wallpaper & widget canvas anchored by a sleek single-arc floating frosted glass crescent (6 circular rotary app orbs + an elevated concentric glowing **Spine Emblem** hub orb).
   - **Orbit Dial:** A central glowing spatial glass hub surrounded by 6 orbiting app satellites.
   - **Spine Rail:** The signature floating left- or right-edge vertical rail paired with a clean side canvas (`Timeline`, `Media`, `Focus`, `Weather`, `Widget`, or `Clean`).
 - **4 Flagship GPU-Shader Live Animated Wallpapers (Android 13+ AGSL) & 6 Living Depth Clocks + Smart Wallpaper Mood Analyzer:** Seamless 60–120fps procedural GPU wallpapers — **Liquid Obsidian Silk**, **Volumetric Aurora**, **Iridescent Liquid Glass**, and **Solar Corona Eclipse** — paired with **6 interactive Living Clock Worlds** (**Molten Split**, **Aurora Mask**, **Glass Capsules**, **Solar Eclipse**, **Kintsugi Seal**, and **Brickcraft 3D**) featuring layered animations both behind and in front of the digits. A zero-permission on-device **Wallpaper Mood Analyzer** automatically pairs the best Living Clock and T9 theme to any Android system wallpaper or custom photo.
@@ -44,6 +44,7 @@ Spine replaces cluttered icon grids with **5 distinct one-handed layouts** (**Th
 | **Tap `<` / `>` inside Devices Dome** | Flip through Overview, each connected Bluetooth device, Daily Steps & Goal, and Phone Power |
 | **Tap / Long-press Focus Dial Dome** | Start or pause the timer; tap `5m · 15m · 25m · 45m` when paused or **↺ Reset** / long-press to reset |
 | **Tap / Long-press Music or Weather Dome** | Control playback or launch your preferred Music/Weather app (long-press to switch apps) |
+| **Drag left / right on the icon arch** *(Nebula · Thumb Arc · Crescent)* | Spin the **Rotary Orbital App Wheel** clockwise/counterclockwise through up to 18 apps |
 | **Swipe left / right on Deck area / Orbit Hub** | Switch between **Daily**, **Work**, and **Chill** decks |
 | **Long-press any deck pill** (or open Settings → Home → Decks, Widgets & Actions) | Customize exact apps, order, and names for Daily, Work, or Chill |
 | **Long-press any app icon** | Open Liquid Crystal Popover (Unread Peek + Quick Reply, Sub-Apps, App Shortcuts, Sub-Tray · Rename · Hide · App Info) |
@@ -57,7 +58,7 @@ Spine replaces cluttered icon grids with **5 distinct one-handed layouts** (**Th
 
 ## Install
 
-1. Download the latest `Spine-v2.5.17.apk` from **[GitHub Releases](https://github.com/JD011089/spine-launcher/releases/latest)**.
+1. Download the latest `Spine-v2.5.18.apk` from **[GitHub Releases](https://github.com/JD011089/spine-launcher/releases/latest)**.
 2. Open the APK on your Android 12+ device and allow installs from your browser or files app if prompted.
 3. Follow the quick interactive Welcome Tour and optionally set **Spine** as your Default Home Launcher.
 
@@ -112,7 +113,7 @@ keyAlias=spine
 keyPassword=your-key-password
 ```
 
-Or configure the matching GitHub Actions repository secrets (`SPINE_KEYSTORE_BASE64`, `SPINE_KEYSTORE_PASSWORD`, `SPINE_KEY_ALIAS`, `SPINE_KEY_PASSWORD`) so pushing a version tag (`git tag v2.5.17 && git push origin v2.5.17`) automatically builds and publishes a signed Release APK on GitHub Releases.
+Or configure the matching GitHub Actions repository secrets (`SPINE_KEYSTORE_BASE64`, `SPINE_KEYSTORE_PASSWORD`, `SPINE_KEY_ALIAS`, `SPINE_KEY_PASSWORD`) so pushing a version tag (`git tag v2.5.18 && git push origin v2.5.18`) automatically builds and publishes a signed Release APK on GitHub Releases.
 
 ---
 

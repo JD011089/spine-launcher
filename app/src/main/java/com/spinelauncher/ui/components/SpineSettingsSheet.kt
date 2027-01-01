@@ -146,6 +146,7 @@ class SpineSettingsCallbacks(
     val onSetRailSide: (RailSide) -> Unit,
     val onSetT9Option: (com.spinelauncher.data.T9Option, Boolean) -> Unit,
     val onSetT9Pin: (String, String?) -> Unit = { _, _ -> },
+    val onSetRotaryAppArchEnabled: (Boolean) -> Unit = {},
     val onSetDrawerMode: (com.spinelauncher.data.DrawerMode) -> Unit,
     val onSetUseSystemWallpaper: (Boolean) -> Unit,
     val onSetStudioWallpaper: (StudioWallpaper) -> Unit,

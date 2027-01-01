@@ -68,6 +68,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -675,59 +676,81 @@ private fun CompactCrescentBarDock(
                 )
             }
 
-            // Layer 2: 6 Perfectly Circular, Symmetrically Spaced Frosted Glass App Orbs (ZERO squish!)
+            // Layer 2: 6 Perfectly Circular, Symmetrically Spaced Frosted Glass App Orbs (Continuous Orbital Carousel!)
+            val rotaryPool = remember(
+                state.activeDeckApps,
+                state.decks,
+                state.activeDeckIndex,
+                state.frequentApps,
+                state.allApps,
+                prefs.hiddenAppIds,
+                prefs.rotaryAppArchEnabled
+            ) {
+                buildRotaryArchPool(state, enabled = prefs.rotaryAppArchEnabled, maxApps = 18)
+            }
+            val rotaryState = rememberRotaryArchState(resetKey = state.activeDeckIndex)
             AnimatedContent(
-                targetState = state.activeDeckIndex to apps,
+                targetState = state.activeDeckIndex to rotaryPool,
                 transitionSpec = {
                     (fadeIn(tween(200)) + scaleIn(initialScale = 0.90f)) togetherWith
                         (fadeOut(tween(130)) + scaleOut(targetScale = 0.92f))
                 },
                 label = "crescentBarApps",
                 modifier = Modifier.fillMaxSize()
-            ) { (_, currentApps) ->
-                Box(modifier = Modifier.fillMaxSize()) {
-                    val leftList = currentApps.take(3)
-                    val rightList = currentApps.drop(3).take(3)
-                    val leftSpanStart = wingStart + orbOuterSize / 2f
-                    val leftSpanEnd = wingEnd - orbOuterSize / 2f
-                    val barSpanStart = marginX + 25.dp
-                    val barSpanEnd = wDp - marginX - 25.dp
-                    val barSpan = (barSpanEnd - barSpanStart).value.coerceAtLeast(1f)
+            ) { (_, pool) ->
+                val leftSpanStart = wingStart + orbOuterSize / 2f
+                val leftSpanEnd = wingEnd - orbOuterSize / 2f
+                val rightStart = cxDp + (centerSize / 2f) + 10.dp + orbOuterSize / 2f
+                val rightEnd = wDp - marginX - 12.dp - orbOuterSize / 2f
+                val barSpanStart = marginX + 25.dp
+                val barSpanEnd = wDp - marginX - 25.dp
+                val barSpan = (barSpanEnd - barSpanStart).value.coerceAtLeast(1f)
 
-                    // Left 3 orbs curving gently upward toward the center Spine orb
-                    leftList.forEachIndexed { i, app ->
-                        val frac = if (leftList.size <= 1) 0.5f else i.toFloat() / 2f
-                        val orbCx = leftSpanStart + (leftSpanEnd - leftSpanStart) * frac
-                        val t = ((orbCx - barSpanStart).value / barSpan).coerceIn(0f, 1f)
-                        val archLift = 4f * t * (1f - t)
-                        val orbCy = sideMidYDp - (archRiseDp * archLift) + 1.dp
-                        CrescentGlassDockOrb(
-                            app = app,
-                            state = state,
-                            iconCache = iconCache,
-                            orbOuterSize = orbOuterSize,
-                            orbCx = orbCx,
-                            orbCy = orbCy,
-                            callbacks = callbacks
-                        )
+                val slotPoints = remember(leftSpanStart, leftSpanEnd, rightStart, rightEnd, barSpanStart, barSpan, sideMidYDp, archRiseDp) {
+                    buildList(6) {
+                        for (i in 0..2) {
+                            val cxVal = (leftSpanStart + (leftSpanEnd - leftSpanStart) * (i / 2f)).value
+                            val t = ((cxVal - barSpanStart.value) / barSpan).coerceIn(0f, 1f)
+                            val cyVal = sideMidYDp.value - (archRiseDp.value * (4f * t * (1f - t))) + 1f
+                            add(cxVal to cyVal)
+                        }
+                        for (i in 0..2) {
+                            val cxVal = (rightStart + (rightEnd - rightStart) * (i / 2f)).value
+                            val t = ((cxVal - barSpanStart.value) / barSpan).coerceIn(0f, 1f)
+                            val cyVal = sideMidYDp.value - (archRiseDp.value * (4f * t * (1f - t))) + 1f
+                            add(cxVal to cyVal)
+                        }
                     }
-
-                    // Right 3 orbs mirrored symmetrically along the right wing of the crescent
-                    rightList.forEachIndexed { i, app ->
-                        val frac = if (rightList.size <= 1) 0.5f else i.toFloat() / 2f
-                        val rightStart = cxDp + (centerSize / 2f) + 10.dp + orbOuterSize / 2f
-                        val rightEnd = wDp - marginX - 12.dp - orbOuterSize / 2f
-                        val orbCx = rightStart + (rightEnd - rightStart) * frac
-                        val t = ((orbCx - barSpanStart).value / barSpan).coerceIn(0f, 1f)
-                        val archLift = 4f * t * (1f - t)
-                        val orbCy = sideMidYDp - (archRiseDp * archLift) + 1.dp
+                }
+                val placements = RotaryArchMath.computePlacements(
+                    poolSize = pool.size,
+                    offset = if (prefs.rotaryAppArchEnabled) rotaryState.offset else 0f
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .rotaryArchDrag(
+                            rotaryState = rotaryState,
+                            enabled = prefs.rotaryAppArchEnabled,
+                            poolSize = pool.size
+                        )
+                ) {
+                    placements.forEach { placement ->
+                        val app = pool[placement.poolIndex]
+                        val (cxVal, cyVal) = RotaryArchMath.interpolateSlotPoint(slotPoints, placement.slotPos)
+                        // Gently tuck behind the elevated center Spine emblem when crossing between slot 2 and 3
+                        val centerProximity = (1f - kotlin.math.abs(placement.slotPos - 2.5f) / 0.55f).coerceIn(0f, 1f)
+                        val effAlpha = (placement.alpha * (1f - centerProximity * 0.72f)).coerceIn(0f, 1f)
+                        val effScale = (placement.scale * (1f - centerProximity * 0.24f)).coerceIn(0.6f, 1f)
                         CrescentGlassDockOrb(
                             app = app,
                             state = state,
                             iconCache = iconCache,
                             orbOuterSize = orbOuterSize,
-                            orbCx = orbCx,
-                            orbCy = orbCy,
+                            orbCx = cxVal.dp,
+                            orbCy = cyVal.dp,
+                            orbAlpha = effAlpha,
+                            orbScale = effScale,
                             callbacks = callbacks
                         )
                     }
@@ -903,7 +926,9 @@ private fun CrescentGlassDockOrb(
     orbOuterSize: Dp,
     orbCx: Dp,
     orbCy: Dp,
-    callbacks: ThumbArcCallbacks
+    callbacks: ThumbArcCallbacks,
+    orbAlpha: Float = 1f,
+    orbScale: Float = 1f
 ) {
     val prefs = state.prefs
     val unread = maxOf(
@@ -919,6 +944,11 @@ private fun CrescentGlassDockOrb(
                     x = (orbCx.toPx() - orbOuterSize.toPx() / 2f).roundToInt(),
                     y = (orbCy.toPx() - orbOuterSize.toPx() / 2f).roundToInt()
                 )
+            }
+            .graphicsLayer {
+                alpha = orbAlpha
+                scaleX = orbScale
+                scaleY = orbScale
             }
             .size(orbOuterSize)
     ) {
