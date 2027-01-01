@@ -50,16 +50,34 @@ jobs:
           # Verify public_key.pem is a valid RSA public key
           openssl pkey -pubin -in /tmp/public_key.pem -noout
 
+          # Verify keystore unlocks cleanly with keytool (no secrets printed)
+          keytool -list -keystore /tmp/release.keystore -storepass:env SPINE_KEYSTORE_PASSWORD >/dev/null
+
           # Run official PEPK command with --include-cert --rsa-aes-encryption
-          java -jar /tmp/pepk.jar \
+          # Try raw password first (pepk.jar newer builds), fallback to pass: prefix if needed
+          if ! java -jar /tmp/pepk.jar \
             --keystore=/tmp/release.keystore \
             --alias="$SPINE_KEY_ALIAS" \
             --output="$GITHUB_WORKSPACE/output.zip" \
             --include-cert \
             --rsa-aes-encryption \
             --encryption-key-path=/tmp/public_key.pem \
-            --keystore-pass="pass:${SPINE_KEYSTORE_PASSWORD}" \
-            --key-pass="pass:${SPINE_KEY_PASSWORD}"
+            --keystore-pass="$SPINE_KEYSTORE_PASSWORD" \
+            --key-pass="$SPINE_KEY_PASSWORD" 2>/tmp/pepk_err.log; then
+            echo "First attempt failed, checking pepk password syntax and retrying with pass: prefix..."
+            cat /tmp/pepk_err.log
+            rm -f "$GITHUB_WORKSPACE/output.zip"
+            java -jar /tmp/pepk.jar \
+              --keystore=/tmp/release.keystore \
+              --alias="$SPINE_KEY_ALIAS" \
+              --output="$GITHUB_WORKSPACE/output.zip" \
+              --include-cert \
+              --rsa-aes-encryption \
+              --encryption-key-path=/tmp/public_key.pem \
+              --keystore-pass="pass:${SPINE_KEYSTORE_PASSWORD}" \
+              --key-pass="pass:${SPINE_KEY_PASSWORD}"
+          fi
+          rm -f /tmp/pepk_err.log
 
           # Immediately remove decoded keystore from disk
           rm -f /tmp/release.keystore
